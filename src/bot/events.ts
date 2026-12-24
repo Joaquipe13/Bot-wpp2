@@ -70,12 +70,12 @@ export async function registerSocketEvents(
 		if (connection === "close") {
 			const code = getDisconnectCode(lastDisconnect?.error);
 			if (code === DisconnectReason.loggedOut) {
-				console.error("❌ Sesión cerrada. Se requiere reautenticación.");
+				console.error("❌ Sesión cerrada. Generando un QR nuevo para reautenticar...");
 				clearAuthState();
 			} else {
 				console.warn(`⚠️ Conexión cerrada (código: ${code}). Intentando reconectar...`);
-				await reconnect();
 			}
+			await reconnect();
 		} else if (connection === "open") {
 			console.log("🔐 Autenticado con éxito. Bot listo.");
 			await fs.unlink(QR_PATH).catch(() => {});

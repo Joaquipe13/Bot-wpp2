@@ -132,5 +132,5 @@ Las credenciales de Baileys se guardan en la tabla `auth_state` de la misma base
 
 ## Notas
 
-- Límite de memoria del contenedor: 512 MB (configurable en `docker-compose.yml`).
+- Límite de memoria del contenedor: 950 MB (configurable en `docker-compose.yml`).
 - Si el host no tiene recursos suficientes para buildear (CPU/RAM muy limitados), se puede buildear en otra máquina con `docker build --platform linux/amd64 -t bot-wpp .`, exportar con `docker save bot-wpp | gzip > bot-wpp.tar.gz`, transferir y cargar con `docker load < bot-wpp.tar.gz` en el destino — ahí sí usar `docker compose up -d` sin `--build`.
