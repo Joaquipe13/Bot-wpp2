@@ -18,6 +18,9 @@ Thumbs.db
 .env
 .env.local
 
+# Credenciales de Google (van en data/, esto es por si quedan en la raíz)
+client_secret*.json
+
 # Sesiones de WhatsApp (MUY importante)
 .wwebjs_auth/
 

@@ -1,6 +1,5 @@
-import fs from 'fs/promises';
-import path from 'path';
 import { getFoldersInPath, AUDIOS_DIR, sanitizeFileName } from '../utils';
+import { crearCarpetaMedia } from '../drive/media';
 
 export async function crearAudioCommand(nombreCarpeta: string): Promise<string> {
 	const nombreLimpio = sanitizeFileName(nombreCarpeta || '');
@@ -13,6 +12,6 @@ export async function crearAudioCommand(nombreCarpeta: string): Promise<string> 
 		throw new Error(`❌ La carpeta "${nombreLimpio}" ya existe.`);
 	}
 
-	await fs.mkdir(path.join(AUDIOS_DIR, nombreLimpio));
+	await crearCarpetaMedia(`audios/${nombreLimpio}`);
 	return `✅ Carpeta "${nombreLimpio}" creada. Ya podés guardar audios ahí con /guardar ${nombreLimpio} [nombre].`;
 }

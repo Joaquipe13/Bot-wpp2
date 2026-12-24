@@ -1,3 +1,9 @@
 import path from 'path';
+import { DB_PATH } from '../db/database';
+import { DRIVE_ENABLED } from '../drive/config';
 
-export const AUDIOS_DIR = path.join(__dirname, './../../audios/');
+// Con Drive, los audios son un espejo descargado y van en data/. Sin Drive se usa
+// la carpeta audios/ del repo.
+export const AUDIOS_DIR = DRIVE_ENABLED
+	? path.join(path.dirname(DB_PATH), 'audios')
+	: path.join(__dirname, './../../audios/');

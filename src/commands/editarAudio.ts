@@ -1,6 +1,6 @@
-import fs from 'fs/promises';
 import path from 'path';
 import { getFoldersInPath, AUDIOS_DIR, sanitizeFileName, fileExists } from '../utils';
+import { renombrarMedia } from '../drive/media';
 
 export async function editarAudioCommand(
 	carpeta: string,
@@ -33,6 +33,6 @@ export async function editarAudioCommand(
 		throw new Error(`❌ Ya existe un audio "${nuevoLimpio}" en "${carpeta}". Elegí otro nombre.`);
 	}
 
-	await fs.rename(rutaVieja, rutaNueva);
+	await renombrarMedia(`audios/${carpeta}/${viejoLimpio}.ogg`, `${nuevoLimpio}.ogg`);
 	return `✅ Audio renombrado: "${viejoLimpio}" → "${nuevoLimpio}" en "${carpeta}".`;
 }

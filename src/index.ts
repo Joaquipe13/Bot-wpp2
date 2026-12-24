@@ -2,6 +2,7 @@ import DatabaseManager from "./db/database";
 import dotenv from "dotenv";
 import { createSocket, registerSocketEvents } from "./bot";
 import { Commands } from "./classes";
+import { sincronizarDrive } from "./drive/media";
 
 dotenv.config();
 
@@ -17,6 +18,7 @@ async function main() {
 	DatabaseManager.getInstance();
 	console.log("✅ Base de datos lista y bot inicializado");
 	await Commands.ensureOwnerToperos();
+	await sincronizarDrive();
 
 	async function startBot() {
 		try {

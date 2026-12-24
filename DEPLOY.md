@@ -20,8 +20,27 @@ docker compose version
 git clone <url-del-repo> bot-wpp
 cd bot-wpp
 cp .env.example .env
-# editar .env si hace falta (por defecto ya apunta a /app/data/data.db)
+# editar .env: DB_PATH ya apunta a /app/data/data.db; completar DRIVE_FOLDER_ID si se usa Drive
 ```
+
+### Google Drive (audios e imágenes)
+
+Drive es la fuente de verdad: al arrancar, el bot descarga a `./data` lo que falte o haya cambiado y borra lo que se haya sacado de Drive. `/guardar`, `/crear audio` y `/editar` escriben en Drive y en el disco. Si Drive no responde al arrancar, sigue con lo que ya tenía descargado. Los cambios hechos a mano en Drive se toman en el próximo reinicio (`docker compose restart`); usá nombres en minúscula y sin espacios, si no los comandos no los encuentran.
+
+1. En Google Cloud: habilitar la Google Drive API, publicar la app ("En producción", si no el permiso vence a los 7 días) y crear un cliente OAuth de tipo "App de escritorio". Guardar el JSON como `data/google-oauth.json`.
+2. En una PC con navegador, con `DRIVE_FOLDER_ID` en `.env`: `pnpm install && pnpm drive:auth`. Genera `data/google-token.json`.
+3. Copiar los dos archivos al VPS y dejar `data/` a nombre del usuario del contenedor (uid 1001):
+
+```bash
+# en el VPS
+mkdir -p data
+# en la PC
+scp data/google-oauth.json data/google-token.json usuario@vps:bot-wpp/data/
+# en el VPS
+sudo chown -R 1001:1001 data
+```
+
+Esos archivos dan acceso a todo el Drive de la cuenta: no subirlos a git ni compartirlos. Para revocar el acceso: https://myaccount.google.com/connections
 
 ## 2. Buildear y levantar
 
@@ -29,7 +48,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-Esto construye la imagen (compila TypeScript y el addon nativo `better-sqlite3`) y arranca el contenedor. `./data` persiste la base SQLite (incluye la sesión de WhatsApp y los memes guardados con `/guardar`) y `./audios` persiste los audios, tanto los del repo como los agregados con `/guardar` en el grupo — ambos sobreviven reinicios/actualizaciones/migraciones de host.
+Esto construye la imagen (compila TypeScript y el addon nativo `better-sqlite3`) y arranca el contenedor. `./data` persiste la base SQLite (incluye la sesión de WhatsApp y los memes guardados con `/guardar`) y, con Drive configurado, el espejo de los audios. `./audios` solo se usa cuando Drive está desactivado. Ambos sobreviven reinicios/actualizaciones/migraciones de host.
 
 ## 3. Primera autenticación (escanear QR)
 

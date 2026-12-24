@@ -7,6 +7,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "dev": "tsc-watch --noClear -p ./tsconfig.json --onSuccess \"node ./dist/index.js\"",
+    "drive:auth": "ts-node src/drive/auth.ts",
     "clean": "rm -rf dist",
     "pm2:start": "pm2 start ecosystem.config.js",
     "pm2:stop": "pm2 stop bot-wpp",

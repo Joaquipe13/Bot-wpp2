@@ -2,6 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { proto, downloadContentFromMessage } from '@whiskeysockets/baileys';
 import { MEMES_DIR, sanitizeFileName, fileExists } from '../utils';
+import { guardarMedia } from '../drive/media';
 
 function extensionFromMimetype(mimetype?: string | null): string {
 	if (mimetype?.includes('png')) return 'png';
@@ -41,7 +42,7 @@ export async function guardarImagenCommand(
 	}
 	const buffer = Buffer.concat(chunks);
 
-	await fs.writeFile(filePath, buffer);
+	await guardarMedia(`memes/${fileName}`, buffer, imageMessage.mimetype || 'image/jpeg');
 
 	return `✅ Imagen guardada como ${fileName}.`;
 }

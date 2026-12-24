@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { MEMES_DIR, sanitizeFileName, fileExists } from '../utils';
+import { renombrarMedia } from '../drive/media';
 
 export async function editarImagenCommand(nombreViejo: string, nombreNuevo: string): Promise<string> {
 	const viejoLimpio = sanitizeFileName(nombreViejo || '');
@@ -16,13 +17,12 @@ export async function editarImagenCommand(nombreViejo: string, nombreNuevo: stri
 	}
 
 	const ext = path.extname(archivoViejo);
-	const rutaVieja = path.join(MEMES_DIR, archivoViejo);
 	const rutaNueva = path.join(MEMES_DIR, `${nuevoLimpio}${ext}`);
 
 	if (await fileExists(rutaNueva)) {
 		throw new Error(`❌ Ya existe una imagen "${nuevoLimpio}". Elegí otro nombre.`);
 	}
 
-	await fs.rename(rutaVieja, rutaNueva);
+	await renombrarMedia(`memes/${archivoViejo}`, `${nuevoLimpio}${ext}`);
 	return `✅ Imagen renombrada: "${viejoLimpio}" → "${nuevoLimpio}".`;
 }
