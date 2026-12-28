@@ -1,11 +1,13 @@
 import { proto } from '@whiskeysockets/baileys';
-import { audioCommand, pingCommand, repoCommand, sugerirCommand, sugerenciasCommand, chisteCommand, guardarChisteCommand, banCommand, unbanCommand, adminCommand, adminRemoveCommand, setToperoCommand, crearToperoCommand, showAllTopsCommand, uploadFinalCommand, uploadAbsencesCommand, guardarAudioCommand, guardarImagenCommand, imagenCommand, editarAudioCommand, editarImagenCommand, crearAudioCommand, TopAntipalaCommand } from '../commands';
+import { audioCommand, pingCommand, repoCommand, sugerirCommand, sugerenciasCommand, chisteCommand, guardarChisteCommand, banCommand, unbanCommand, adminCommand, adminRemoveCommand, setToperoCommand, crearToperoCommand, showAllTopsCommand, uploadFinalCommand, uploadAbsencesCommand, guardarAudioCommand, guardarImagenCommand, imagenCommand, editarAudioCommand, editarImagenCommand, crearAudioCommand, TopAntipalaCommand, stickerCommand } from '../commands';
 import { TopAntipala, Commands } from '../classes';
+import type { Sticker } from './ffmpeg';
 
 export type CommandResult =
 	| { type: 'text'; payload: string }
 	| { type: 'audio'; payload: { buffer: Buffer; mimetype: string; fileName: string } }
-	| { type: 'image'; payload: { buffer: Buffer; mimetype: string } };
+	| { type: 'image'; payload: { buffer: Buffer; mimetype: string } }
+	| { type: 'sticker'; payload: Sticker };
 
 export async function handleCommand(
 	command: string,
@@ -14,7 +16,8 @@ export async function handleCommand(
 	quotedFromBot?: boolean,
 	userId?: string,
 	rawBody?: string,
-	mentionedJid?: string
+	mentionedJid?: string,
+	ownMessage?: proto.IMessage | null
 ): Promise<CommandResult> {
 	const topAntipala = TopAntipala.getInstance();
 	try {
@@ -174,6 +177,9 @@ export async function handleCommand(
 				} catch (err: any) {
 					throw new Error(err.message || "❌ Error al obtener la imagen.");
 				}
+
+			case "sticker":
+				return { type: 'sticker', payload: await stickerCommand(ownMessage, quotedMessage) };
 
 			case "editar":
 				try {

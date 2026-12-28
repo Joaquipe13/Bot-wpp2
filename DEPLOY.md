@@ -28,7 +28,7 @@ cp .env.example .env
 Drive es la fuente de verdad: al arrancar, el bot descarga a `./data` lo que falte o haya cambiado y borra lo que se haya sacado de Drive. `/guardar`, `/crear audio` y `/editar` escriben en Drive y en el disco. Si Drive no responde al arrancar, sigue con lo que ya tenía descargado. Los cambios hechos a mano en Drive se toman en el próximo reinicio (`docker compose restart`); usá nombres en minúscula y sin espacios, si no los comandos no los encuentran.
 
 1. En Google Cloud: habilitar la Google Drive API, publicar la app ("En producción", si no el permiso vence a los 7 días) y crear un cliente OAuth de tipo "App de escritorio". Guardar el JSON como `data/google-oauth.json`.
-2. En una PC con navegador, con `DRIVE_FOLDER_ID` en `.env`: `pnpm install && pnpm drive:auth`. Genera `data/google-token.json`.
+2. En una PC con navegador, con `DRIVE_FOLDER_ID` en `.env`: `pnpm install --production=false --ignore-scripts && pnpm drive:auth`. Genera `data/google-token.json`.
 3. Copiar los dos archivos al VPS y dejar `data/` a nombre del usuario del contenedor (uid 1001):
 
 ```bash

@@ -15,6 +15,7 @@ export class Commands {
 		audio: "common",
 		guardar: "admin",
 		imagen: "common",
+		sticker: "common",
 		editar: "admin",
 		crear: "admin",
 		final: "admin",
@@ -27,6 +28,7 @@ export class Commands {
 	private static readonly aliases: Record<string, string> = {
 		a: "audio",
 		i: "imagen",
+		s: "sticker",
 		e: "editar",
 		g: "guardar",
 		h: "help",
@@ -48,6 +50,9 @@ export class Commands {
 			"/guardar [nombre] — (admin) respondiendo una imagen, la guarda (nombre opcional).\n" +
 			"/guardar chiste [texto] — (admin) guarda un chiste nuevo.",
 		imagen: "/imagen [nombre] — manda una imagen.\nSin nada: una al azar.\nUsá /help imagen para ver los nombres disponibles.",
+		sticker:
+			"/s — respondiendo una foto o un video (o como texto al mandarlo), lo convierte en sticker.\n" +
+			"Los videos se cortan a los 6 segundos y conservan el sonido.",
 		editar:
 			"/editar audio [carpeta] [nombre_viejo] [nombre_nuevo] — (admin) renombra un audio.\n" +
 			"/editar imagen [nombre_viejo] [nombre_nuevo] — (admin) renombra una imagen.",

@@ -13,6 +13,7 @@ Para saber cómo se usa cualquier comando sin salir del chat, mandá **`/help [c
 | `/chiste` | — | Todos | Manda un chiste al azar |
 | `/audio` | `/a` | Todos | Manda una nota de voz |
 | `/imagen` | `/i` | Todos | Manda una imagen guardada |
+| `/sticker` | `/s` | Todos | Convierte una foto o un video en sticker |
 | `/topdiario` | — | Todos | Muestra el historial completo de tops diarios |
 | `/top` | — | Todos | Muestra el ranking del Top Antipala |
 | `/sugerencias` | — | Admin | Lista todas las sugerencias mandadas |
@@ -149,6 +150,16 @@ Ejemplos:
 ```
 
 Para ver qué imágenes existen, usá `/help imagen`.
+
+---
+
+## `/s` (`/sticker`)
+
+Convierte una foto o un video en sticker. Se usa **respondiendo** al mensaje con `/s`, o mandando la foto o el video con `/s` como texto.
+
+- Los videos se cortan a los 6 segundos y quedan animados. Si tienen audio, el sticker suena (en versiones viejas de WhatsApp se ve sin sonido).
+- No funciona con fotos o videos de una sola vez.
+- Cada sticker se guarda en la carpeta `stickers` de Drive. Se pueden borrar de ahí sin afectar al bot.
 
 ---
 

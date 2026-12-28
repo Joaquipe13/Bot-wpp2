@@ -27,8 +27,9 @@ RUN pnpm build
 FROM node:20-alpine AS runner
 WORKDIR /app
 
-# CLI de sqlite3 para poder consultar/cargar datos a mano en /app/data/data.db
-RUN apk add --no-cache sqlite
+# sqlite: CLI para consultar/cargar datos a mano en /app/data/data.db
+# ffmpeg: convierte fotos y videos en stickers
+RUN apk add --no-cache sqlite ffmpeg
 
 RUN addgroup -g 1001 -S nodejs \
     && adduser -S botuser -u 1001 -G nodejs
@@ -46,5 +47,7 @@ RUN mkdir -p /app/data && chown botuser:nodejs /app/data
 
 USER botuser
 ENV NODE_ENV=production
+# Sin esto el contenedor usa UTC y desde las 21:00 "hoy" sería el día siguiente
+ENV TZ=America/Argentina/Buenos_Aires
 
 CMD ["node", "dist/index.js"]

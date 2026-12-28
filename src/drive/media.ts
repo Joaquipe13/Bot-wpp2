@@ -68,6 +68,38 @@ async function buscarCarpeta(ruta: string): Promise<string> {
 	return id;
 }
 
+// Se guarda la promesa para que dos stickers simultáneos no creen dos carpetas.
+let carpetaStickers: Promise<string> | null = null;
+
+function idCarpetaStickers(): Promise<string> {
+	carpetaStickers ??= (async () => {
+		if (!(await listar(DRIVE_FOLDER_ID, 'stickers')).some(esCarpeta)) {
+			await crearCarpeta(DRIVE_FOLDER_ID, 'stickers');
+		}
+		return buscarCarpeta('stickers');
+	})();
+	carpetaStickers.catch(() => (carpetaStickers = null));
+	return carpetaStickers;
+}
+
+/**
+ * Sube el sticker (y su sonido) a Drive. No pasa por el espejo local porque ningún
+ * comando los vuelve a leer: se pueden borrar de Drive a mano sin más.
+ */
+export async function archivarSticker(sticker: { webp: Buffer; sonido?: Buffer }): Promise<void> {
+	if (!DRIVE_ENABLED) return;
+	const fecha = new Date().toLocaleString('sv-SE').replace(/[: ]/g, '-');
+	const nombre = `sticker-${fecha}-${crypto.randomBytes(3).toString('hex')}`;
+	try {
+		const carpeta = await idCarpetaStickers();
+		await subir(carpeta, `${nombre}.webp`, 'image/webp', sticker.webp);
+		if (sticker.sonido) await subir(carpeta, `${nombre}.ogg`, 'audio/ogg', sticker.sonido);
+	} catch (error) {
+		carpetaStickers = null; // por si borraron la carpeta en Drive
+		console.error('❌ Drive: no se pudo guardar el sticker:', error);
+	}
+}
+
 /** Corre una escritura en Drive y traduce cualquier falla a un mensaje para el chat. */
 async function escribirEnDrive(ruta: string, operacion: () => Promise<void>): Promise<void> {
 	try {

@@ -28,6 +28,7 @@ function getMessageText(msg: proto.IWebMessageInfo): string {
 		msg.message?.conversation ||
 		msg.message?.extendedTextMessage?.text ||
 		msg.message?.imageMessage?.caption ||
+		msg.message?.videoMessage?.caption ||
 		""
 	).trim();
 }
@@ -192,7 +193,7 @@ export async function registerSocketEvents(
 							const quotedMessage = contextInfo?.quotedMessage;
 							const quotedFromBot = normalizeJid(contextInfo?.participant) === normalizeJid(sock.user?.id);
 							const mentionedJid = normalizeJid(contextInfo?.mentionedJid?.[0]);
-							const result = await handleCommand(command, bodyLower, quotedMessage, quotedFromBot, userId, body, mentionedJid);
+							const result = await handleCommand(command, bodyLower, quotedMessage, quotedFromBot, userId, body, mentionedJid, msg.message);
 							ComandoUso.registrar(userId, replyJid, command);
 							const ahora = new Date();
 							const hora = `${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;
@@ -224,6 +225,19 @@ export async function registerSocketEvents(
 										{
 											image: result.payload.buffer,
 											mimetype: result.payload.mimetype,
+										},
+										{ quoted: msg }
+									);
+								} else if (result.type === "sticker") {
+									await enviarMensaje(
+										sock,
+										replyJid,
+										{
+											sticker: result.payload.webp,
+											isAnimated: result.payload.animado,
+											width: 512,
+											height: 512,
+											sound: result.payload.sonido,
 										},
 										{ quoted: msg }
 									);
