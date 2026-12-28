@@ -1,5 +1,6 @@
 export * from './calendario';
 export * from './calcularTop';
+export * from './claves';
 export * from './config';
 export * from './db';
 export * from './fechas';
@@ -7,4 +8,5 @@ export * from './horarios';
 export * from './limite';
 export * from './permisos';
 export * from './sesiones';
+export * from './texto';
 export * from './usuarios';

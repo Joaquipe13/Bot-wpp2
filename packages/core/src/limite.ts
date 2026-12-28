@@ -15,3 +15,33 @@ export class LimiteComandos {
 		return false;
 	}
 }
+
+/** Tope de intentos por clave (persona, IP) en una ventana móvil. Vive en memoria. */
+export class LimiteIntentos {
+	private readonly intentos = new Map<string, number[]>();
+
+	constructor(
+		private readonly maximo: number,
+		private readonly ventanaMs: number
+	) {}
+
+	/** Anota el intento y devuelve false si ya no le quedaban. */
+	permitir(quien: string, ahora = Date.now()): boolean {
+		if (this.intentos.size > 10_000) this.limpiar(ahora);
+		const recientes = (this.intentos.get(quien) ?? []).filter((t) => t > ahora - this.ventanaMs);
+		const permitido = recientes.length < this.maximo;
+		if (permitido) recientes.push(ahora);
+		this.intentos.set(quien, recientes);
+		return permitido;
+	}
+
+	olvidar(quien: string): void {
+		this.intentos.delete(quien);
+	}
+
+	private limpiar(ahora: number): void {
+		for (const [quien, usos] of this.intentos) {
+			if ((usos.at(-1) ?? 0) <= ahora - this.ventanaMs) this.intentos.delete(quien);
+		}
+	}
+}

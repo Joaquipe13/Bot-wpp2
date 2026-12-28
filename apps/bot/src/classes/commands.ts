@@ -18,6 +18,7 @@ export class Commands {
 	private static readonly commands: Record<string, Permiso> = {
 		help: "bot.usar",
 		login: "bot.usar",
+		register: "bot.usar",
 		ping: "bot.usar",
 		repo: "bot.usar",
 		sugerir: "bot.usar",
@@ -50,7 +51,8 @@ export class Commands {
 	// así el texto vive en un solo lugar y no se desincroniza entre los dos.
 	private static readonly usage: Record<string, string> = {
 		help: "/help [comando] — muestra cómo usar ese comando.\n/help audio [carpeta] — lista las carpetas o los audios disponibles.\n/help imagen — lista las imágenes disponibles.",
-		login: "/login [código] — inicia sesión en la web con el código que te muestra.",
+		login: "/login [código] — entra a la web con el código que te muestra, sin contraseña.",
+		register: "/register — te manda el link para crear tu usuario en la web.\n/register [código] — confirma tu número con el código que muestra la web.",
 		ping: "/ping — revisa si el bot está vivo.",
 		repo: "/repo — muestra el link al repositorio del bot y cómo contribuir.",
 		sugerir: "/sugerir [sugerencia] — mandá una idea o sugerencia para el bot.",

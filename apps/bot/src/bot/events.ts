@@ -4,7 +4,7 @@ import QRCode from "qrcode";
 import fs from "fs/promises";
 import path from "path";
 import { banearHasta, estaBaneado, leerConfig, LimiteComandos } from "@top/core";
-import { topDiarioCommand, helpAudioCommand, helpImagenCommand, statsToperoCommand, loginCommand } from "../commands";
+import { topDiarioCommand, helpAudioCommand, helpImagenCommand, statsToperoCommand, cuentaCommand } from "../commands";
 import { TopAntipala, Commands, ComandoUso } from "../classes";
 import { handleCommand, normalizeJid, removeAccents } from "../utils";
 import DatabaseManager, { DB_PATH } from "../db/database";
@@ -123,9 +123,9 @@ export async function registerSocketEvents(
 				if (usuario && (estaBaneado(usuario) || usuario.estado === "inactivo")) continue;
 
 				const [primera, codigo] = bodyLower.split(/\s+/);
-				const esLogin = primera === "/login";
+				const esCuenta = primera === "/login" || primera === "/register";
 				const { soloRegistrados } = leerConfig(DatabaseManager.getInstance().getDB());
-				if (soloRegistrados && usuario?.estado !== "activo" && !esLogin) continue;
+				if (soloRegistrados && usuario?.estado !== "activo" && !esCuenta) continue;
 
 				const aviso = controlarAbuso(userId);
 				if (aviso) {
@@ -133,16 +133,21 @@ export async function registerSocketEvents(
 					continue;
 				}
 
-				if (esLogin) {
+				if (esCuenta) {
 					let respuesta: string;
 					try {
-						respuesta = loginCommand(codigo, {
+						const { texto, privado } = cuentaCommand(codigo, {
 							jid: userId,
 							telefono: getSenderPhone(msg),
 							nombre: msg.pushName,
 						});
+						respuesta = texto;
+						if (privado && replyJid.endsWith("@g.us")) {
+							await enviarMensaje(sock, msg.key.participant!, { text: texto });
+							respuesta = "📩 Te mandé el link por privado.";
+						}
 					} catch (error: any) {
-						respuesta = error.message || "❌ No se pudo iniciar sesión.";
+						respuesta = error.message || "❌ No se pudo completar. Probá de nuevo.";
 					}
 					await enviarMensaje(sock, replyJid, { text: respuesta }, { quoted: msg });
 					continue;

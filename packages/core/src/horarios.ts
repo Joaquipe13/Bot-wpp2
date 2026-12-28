@@ -2,6 +2,7 @@ import { leerConfig, leerRecreos, type Config } from './config';
 import { auditar, type Db } from './db';
 import { aHora, aMinutos, diaDeSemana, exigirFecha, fechaDe, sumarDias, type Fecha } from './fechas';
 import { ErrorDeNegocio, exigir } from './permisos';
+import { normalizar } from './texto';
 import type { Usuario } from './usuarios';
 
 /**
@@ -108,9 +109,8 @@ function idDeMateria(db: Db, nombre: string): number {
 	const limpio = nombre.trim().replace(/\s+/g, ' ');
 	if (!limpio || limpio.length > 60) throw new ErrorDeNegocio('La materia tiene que tener entre 1 y 60 letras.');
 	// SQLite solo ignora mayúsculas en letras sin tilde, por eso se compara acá.
-	const clave = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 	const materias = db.prepare('SELECT id, nombre FROM materias').all() as Array<{ id: number; nombre: string }>;
-	const existente = materias.find((m) => clave(m.nombre) === clave(limpio));
+	const existente = materias.find((m) => normalizar(m.nombre) === normalizar(limpio));
 	return existente?.id ?? Number(db.prepare('INSERT INTO materias (nombre) VALUES (?)').run(limpio).lastInsertRowid);
 }
 

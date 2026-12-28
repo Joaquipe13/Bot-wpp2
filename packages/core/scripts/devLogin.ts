@@ -1,13 +1,15 @@
-import { abrirBase, confirmarLogin } from '../src';
+import { abrirBase, buscarUsuario, crearUsuario, hashearClave } from '../src';
 
-// Solo para desarrollo: hace lo que haría el bot al recibir "/login CODIGO" y te deja como owner.
+// Solo para desarrollo: crea un owner con contraseña, para entrar a la web sin el bot.
 const ruta = process.env.DB_PATH;
-const codigo = process.argv[2];
 if (process.env.NODE_ENV === 'production') throw new Error('Este script es solo para desarrollo');
-if (!ruta || !codigo) throw new Error('Uso: DB_PATH=/ruta/absoluta/dev.db pnpm dev:login CODIGO');
+if (!ruta) throw new Error('Uso: DB_PATH=/ruta/absoluta/dev.db pnpm dev:login');
 
 const db = abrirBase(ruta);
-const usuario = confirmarLogin(db, codigo, { jid: 'dev@local', nombre: 'Desarrollo' });
-db.prepare("UPDATE usuarios SET rol = 'owner', estado = 'activo' WHERE id = ?").run(usuario.id);
-db.close();
-console.log('Listo, volvé al navegador.');
+const CLAVE = 'desarrollo';
+hashearClave(CLAVE).then((hash) => {
+	const usuario = buscarUsuario(db, { jid: 'dev' }) ?? crearUsuario(db, { jid: 'dev', nombre: 'Desarrollo' });
+	db.prepare("UPDATE usuarios SET rol = 'owner', estado = 'activo', clave_hash = ? WHERE id = ?").run(hash, usuario.id);
+	db.close();
+	console.log(`Listo. Nombre: ${usuario.nombre}, contraseña: ${CLAVE}`);
+});

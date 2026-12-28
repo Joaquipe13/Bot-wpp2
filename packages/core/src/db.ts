@@ -151,6 +151,13 @@ const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 		descripcion TEXT NOT NULL
 	);
 	`,
+	// 5: contraseña, y quién confirmó cada código (puede no tener usuario todavía).
+	`
+	ALTER TABLE usuarios ADD COLUMN clave_hash TEXT;
+	ALTER TABLE codigos_login ADD COLUMN jid TEXT;
+	ALTER TABLE codigos_login ADD COLUMN telefono TEXT;
+	ALTER TABLE codigos_login ADD COLUMN nombre TEXT;
+	`,
 ];
 
 export function migrar(db: Db): void {

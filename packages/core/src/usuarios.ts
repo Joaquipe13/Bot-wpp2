@@ -1,5 +1,6 @@
 import { auditar, type Db } from './db';
 import { ErrorDeNegocio, exigir, type Rol, ROLES } from './permisos';
+import { normalizar } from './texto';
 
 export const ESTADOS = ['pendiente', 'activo', 'inactivo'] as const;
 export type Estado = (typeof ESTADOS)[number];
@@ -14,6 +15,7 @@ export interface Usuario {
 	estado: Estado;
 	baneadoHasta: string | null;
 	topero: { id: number; nombre: string } | null;
+	tieneClave: boolean;
 }
 
 export interface Topero {
@@ -23,7 +25,8 @@ export interface Topero {
 }
 
 const SELECT = `
-	SELECT u.id, u.nombre, u.jid, u.telefono, u.rol, u.estado, u.baneado_hasta, t.id AS topero_id, t.name AS topero
+	SELECT u.id, u.nombre, u.jid, u.telefono, u.rol, u.estado, u.baneado_hasta,
+		u.clave_hash IS NOT NULL AS tiene_clave, t.id AS topero_id, t.name AS topero
 	FROM usuarios u LEFT JOIN toperos t ON t.usuario_id = u.id`;
 
 function desdeFila(fila: any): Usuario {
@@ -36,6 +39,7 @@ function desdeFila(fila: any): Usuario {
 		estado: fila.estado,
 		baneadoHasta: fila.baneado_hasta,
 		topero: fila.topero_id ? { id: fila.topero_id, nombre: fila.topero } : null,
+		tieneClave: fila.tiene_clave === 1,
 	};
 }
 
@@ -51,6 +55,17 @@ function buscarOFallar(db: Db, id: number): Usuario {
 	const usuario = buscarUsuario(db, { id });
 	if (!usuario) throw new ErrorDeNegocio('Ese usuario no existe.', 404);
 	return usuario;
+}
+
+/** Con el nombre se inicia sesión, por eso no se puede repetir. */
+export function exigirNombreLibre(db: Db, nombre: string, id: number | null): string {
+	const limpio = nombre.trim().replace(/\s+/g, ' ');
+	if (!limpio || limpio.length > 60) throw new ErrorDeNegocio('El nombre tiene que tener entre 1 y 60 letras.');
+	const usuarios = db.prepare('SELECT id, nombre FROM usuarios').all() as Array<{ id: number; nombre: string }>;
+	if (usuarios.some((u) => u.id !== id && normalizar(u.nombre) === normalizar(limpio))) {
+		throw new ErrorDeNegocio('Ya hay alguien con ese nombre. Probá agregando el apellido.');
+	}
+	return limpio;
 }
 
 export function listarUsuarios(db: Db, actor: Usuario): Usuario[] {
@@ -101,8 +116,7 @@ export function modificarUsuario(db: Db, actor: Usuario, id: number, cambios: Ca
 		if (sensible || actor.id !== objetivo.id) exigirJerarquia(actor, objetivo);
 
 		if (nombre !== undefined) {
-			const limpio = nombre.trim();
-			if (!limpio || limpio.length > 60) throw new ErrorDeNegocio('El nombre tiene que tener entre 1 y 60 letras.');
+			const limpio = exigirNombreLibre(db, nombre, id);
 			db.prepare('UPDATE usuarios SET nombre = ? WHERE id = ?').run(limpio, id);
 		}
 		if (rol !== undefined && rol !== objetivo.rol) {

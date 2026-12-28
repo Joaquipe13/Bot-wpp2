@@ -16,7 +16,7 @@ export {helpImagenCommand} from './helpImagen';
 export {guardarAudioCommand} from './guardarAudio';
 export {guardarImagenCommand} from './guardarImagen';
 export {stickerCommand} from './sticker';
-export {loginCommand} from './login';
+export {cuentaCommand} from './login';
 export {imagenCommand} from './imagen';
 export {editarAudioCommand} from './editarAudio';
 export {crearAudioCommand} from './crearAudio';

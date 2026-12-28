@@ -7,7 +7,8 @@ Para saber cómo se usa cualquier comando sin salir del chat, mandá **`/help [c
 | Comando | Abreviatura | Permiso | Qué hace |
 |---|---|---|---|
 | `/help [comando]` | `/h` | Todos | Lista los comandos disponibles, o cómo usar uno puntual |
-| `/login` | — | Todos | Inicia sesión en la web con el código que muestra |
+| `/register` | — | Todos | Manda por privado el link para crear el usuario de la web |
+| `/login` | — | Todos | Entra a la web con el código que muestra, sin contraseña |
 | `/ping` | — | Todos | Responde "🏓 Pong!" (para chequear que el bot está vivo) |
 | `/repo` | — | Todos | Muestra el link al repositorio y cómo contribuir |
 | `/sugerir` | — | Todos | Manda una sugerencia para el bot, se guarda en la base |

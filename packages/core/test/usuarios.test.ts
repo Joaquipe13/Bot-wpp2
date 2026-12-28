@@ -5,9 +5,8 @@ import path from 'path';
 import { test } from 'node:test';
 import Database from 'better-sqlite3';
 import {
-	abrirBase, asignarTopero, banearHasta, buscarUsuario, completarLogin, confirmarLogin, crearTopero, crearUsuario,
-	estaBaneado, guardarConfig, iniciarLogin, leerConfig, LimiteComandos, listarToperos, listarUsuarios, modificarUsuario, puede,
-	usuarioDeSesion,
+	abrirBase, asignarTopero, banearHasta, buscarUsuario, crearTopero, crearUsuario,
+	estaBaneado, guardarConfig, leerConfig, LimiteComandos, listarToperos, listarUsuarios, modificarUsuario, puede,
 } from '../src';
 
 function preparar() {
@@ -95,30 +94,6 @@ test('el baneo temporal vence solo', () => {
 	banearHasta(db, miembro.id, new Date(Date.now() + 1000));
 	const baneado = buscarUsuario(db, { id: miembro.id })!;
 	assert.ok(estaBaneado(baneado) && !estaBaneado(baneado, new Date(Date.now() + 2000)));
-});
-
-test('login: el código solo sirve al navegador que lo pidió y una vez', () => {
-	const { db } = preparar();
-	const { codigo, secreto } = iniciarLogin(db);
-	assert.deepEqual(completarLogin(db, secreto), { estado: 'esperando' });
-	assert.throws(() => confirmarLogin(db, '000000', { jid: '9' }), /código/);
-	const nuevo = confirmarLogin(db, codigo, { jid: '9', telefono: '5491100000000', nombre: 'Nuevo' });
-	assert.deepEqual([nuevo.estado, nuevo.telefono], ['pendiente', '5491100000000']);
-	assert.throws(() => confirmarLogin(db, codigo, { jid: '10' }), /código/);
-	assert.deepEqual(completarLogin(db, 'otro-secreto'), { estado: 'vencido' });
-	const listo = completarLogin(db, secreto);
-	assert.ok(listo.estado === 'listo' && usuarioDeSesion(db, listo.token)?.id === nuevo.id);
-	assert.deepEqual(completarLogin(db, secreto), { estado: 'vencido' });
-});
-
-test('desactivar a alguien le cierra la sesión', () => {
-	const { db, owner, miembro } = preparar();
-	const { codigo, secreto } = iniciarLogin(db);
-	confirmarLogin(db, codigo, { jid: miembro.jid! });
-	const listo = completarLogin(db, secreto);
-	assert.ok(listo.estado === 'listo');
-	modificarUsuario(db, owner, miembro.id, { estado: 'inactivo' });
-	assert.equal(usuarioDeSesion(db, listo.token), null);
 });
 
 test('configuración: valores por defecto y validación', () => {

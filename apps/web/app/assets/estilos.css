@@ -86,3 +86,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .grilla td button:focus-visible { outline-offset: -2px; }
 .grilla .recreo { border-top: 4px double var(--borde); }
 .guardar { margin-top: 1rem; align-items: center; }
+
+.columna { display: grid; gap: 1rem; max-width: 26rem; justify-items: start; }
+.columna label:not(.tilde) { display: grid; gap: 0.25rem; width: 100%; }
+.tilde { display: flex; align-items: center; gap: 0.5rem; }

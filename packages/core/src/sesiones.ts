@@ -1,22 +1,53 @@
 import { createHash, randomBytes, randomInt } from 'crypto';
-import type { Db } from './db';
+import { hashearClave, verificarClave } from './claves';
+import { auditar, type Db } from './db';
 import { ErrorDeNegocio } from './permisos';
-import { buscarUsuario, crearUsuario, type Usuario } from './usuarios';
+import { normalizar } from './texto';
+import { buscarUsuario, crearUsuario, exigirNombreLibre, type Usuario } from './usuarios';
 
 /**
- * Inicio de sesión sin contraseña: la web muestra un código, la persona se lo manda al
- * bot por WhatsApp y eso prueba quién es. El navegador guarda un secreto aparte, así que
- * ver el código en un grupo no alcanza para entrar.
+ * Se entra con nombre y contraseña. WhatsApp se usa para probar de quién es el número: al
+ * registrarse o si se olvidó la contraseña. Hay dos caminos y los dos dejan una fila en
+ * codigos_login con el número confirmado:
+ *
+ * - La web muestra un código y la persona se lo manda al bot. El navegador guarda un
+ *   secreto aparte, así que ver el código en un grupo no alcanza para entrar.
+ * - La persona le escribe /register al bot y recibe por privado un link con el secreto.
+ *
+ * Después, si ese número ya tiene contraseña, entra. Si no, completa el registro.
  */
 
 const MINUTO = 60_000;
 export const DURACION_CODIGO_MS = 5 * MINUTO;
+/** Desde que se confirma el número hasta que completa el formulario. */
+export const DURACION_REGISTRO_MS = 20 * MINUTO;
 export const DURACION_SESION_MS = 30 * 24 * 60 * MINUTO;
 const MAX_CODIGOS_ABIERTOS = 500;
+
+export interface Contacto {
+	jid: string;
+	telefono?: string | null;
+	nombre?: string | null;
+}
 
 // En la base solo quedan los hashes: con una copia de la base no se puede entrar.
 const hash = (valor: string) => createHash('sha256').update(valor).digest('hex');
 const nuevoSecreto = () => randomBytes(32).toString('base64url');
+
+function crearSesion(db: Db, usuarioId: number): string {
+	db.prepare('DELETE FROM sesiones WHERE expira < ?').run(Date.now());
+	const token = nuevoSecreto();
+	db.prepare('INSERT INTO sesiones (token_hash, usuario_id, expira) VALUES (?, ?, ?)').run(
+		hash(token),
+		usuarioId,
+		Date.now() + DURACION_SESION_MS
+	);
+	return token;
+}
+
+function exigirHabilitado(usuario: Usuario | null): void {
+	if (usuario?.estado === 'inactivo') throw new ErrorDeNegocio('Tu usuario está desactivado.', 403);
+}
 
 export function iniciarLogin(db: Db): { codigo: string; secreto: string } {
 	return db.transaction(() => {
@@ -39,53 +70,137 @@ export function iniciarLogin(db: Db): { codigo: string; secreto: string } {
 	}).immediate();
 }
 
-/** La llama el bot al recibir /login. Quien no existía queda pendiente de aprobación. */
-export function confirmarLogin(
-	db: Db,
-	codigo: string,
-	quien: { jid: string; telefono?: string | null; nombre?: string | null }
-): Usuario {
+/** La llama el bot cuando le mandan el código. Devuelve el usuario de ese número, si tiene. */
+export function confirmarLogin(db: Db, codigo: string, quien: Contacto): Usuario | null {
 	return db.transaction(() => {
-		const fila = db
-			.prepare('SELECT secreto_hash FROM codigos_login WHERE codigo = ? AND usuario_id IS NULL AND expira >= ?')
-			.get(codigo, Date.now()) as { secreto_hash: string } | undefined;
-		if (!fila) throw new ErrorDeNegocio('Ese código no existe o ya venció. Pedí otro en la web.');
-
-		let usuario = buscarUsuario(db, { jid: quien.jid });
-		if (!usuario) {
-			usuario = crearUsuario(db, { jid: quien.jid, nombre: quien.nombre?.trim().slice(0, 60) || quien.jid });
-		}
-		if (usuario.estado === 'inactivo') throw new ErrorDeNegocio('Tu usuario está desactivado.', 403);
-		if (quien.telefono && usuario.telefono !== quien.telefono) {
-			db.prepare('UPDATE usuarios SET telefono = NULL WHERE telefono = ?').run(quien.telefono);
-			db.prepare('UPDATE usuarios SET telefono = ? WHERE id = ?').run(quien.telefono, usuario.id);
-		}
-		db.prepare('UPDATE codigos_login SET usuario_id = ? WHERE secreto_hash = ?').run(usuario.id, fila.secreto_hash);
-		return buscarUsuario(db, { id: usuario.id })!;
+		const usuario = buscarUsuario(db, { jid: quien.jid });
+		exigirHabilitado(usuario);
+		const { changes } = db
+			.prepare(
+				'UPDATE codigos_login SET jid = ?, telefono = ?, nombre = ?, expira = ? WHERE codigo = ? AND jid IS NULL AND expira >= ?'
+			)
+			.run(quien.jid, quien.telefono ?? null, quien.nombre ?? null, Date.now() + DURACION_REGISTRO_MS, codigo, Date.now());
+		if (changes === 0) throw new ErrorDeNegocio('Ese código no existe o ya venció. Pedí otro en la web.');
+		return usuario;
 	}).immediate();
 }
 
-export type EstadoLogin = { estado: 'esperando' } | { estado: 'vencido' } | { estado: 'listo'; token: string };
+/** Secreto para el link de registro que manda el bot, o null si ese número ya tiene contraseña. */
+export function crearEnlaceDeRegistro(db: Db, quien: Contacto): string | null {
+	return db.transaction(() => {
+		const usuario = buscarUsuario(db, { jid: quien.jid });
+		exigirHabilitado(usuario);
+		if (usuario?.tieneClave) return null;
+		// Un link nuevo anula los anteriores.
+		db.prepare("DELETE FROM codigos_login WHERE expira < ? OR (jid = ? AND codigo LIKE 'link-%')").run(Date.now(), quien.jid);
+		// Hexadecimal, para que WhatsApp no corte el link en un guion.
+		const secreto = randomBytes(24).toString('hex');
+		db.prepare('INSERT INTO codigos_login (secreto_hash, codigo, expira, jid, telefono, nombre) VALUES (?, ?, ?, ?, ?, ?)').run(
+			hash(secreto),
+			`link-${randomBytes(8).toString('hex')}`,
+			Date.now() + DURACION_REGISTRO_MS,
+			quien.jid,
+			quien.telefono ?? null,
+			quien.nombre ?? null
+		);
+		return secreto;
+	}).immediate();
+}
 
-/** La consulta la web hasta que el bot confirme. El código sirve para una sola sesión. */
+export type EstadoLogin =
+	| { estado: 'esperando' }
+	| { estado: 'vencido' }
+	| { estado: 'registrar'; nombre: string }
+	| { estado: 'listo'; token: string };
+
+interface Confirmacion {
+	jid: string | null;
+	telefono: string | null;
+	nombre: string | null;
+}
+
+function buscarConfirmacion(db: Db, secreto: string): Confirmacion | undefined {
+	return db
+		.prepare('SELECT jid, telefono, nombre FROM codigos_login WHERE secreto_hash = ? AND expira >= ?')
+		.get(hash(secreto), Date.now()) as Confirmacion | undefined;
+}
+
+function guardarTelefono(db: Db, usuarioId: number, telefono: string | null): void {
+	if (!telefono) return;
+	db.prepare('UPDATE usuarios SET telefono = NULL WHERE telefono = ? AND id <> ?').run(telefono, usuarioId);
+	db.prepare('UPDATE usuarios SET telefono = ? WHERE id = ?').run(telefono, usuarioId);
+}
+
+/** La consulta la web hasta que el número quede confirmado. Sirve para una sola sesión. */
 export function completarLogin(db: Db, secreto: string): EstadoLogin {
 	return db.transaction((): EstadoLogin => {
-		const fila = db
-			.prepare('SELECT usuario_id FROM codigos_login WHERE secreto_hash = ? AND expira >= ?')
-			.get(hash(secreto), Date.now()) as { usuario_id: number | null } | undefined;
+		const fila = buscarConfirmacion(db, secreto);
 		if (!fila) return { estado: 'vencido' };
-		if (fila.usuario_id === null) return { estado: 'esperando' };
+		if (fila.jid === null) return { estado: 'esperando' };
 
+		const usuario = buscarUsuario(db, { jid: fila.jid });
+		if (usuario?.estado === 'inactivo') return { estado: 'vencido' };
+		if (!usuario?.tieneClave) {
+			// Los que creó el bot sin conocer el nombre tienen el id de WhatsApp en su lugar.
+			const conocido = usuario && usuario.nombre !== usuario.jid ? usuario.nombre : fila.nombre;
+			return { estado: 'registrar', nombre: conocido?.trim().slice(0, 60) ?? '' };
+		}
 		db.prepare('DELETE FROM codigos_login WHERE secreto_hash = ?').run(hash(secreto));
-		db.prepare('DELETE FROM sesiones WHERE expira < ?').run(Date.now());
-		const token = nuevoSecreto();
-		db.prepare('INSERT INTO sesiones (token_hash, usuario_id, expira) VALUES (?, ?, ?)').run(
-			hash(token),
-			fila.usuario_id,
-			Date.now() + DURACION_SESION_MS
-		);
-		return { estado: 'listo', token };
+		guardarTelefono(db, usuario.id, fila.telefono);
+		return { estado: 'listo', token: crearSesion(db, usuario.id) };
 	}).immediate();
+}
+
+/**
+ * Crea el usuario del número confirmado, pendiente de aprobación. Si ya existía sin
+ * contraseña (lo cargó un admin desde el bot), lo completa y conserva rol y topero.
+ */
+export async function registrar(db: Db, secreto: string, datos: { nombre: string; clave: string }): Promise<string> {
+	if (!buscarConfirmacion(db, secreto)?.jid) throw new ErrorDeNegocio('El registro venció. Empezá de nuevo.', 410);
+	const claveHash = await hashearClave(datos.clave);
+	return db.transaction(() => {
+		// Se vuelve a buscar: pudo usarse mientras se calculaba el hash.
+		const fila = buscarConfirmacion(db, secreto);
+		if (!fila?.jid) throw new ErrorDeNegocio('El registro venció. Empezá de nuevo.', 410);
+		const existente = buscarUsuario(db, { jid: fila.jid });
+		exigirHabilitado(existente);
+		if (existente?.tieneClave) throw new ErrorDeNegocio('Ese número ya tiene un usuario. Iniciá sesión.', 409);
+
+		const nombre = exigirNombreLibre(db, datos.nombre, existente?.id ?? null);
+		const { id } = existente ?? crearUsuario(db, { jid: fila.jid, nombre });
+		// El bot deja como invitado a quien no conoce; al registrarse pasa a ser uno más.
+		const rol = existente?.rol === 'invitado' && existente.estado === 'pendiente' ? 'miembro' : (existente?.rol ?? 'miembro');
+		db.prepare('UPDATE usuarios SET nombre = ?, rol = ?, clave_hash = ? WHERE id = ?').run(nombre, rol, claveHash, id);
+		guardarTelefono(db, id, fila.telefono);
+		db.prepare('DELETE FROM codigos_login WHERE jid = ?').run(fila.jid);
+		auditar(db, id, 'usuarios.registrar', { nombre });
+		return crearSesion(db, id);
+	}).immediate();
+}
+
+export async function entrarConClave(db: Db, nombre: string, clave: string): Promise<string> {
+	const buscado = normalizar(nombre);
+	const usuarios = db.prepare('SELECT id, nombre, clave_hash FROM usuarios WHERE clave_hash IS NOT NULL').all() as Array<{
+		id: number;
+		nombre: string;
+		clave_hash: string;
+	}>;
+	const candidato = usuarios.find((u) => normalizar(u.nombre) === buscado);
+	if (!(await verificarClave(clave, candidato?.clave_hash ?? null))) {
+		throw new ErrorDeNegocio('El nombre o la contraseña no son correctos.', 401);
+	}
+	exigirHabilitado(buscarUsuario(db, { id: candidato!.id }));
+	return crearSesion(db, candidato!.id);
+}
+
+/** Cierra las demás sesiones, por si la cambió porque alguien más la sabía. */
+export async function cambiarClave(db: Db, usuario: Usuario, clave: string, tokenActual: string): Promise<void> {
+	const claveHash = await hashearClave(clave);
+	db.transaction(() => {
+		db.prepare('UPDATE usuarios SET clave_hash = ? WHERE id = ?').run(claveHash, usuario.id);
+		db.prepare('DELETE FROM sesiones WHERE usuario_id = ? AND token_hash <> ?').run(usuario.id, hash(tokenActual));
+		auditar(db, usuario.id, 'usuarios.cambiar-clave', {});
+	})();
 }
 
 export function usuarioDeSesion(db: Db, token: string): Usuario | null {

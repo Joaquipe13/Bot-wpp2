@@ -20,7 +20,7 @@ Falta que el ranking del bot use estos cuatrimestres: hoy tiene las fechas fijas
 
 ## 3. Asistencia
 
-- Cada uno entra con su cuenta y ve sus clases del día, armadas con su horario y el calendario.
+- Cada uno entra con su usuario y ve sus clases del día, armadas con su horario y el calendario.
 - Marca cada clase como asistida, faltada o suspendida. En las suspendidas puede adjuntar una prueba y un admin puede anularlas.
 - Se puede cargar hasta las 20:00 del día siguiente. Quien no cargó, faltó a todas.
 
