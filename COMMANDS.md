@@ -7,7 +7,7 @@ Para saber cómo se usa cualquier comando sin salir del chat, mandá **`/help [c
 | Comando | Abreviatura | Por defecto | Qué hace |
 |---|---|---|---|
 | `/help [comando]` | `/h` | Todos | Lista los comandos disponibles, o cómo usar uno puntual |
-| `/register` | — | Todos | Manda por privado el link para crear el usuario de la web |
+| `/register` | — | Todos | Da el link para crear el usuario de la web. Se pide por privado |
 | `/login` | — | Todos | Entra a la web con el código que muestra, sin contraseña |
 | `/ping` | — | Todos | Responde "🏓 Pong!" (para chequear que el bot está vivo) |
 | `/repo` | — | Todos | Muestra el link al repositorio y cómo contribuir |
@@ -16,6 +16,9 @@ Para saber cómo se usa cualquier comando sin salir del chat, mandá **`/help [c
 | `/audio` | `/a` | Todos | Manda una nota de voz |
 | `/imagen` | `/i` | Todos | Manda una imagen guardada |
 | `/sticker` | `/s` | Todos | Convierte una foto o un video en sticker |
+| `/juntada` | `/j` | Miembro | Muestra las próximas juntadas, o arma, confirma o suspende una |
+| `/voy` y `/novoy` | — | Miembro | Dice si vas a la próxima juntada |
+| `/llegue [frase]` | — | Miembro | Registra que llegaste a la juntada |
 | `/topdiario` | — | Todos | Muestra los últimos 10 tops diarios |
 | `/top` | — | Todos | Muestra el ranking del Top Antipala |
 | `/sugerencias` | — | Admin | Lista las sugerencias abiertas |
@@ -51,6 +54,8 @@ A un usuario **baneado** el bot no le responde nada hasta que un admin u owner l
 En la web también se puede activar que el bot **responda solo a usuarios registrados**.
 
 Si no tenés permiso para un comando, el bot te lo avisa.
+
+Para cuidar el número, el bot tiene un máximo de mensajes por minuto, por hora y por día entre todos los chats. Si se llega, deja de contestar hasta que baje. Se ve y se cambia en la web.
 
 ---
 
@@ -152,7 +157,7 @@ Para saber qué carpetas y audios existen, usá `/help audio` y `/help audio [ca
 
 Manda una imagen guardada.
 
-- **`/imagen`** (sin nada) → una imagen al azar, de cualquier carpeta.
+- **`/imagen`** (sin nada) → una imagen al azar: primero elige la carpeta y después la imagen.
 - **`/imagen [carpeta]`** → una imagen al azar, pero solo de esa carpeta.
 - **`/imagen [carpeta] [nombre]`** → esa imagen puntual.
 
@@ -272,6 +277,50 @@ Falla si ya existe una carpeta o un topero con ese nombre, o si el contacto menc
 
 ---
 
+## `/juntada` (`/j`)
+
+Lo principal de las juntadas. El lugar, los detalles, los demás organizadores y a quién invitar se cargan en la web. Hace falta tener usuario.
+
+- **`/juntada`** → las próximas: cuándo, dónde y quiénes van. Si hay más de una, cada una muestra su número.
+- **`/juntada crear [día] [hora] [qué es]`** → arma una para todos. El día puede ser `hoy`, `mañana`, un día de la semana o una fecha (`15/1`).
+- **`/juntada confirmar [número]`** → avisa que se hace.
+- **`/juntada suspender [número] [motivo]`** → la suspende. El motivo es opcional.
+- **`/juntada ranking`** → a cuántas fue cada uno este año.
+
+Sin número, es la próxima. Confirmar y suspender solo lo puede hacer quien la organiza o un admin.
+
+```
+/juntada crear viernes 21:00 Asado en lo de Seba
+/juntada confirmar
+/juntada suspender llueve
+```
+
+Si la armás en el grupo, la respuesta del bot es la invitación.
+
+### Decir si vas
+
+Reaccioná a la invitación con 👍 o 👎, o usá:
+
+```
+/voy
+/novoy
+/voy 12
+```
+
+El número hace falta solo si hay más de una. Sacar la reacción borra la respuesta.
+
+### Registrar que llegaste
+
+Quien organiza abre **la puerta** en la web: una pantalla con un QR y una frase, que cambian cada tres minutos. Escaneá el QR o mandá la frase:
+
+```
+/llegue choripán en cuotas
+```
+
+Se puede desde dos horas antes. El bot te contesta con tu puesto de llegada y una consigna para cumplir.
+
+---
+
 ## `/topdiario`
 
 Sin argumentos. Muestra los últimos 10 tops diarios, con la posición de cada topero. La historia completa está en el calendario de la web.
@@ -311,7 +360,7 @@ Ejemplo:
 /final Choco materia:Álgebra nota:8 fecha:15/08/2026
 ```
 
-La materia tiene que ser del plan de estudios. Alcanza con el comienzo del nombre o la sigla (`redes`, `AM2`, `SO`); si puede ser más de una, el bot muestra cuáles y no guarda nada.
+La nota va de 1 a 10 y no se puede cargar dos veces el mismo final. La materia tiene que ser del plan de estudios. Alcanza con el comienzo del nombre o la sigla (`redes`, `AM2`, `SO`); si puede ser más de una, el bot muestra cuáles y no guarda nada.
 
 Después de cargarlo, el bot responde con un mensaje según si aprobó o no, y muestra el Top Antipala actualizado. Si la persona no cargó su horario de ese año, no participa y el bot no lo acepta.
 
@@ -437,7 +486,9 @@ Top antipala del día 17/08
 3 Maxi
 ```
 
-No hace falta que sea un top 3 — puede tener tantas posiciones como se necesite. El bot lo detecta automáticamente, registra las posiciones de ese día y responde con el Top Antipala actualizado. Los nombres tienen que coincidir con toperos que ya existen en la base (no distingue mayúsculas de minúsculas). Por defecto lo registran los admins y el owner. Todos tienen que haber cargado su horario de ese año en la web; si falta alguno, el bot dice quién y no guarda nada.
+Puede ser un top 3, 5, 7 o 10 (o 9, si no hay más personas). El bot lo detecta automáticamente, registra las posiciones de ese día y responde con el Top Antipala actualizado. Los nombres tienen que coincidir con toperos que ya existen en la base (no distingue mayúsculas de minúsculas). Por defecto lo registran los admins y el owner. Todos tienen que haber cargado su horario de ese año en la web; si falta alguno, el bot dice quién y no guarda nada.
+
+Tampoco lo guarda si es fin de semana, si ese día no hubo top (feriado, paro, mesa o fuera del cuatrimestre), si todavía no llegó o si ya estaba cargado. Uno cargado se corrige desde el calendario de la web.
 
 ---
 

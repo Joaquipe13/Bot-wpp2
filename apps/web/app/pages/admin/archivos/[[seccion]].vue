@@ -2,13 +2,14 @@
 definePageMeta({
 	permiso: 'web:archivos.ver',
 	key: 'archivos', // cambiar de sección no recarga la página
-	validate: ({ params }) => ['', 'audios', 'imagenes', 'stickers'].includes(String(params.seccion ?? '')),
+	validate: ({ params }) => ['', 'audios', 'imagenes', 'stickers', 'chistes'].includes(String(params.seccion ?? '')),
 });
 
 const SECCIONES = {
 	audios: { titulo: 'Audios', url: '/admin/archivos/audios' },
 	memes: { titulo: 'Imágenes', url: '/admin/archivos/imagenes' },
 	stickers: { titulo: 'Stickers', url: '/admin/archivos/stickers' },
+	chistes: { titulo: 'Chistes', url: '/admin/archivos/chistes' },
 };
 const DE_A = 24;
 const CONTENIDO = { audios: 'audios', memes: 'imágenes' };
@@ -17,10 +18,15 @@ const CONTENIDO = { audios: 'audios', memes: 'imágenes' };
 const route = useRoute();
 const seccion = computed<keyof typeof SECCIONES>(() => {
 	const { seccion } = route.params as { seccion?: string };
-	return seccion === 'imagenes' ? 'memes' : seccion === 'stickers' ? 'stickers' : 'audios';
+	return seccion === 'imagenes' ? 'memes' : seccion === 'stickers' || seccion === 'chistes' ? seccion : 'audios';
 });
 
 const { puede } = useYo();
+const pestanas = computed(() =>
+	Object.entries(SECCIONES)
+		.filter(([s]) => s !== 'chistes' || puede('web:archivos.chistes'))
+		.map(([s, { titulo, url: a }]) => ({ titulo, a, activa: seccion.value === s }))
+);
 const { data, refresh } = await useFetch('/api/archivos');
 const { data: stickers, execute: traerStickers, status: estadoStickers, error: errorStickers } = useFetch('/api/stickers', { immediate: seccion.value === 'stickers', server: false });
 
@@ -32,7 +38,9 @@ const errores = ref<string[]>([]);
 const editando = ref<{ ruta: string; nombre: string; carpeta: string } | null>(null);
 const carpetaNueva = ref('');
 
-const carpetas = computed(() => (data.value && seccion.value !== 'stickers' ? data.value[seccion.value] : []));
+/** Los audios y las imágenes están en carpetas. */
+const conCarpetas = computed(() => (seccion.value === 'audios' || seccion.value === 'memes' ? seccion.value : null));
+const carpetas = computed(() => (data.value && conCarpetas.value ? data.value[conCarpetas.value] : []));
 const carpetaInicial = () => (carpetas.value.find((c) => c.nombre === route.query.carpeta) ?? carpetas.value[0])?.ruta ?? '';
 const carpeta = ref(carpetaInicial());
 const actual = computed(() => carpetas.value.find((c) => c.ruta === carpeta.value));
@@ -154,20 +162,16 @@ const sincronizar = () =>
 <template>
 	<section>
 		<h1>Archivos</h1>
-		<p class="ayuda">
-			Los audios e imágenes que manda el bot. {{ data?.usaDrive ? 'Los cambios se guardan también en Drive.' : 'Drive no está configurado: se guardan solo en el servidor.' }}
-		</p>
-		<div class="linea">
-			<NuxtLink v-for="({ titulo, url: destino }, s) in SECCIONES" :key="s" :to="destino" class="boton discreto" :class="{ elegido: seccion === s }" :aria-current="seccion === s ? 'page' : undefined">
-				{{ titulo }}
-			</NuxtLink>
-			<button v-if="data?.usaDrive && puede('web:archivos.sincronizar')" class="discreto derecha" :disabled="ocupado" @click="sincronizar">Sincronizar con Drive</button>
+		<PestanasPagina :pestanas="pestanas" />
+		<div v-if="seccion !== 'chistes'" class="linea">
+			<p class="ayuda">{{ data?.usaDrive ? 'Los cambios se guardan también en Drive.' : 'Drive no está configurado: se guardan solo en el servidor.' }}</p>
+			<button v-if="data?.usaDrive && puede('web:archivos.sincronizar')" class="discreto chico derecha" :disabled="ocupado" @click="sincronizar">Sincronizar con Drive</button>
 		</div>
 
 		<p role="status">{{ aviso }}</p>
 		<ul v-if="errores.length" class="error" role="alert"><li v-for="e in errores" :key="e">{{ e }}</li></ul>
 
-		<template v-if="seccion !== 'stickers'">
+		<template v-if="conCarpetas">
 			<div class="linea">
 				<label>Carpeta
 					<select v-model="carpeta">
@@ -176,7 +180,7 @@ const sincronizar = () =>
 				</label>
 				<template v-if="actual">
 					<button v-if="puede('web:archivos.editar')" class="discreto" :disabled="ocupado" @click="editar(actual.ruta, actual.nombre)">Renombrar carpeta</button>
-					<button v-if="puede('web:archivos.borrar')" class="discreto" :disabled="ocupado" @click="borrar(actual.ruta, `¿Borrar la carpeta ${actual.nombre} con sus ${actual.archivos.length} ${CONTENIDO[seccion]}?`)">
+					<button v-if="puede('web:archivos.borrar')" class="discreto" :disabled="ocupado" @click="borrar(actual.ruta, `¿Borrar la carpeta ${actual.nombre} con sus ${actual.archivos.length} ${CONTENIDO[conCarpetas]}?`)">
 						Borrar carpeta
 					</button>
 				</template>
@@ -192,10 +196,10 @@ const sincronizar = () =>
 			</form>
 		</template>
 
-		<template v-if="seccion !== 'stickers' && actual">
+		<template v-if="conCarpetas && actual">
 			<div class="linea">
 				<label v-if="puede('web:archivos.subir')">
-					Subir {{ CONTENIDO[seccion] }} a {{ actual.nombre }}
+					Subir {{ CONTENIDO[conCarpetas] }} a {{ actual.nombre }}
 					<input
 						:key="seccion"
 						type="file"
@@ -264,6 +268,7 @@ const sincronizar = () =>
 			<button v-if="archivos.length > cuantos" class="discreto" @click="cuantos += DE_A">Ver más</button>
 		</template>
 
+		<ListaChistes v-if="seccion === 'chistes' && puede('web:archivos.chistes')" />
 		<template v-if="seccion === 'stickers'">
 			<p class="ayuda">Los que se crearon con /s, del más nuevo al más viejo.</p>
 			<p v-if="estadoStickers === 'pending' || estadoStickers === 'idle'" role="status">Cargando…</p>

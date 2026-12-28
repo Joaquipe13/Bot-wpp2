@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
-import { ErrorDeNegocio } from '../permisos';
+import { ErrorDeNegocio } from '../base/errores';
 
 const TIMEOUT_MS = 60_000;
 

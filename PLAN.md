@@ -21,7 +21,7 @@ Lo carga cada persona para sí misma.
 
 Lo carga el admin: inicio y fin de cada cuatrimestre, feriados, paros y mesas. Esos días no hay top. Admite rangos de fechas.
 
-Se ve por semanas, con el top de cada día. El primer cuatrimestre del año es el Apertura y el segundo el Clausura; el ranking del bot y de la web usan esas fechas.
+Se ve por mes, con los tops, los días especiales y las juntadas juntos. Tocando un día se carga o se corrige su top. También hay una vista de los tops por semana. El primer cuatrimestre del año es el Apertura y el segundo el Clausura; el ranking del bot y de la web usan esas fechas.
 
 ## Top, gráficos y campeones (hecho)
 
@@ -32,6 +32,18 @@ Se ve por semanas, con el top de cada día. El primer cuatrimestre del año es e
 ## Roles y permisos (hecho)
 
 El owner crea roles y elige qué puede hacer cada uno en cada pantalla de la web y con cada comando del chat. Una persona puede tener varios: le valen los permisos de todos, y en la jerarquía cuenta el más alto. La asistencia y las encuestas van a sumar los suyos cuando se hagan.
+
+## Juntadas (hecho)
+
+- Con día, hora, lugar y uno o varios organizadores. Para todos o para algunos.
+- Cada uno dice si va reaccionando a la invitación, por comando o en la web. Quien organiza la confirma o la suspende.
+- La asistencia se registra en la puerta, con un QR o una frase que cambian cada tres minutos.
+- El historial cuenta a cuántas fue cada uno, por año o en total. Solo valen las que tienen al menos una llegada registrada.
+- Falta probarlo en un grupo real.
+
+## Cuidado del número de WhatsApp (hecho)
+
+El bot escribe dentro de límites y mide el riesgo de baneo. Las invitaciones van en un solo mensaje al grupo, nunca por privado. El porqué está en la [bitácora](BITACORA.md#riesgo-de-baneo).
 
 ## 3. Asistencia
 
@@ -49,6 +61,7 @@ El owner crea roles y elige qué puede hacer cada uno en cada pantalla de la web
 ## 5. Cierre y encuestas por WhatsApp
 
 - El top se calcula cuando cargaron todos o a las 20:00.
+- Lo que publique el bot tiene que salir por `Emisor` y contar como aviso, igual que las juntadas.
 - Si hay empate, el bot crea una encuesta en el grupo, que cierra a las 24:00. Se ordena por votos.
 - WhatsApp no cierra la encuesta: el bot lee los votos hasta esa hora e ignora los que llegan después.
 - Hay que guardar el último voto de cada persona, porque `getAggregateVotesInPollMessage` de Baileys suma también los anteriores cuando alguien cambia el voto.

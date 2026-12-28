@@ -147,18 +147,13 @@ onBeforeRouteUpdate((to) => (rolDe(to.query.rol).id === rol.value.id ? true : se
 <template>
 	<section v-if="data">
 		<h1>Permisos</h1>
-		<nav class="linea" aria-label="Secciones">
-			<NuxtLink
-				v-for="(titulo, p) in PESTANAS"
-				:key="p"
-				:to="{ path: rutaDe(p), query: route.query }"
-				class="boton discreto"
-				:class="{ elegido: pestana === p }"
-				:aria-current="pestana === p ? 'page' : undefined"
-			>
-				{{ titulo }}<template v-if="p !== 'roles' && pestana !== 'roles'"> ({{ cuenta(p) }})</template>
-			</NuxtLink>
-		</nav>
+		<PestanasPagina
+			:pestanas="Object.entries(PESTANAS).map(([p, titulo]) => ({
+				titulo: p === 'roles' ? titulo : `${titulo} (${cuenta(p as 'web' | 'chat')})`,
+				a: { path: rutaDe(p as Pestana), query: route.query },
+				activa: pestana === p,
+			}))"
+		/>
 
 		<template v-if="pestana !== 'roles'">
 			<div class="linea">

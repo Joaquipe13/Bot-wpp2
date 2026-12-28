@@ -12,12 +12,14 @@ El bot y la web son dos contenedores que usan la misma base SQLite (`data/data.d
 
 ## Dónde va cada cosa
 
-- **Cambios en la base:** agregar una migración al final de `packages/core/src/db.ts`. Nunca editar una ya desplegada.
-- **Permisos:** cada uno es una acción sobre una pantalla (`web:usuarios.banear`) o sobre un comando (`chat:guardar.audio`). Los que existen se declaran en `CATALOGO`, en `packages/core/src/permisos.ts`. Los pide cada endpoint con `endpoint('web:usuarios.ver', ...)` y cada comando en `apps/bot/src/classes/commands.ts`. Qué rol tiene cada uno está en la base (`roles`, `permisos` y `rol_permisos`) y se elige en la web. Una persona puede tener varios roles (`usuario_roles`).
+- **Reglas:** en `packages/core/src`, por tema: `personas`, `facultad`, `top`, `juntadas`, `whatsapp` y `archivos`. El bot y la web solo reciben, llaman a una función de `core` y muestran.
+- **Cambios en la base:** agregar una migración al final de `packages/core/src/base/migraciones.ts`. Nunca editar una ya desplegada.
+- **Permisos:** cada uno es una acción sobre una pantalla (`web:usuarios.banear`) o sobre un comando (`chat:guardar.audio`). Los que existen se declaran en `CATALOGO`, en `packages/core/src/personas/permisos.ts`. Los pide cada endpoint con `endpoint('web:usuarios.ver', ...)` y cada comando en su declaración. Qué rol tiene cada uno está en la base (`roles`, `permisos` y `rol_permisos`) y se elige en la web. Una persona puede tener varios roles (`usuario_roles`).
 - **Permiso nuevo:** agregarlo a `CATALOGO` con los roles que lo tienen de entrada (`para`). Aparece solo en la base y en la pantalla, sin tocar lo ya elegido. Los roles creados por el owner arrancan sin él. Para sacar uno, quitarlo de ahí y borrarlo de la tabla `permisos` con una migración.
-- **Reglas del top:** `packages/core/src/calcularTop.ts`.
-- **Audios, imágenes y stickers (Drive y disco):** `packages/core/src/archivos/`.
-- **Opciones de configuración:** `packages/core/src/config.ts`. La pantalla se arma sola a partir de ahí.
+- **Comando nuevo:** agregarlo en `apps/bot/src/comandos/`, con su permiso, su ayuda y lo que hace. Devuelve la respuesta; no la manda. `/help` lo muestra solo.
+- **Mandar mensajes:** siempre con `Emisor` (`apps/bot/src/whatsapp/emisor.ts`), que cuida los límites. Nunca escribir por privado a quien no escribió antes.
+- **Avisos desde la web:** la web no le habla al bot. Deja el aviso en la tabla `avisos` y él lo manda cuando el riesgo está en verde.
+- **Opciones de configuración:** `packages/core/src/base/config.ts`. La pantalla se arma sola a partir de ahí.
 
 ## Desarrollo
 
@@ -40,4 +42,5 @@ Usar siempre una base de prueba. No correr el bot en dos lugares con la misma se
 
 - [Comandos del bot](COMMANDS.md)
 - [Deploy](DEPLOY.md)
-- [Plan de la web](PLAN.md)
+- [Plan](PLAN.md)
+- [Bitácora: qué se cambió y por qué](BITACORA.md)

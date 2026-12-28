@@ -14,32 +14,20 @@ const visibles = computed(() => sugerencias.value?.filter((s) => filtro.value ==
 const cuantas = (f: string) => sugerencias.value?.filter((s) => f === 'todas' || s.estado === f).length ?? 0;
 
 const respondiendo = ref<{ id: number; texto: string } | null>(null);
-const guardando = ref(false);
-const aviso = ref('');
-const error = ref('');
+const { ocupado, error, aviso, ejecutar } = useAccion(refresh);
 
-async function responder(estado?: EstadoSugerencia) {
-	const { id, texto } = respondiendo.value!;
-	error.value = '';
-	aviso.value = '';
-	guardando.value = true;
-	try {
+const responder = (estado?: EstadoSugerencia) =>
+	ejecutar(async () => {
+		const { id, texto } = respondiendo.value!;
 		await $fetch(`/api/sugerencias/${id}`, { method: 'PATCH', body: { respuesta: texto, ...(estado && { estado }) } });
-		aviso.value = estado ? `Sugerencia ${estado}.` : 'Respuesta guardada.';
 		respondiendo.value = null;
-		await refresh();
-	} catch (e) {
-		error.value = mensajeDeError(e);
-	} finally {
-		guardando.value = false;
-	}
-}
+		return estado ? `Sugerencia ${estado}.` : 'Respuesta guardada.';
+	});
 </script>
 
 <template>
 	<section>
-		<h1>Sugerencias</h1>
-		<PestanasSugerencias />
+		<h1>Sugerencias recibidas</h1>
 		<nav class="linea filtros" aria-label="Filtrar por estado">
 			<NuxtLink
 				v-for="(titulo, f) in FILTROS"
@@ -61,9 +49,9 @@ async function responder(estado?: EstadoSugerencia) {
 				<form v-if="respondiendo?.id === s.id" class="columna" @submit.prevent="responder()">
 					<label>Respuesta (opcional si la aceptás o rechazás) <textarea v-model="respondiendo.texto" maxlength="2000" rows="3" /></label>
 					<div class="linea">
-						<button type="button" :disabled="guardando" @click="responder('aceptada')">Aceptar</button>
-						<button type="button" class="discreto" :disabled="guardando" @click="responder('rechazada')">Rechazar</button>
-						<button class="discreto" :disabled="guardando || !respondiendo.texto.trim()">Solo responder</button>
+						<button type="button" :disabled="ocupado" @click="responder('aceptada')">Aceptar</button>
+						<button type="button" class="discreto" :disabled="ocupado" @click="responder('rechazada')">Rechazar</button>
+						<button class="discreto" :disabled="ocupado || !respondiendo.texto.trim()">Solo responder</button>
 						<button type="button" class="discreto" @click="respondiendo = null">Cancelar</button>
 					</div>
 					<p v-if="error" class="error" role="alert">{{ error }}</p>

@@ -25,7 +25,7 @@ cp .env.example .env
 
 ### Google Drive (audios e imágenes)
 
-Drive es la fuente de verdad: al arrancar, el bot descarga a `./data` lo que falte o haya cambiado y borra lo que se haya sacado de Drive. Los audios van en `audios/<carpeta>/` y las imágenes en `memes/<carpeta>/`; lo que quede suelto se ignora. `/guardar`, `/crear` y `/editar` escriben en Drive y en el disco. Si Drive no responde al arrancar, sigue con lo que ya tenía descargado. Desde la web, la pestaña Archivos hace lo mismo. Los cambios hechos a mano en Drive se toman con su botón "Sincronizar con Drive" o al reiniciar (`bot reiniciar`); usá nombres en minúscula y sin espacios, si no los comandos no los encuentran.
+Drive es la fuente de verdad: al arrancar, y sin dejar de contestar, el bot descarga a `./data` lo que falte o haya cambiado y borra lo que se haya sacado de Drive. Los audios van en `audios/<carpeta>/` y las imágenes en `memes/<carpeta>/`; lo que quede suelto se ignora. `/guardar`, `/crear` y `/editar` escriben en Drive y en el disco. Si Drive no responde al arrancar, sigue con lo que ya tenía descargado. Desde la web, la pestaña Archivos hace lo mismo. Los cambios hechos a mano en Drive se toman con su botón "Sincronizar con Drive" o al reiniciar (`bot reiniciar`); usá nombres en minúscula y sin espacios, si no los comandos no los encuentran.
 
 1. En Google Cloud: habilitar la Google Drive API, publicar la app ("En producción", si no el permiso vence a los 7 días) y crear un cliente OAuth de tipo "App de escritorio". Guardar el JSON como `data/google-oauth.json`.
 2. En una PC con navegador, con `DRIVE_FOLDER_ID` en `.env`: `pnpm install --production=false --ignore-scripts && pnpm drive:auth`. Genera `data/google-token.json`.
@@ -87,7 +87,7 @@ COMPOSE_PROFILES=web
 WEB_DOMINIO=el-dominio-de-la-web
 ```
 
-El dominio tiene que apuntar al VPS y los puertos 80 y 443 tienen que estar abiertos. Desde ahí, `bot actualizar` también actualiza la web. Para cambiar de dominio, editar `WEB_DOMINIO` y correr `bot levantar`; todos tienen que volver a iniciar sesión.
+El dominio tiene que apuntar al VPS y los puertos 80 y 443 tienen que estar abiertos. Desde ahí, `bot actualizar` también actualiza la web. El proxy se configura en `apps/web/Caddyfile`; si se edita, hay que correr `docker compose up -d --force-recreate proxy`. Para cambiar de dominio, editar `WEB_DOMINIO` y correr `bot levantar`; todos tienen que volver a iniciar sesión.
 
 La base se migra sola al arrancar. `bot actualizar` hace un backup antes.
 
@@ -154,6 +154,8 @@ No copiar solo `data.db`: los últimos datos pueden estar todavía en `data.db-w
 ## Sesión de WhatsApp
 
 Las credenciales de Baileys se guardan en la tabla `auth_state` de la misma base SQLite (no en archivos sueltos). Al arrancar, el bot intenta reconectar con la sesión guardada en `./data/data.db`; si no hay sesión válida (primera vez, o si cerraste la sesión desde el celular), vuelve a mostrar el QR en `docker compose logs -f` automáticamente — no hace falta borrar nada a mano.
+
+Si la conexión se corta, el bot espera cada vez más entre intentos, hasta cinco minutos. Si WhatsApp baneó o bloqueó el número, no insiste: queda detenido, la web lo muestra en Administrar → WhatsApp y hay que mirar el teléfono antes de correr `bot reiniciar`. No reiniciarlo muchas veces seguidas: insistir puede alargar el baneo.
 
 ## Notas
 

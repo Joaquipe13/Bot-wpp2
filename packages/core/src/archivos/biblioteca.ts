@@ -1,8 +1,8 @@
 import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
-import type { Db } from '../db';
-import { ErrorDeNegocio } from '../permisos';
+import type { Db } from '../base/db';
+import { ErrorDeNegocio } from '../base/errores';
 import { type ArchivoDrive, FOLDER_MIME, GoogleDrive } from './drive';
 
 /**

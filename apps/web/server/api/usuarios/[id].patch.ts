@@ -1,7 +1,6 @@
 import { ESTADOS, exigir, modificarUsuario, type CambiosUsuario, type PermisoWeb } from '@top/core';
 import { z } from 'zod';
 
-const Id = z.coerce.number().int().positive();
 const Cambios = z.strictObject({
 	nombre: z.string().optional(),
 	roles: z.array(z.number().int().positive()).max(50).optional(),
@@ -20,7 +19,7 @@ const PERMISO: Record<keyof CambiosUsuario, PermisoWeb> = {
 };
 
 export default endpoint('web:usuarios.ver', async (event, { db, usuario }) => {
-	const id = Id.parse(getRouterParam(event, 'id'));
+	const id = idPedido(event);
 	const cambios = Cambios.parse(await readBody(event));
 	for (const dato of Object.keys(cambios) as Array<keyof CambiosUsuario>) exigir(db, usuario, PERMISO[dato]);
 	modificarUsuario(db, usuario, id, cambios);

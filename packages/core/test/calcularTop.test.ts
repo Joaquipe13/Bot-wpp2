@@ -2,7 +2,7 @@ import assert from 'assert/strict';
 import { test } from 'node:test';
 import {
 	aplicarVotos, calcularTop, ClaseDelDia, encuestasPendientes, Participante, puestosFinales, tamanioDelTop,
-} from '../src/calcularTop';
+} from '../src/top/calcular';
 
 const fue = (horas: number): ClaseDelDia => ({ horas, estado: 'asistida' });
 const falto = (horas: number): ClaseDelDia => ({ horas, estado: 'faltada' });

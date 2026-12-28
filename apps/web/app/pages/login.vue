@@ -1,5 +1,7 @@
 <script setup lang="ts">
 const { cargar } = useYo();
+/** De dónde venía: por ejemplo, del QR de una juntada. */
+const volverA = rutaLocal(useRoute().query.volver);
 const nombre = ref('');
 const clave = ref('');
 const entrando = ref(false);
@@ -19,7 +21,7 @@ async function entrar() {
 	try {
 		await $fetch('/api/login/clave', { method: 'POST', body: { nombre: nombre.value, clave: clave.value } });
 		await cargar();
-		await navigateTo('/');
+		await navigateTo(volverA);
 	} catch (e) {
 		error.value = mensajeDeError(e);
 		entrando.value = false;
@@ -50,9 +52,9 @@ function esperar() {
 		if (r?.estado === 'listo') {
 			await cargar();
 			// Vino por "me olvidé la contraseña": que pueda elegir otra.
-			await navigateTo(comando.value === 'login' ? '/cuenta' : '/');
+			await navigateTo(volverA !== '/' ? volverA : comando.value === 'login' ? '/cuenta' : '/');
 		} else if (r?.estado === 'registrar') {
-			await navigateTo('/registro');
+			await navigateTo({ path: '/registro', query: volverA === '/' ? {} : { volver: volverA } });
 		} else if (r?.estado === 'vencido') {
 			codigo.value = null;
 			error.value = 'El código venció. Pedí otro.';

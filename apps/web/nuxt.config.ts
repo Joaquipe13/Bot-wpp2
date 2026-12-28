@@ -17,6 +17,7 @@ export default defineNuxtConfig({
 		},
 	},
 	routeRules: {
+		'/campeones': { redirect: '/top/campeones' },
 		'/**': {
 			headers: {
 				'X-Content-Type-Options': 'nosniff',

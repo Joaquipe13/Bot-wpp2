@@ -15,6 +15,8 @@ const M = { arriba: 12, derecha: 84, abajo: 28, izquierda: 40 };
 const caja = ref<HTMLElement>();
 const ancho = ref(800);
 const marcado = ref<number | null>(null);
+/** La tabla tiene un renglón por día: se arma recién cuando la piden. */
+const conTabla = ref(false);
 let observador: ResizeObserver | undefined;
 onMounted(() => {
 	observador = new ResizeObserver(([e]) => (ancho.value = Math.max(280, e!.contentRect.width)));
@@ -114,9 +116,9 @@ function tecla(e: KeyboardEvent) {
 				</span>
 			</div>
 		</div>
-		<details>
+		<details @toggle="conTabla = true">
 			<summary>Ver los números</summary>
-			<div class="tabla">
+			<div v-if="conTabla" class="tabla">
 				<table>
 					<thead><tr><th scope="col">Día</th><th v-for="s in series" :key="s.nombre" scope="col">{{ s.nombre }}</th></tr></thead>
 					<tbody>

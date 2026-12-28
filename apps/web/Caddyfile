@@ -1,0 +1,5 @@
+# HTTPS y compresión. El certificado lo pide y lo renueva solo.
+{$WEB_DOMINIO:localhost} {
+	encode
+	reverse_proxy web:3000
+}

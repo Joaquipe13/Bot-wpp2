@@ -4,7 +4,8 @@ import type { ClaseGuardada, Materia, Modulo, Periodo } from '@top/core';
 const props = defineProps<{ modulos: Modulo[]; materias: Materia[]; cuatrimestre: '1C' | '2C'; primeroCerrado: boolean }>();
 const emit = defineEmits<{ guardada: [mensaje: string] }>();
 
-const dialogo = ref<HTMLDialogElement>();
+const modal = useTemplateRef('modal');
+const { ocupado, error, ejecutar } = useAccion();
 /** Null: es una clase nueva. */
 const id = ref<number | null>(null);
 const dia = ref(1);
@@ -12,8 +13,6 @@ const inicio = ref('');
 const cantidad = ref(1);
 const materiaId = ref<number | null>(null);
 const periodo = ref<Periodo | null>(null);
-const error = ref('');
-const guardando = ref(false);
 /** Para que el buscador de materias arranque de cero cada vez que se abre. */
 const vez = ref(0);
 
@@ -32,7 +31,7 @@ function abrir(clase: { id: number | null; dia: number; inicio: string; modulos:
 	periodo.value = clase.periodo;
 	error.value = '';
 	vez.value++;
-	nextTick(() => dialogo.value?.showModal());
+	modal.value?.abrir();
 }
 defineExpose({
 	agregar: (dia: number, inicio: string) => abrir({ id: null, dia, inicio, modulos: 1, materiaId: null, periodo: null }),
@@ -44,18 +43,10 @@ function proponerPeriodo(materia: Materia) {
 	if (materia.periodo) periodo.value = materia.periodo === 'anual' ? 'anual' : props.cuatrimestre;
 }
 
-async function ejecutar(accion: () => Promise<unknown>, mensaje: string) {
-	error.value = '';
-	guardando.value = true;
-	try {
-		await accion();
-		dialogo.value?.close();
-		emit('guardada', mensaje);
-	} catch (e) {
-		error.value = mensajeDeError(e);
-	} finally {
-		guardando.value = false;
-	}
+async function mandar(accion: () => Promise<unknown>, mensaje: string) {
+	if (!(await ejecutar(async () => void (await accion())))) return;
+	modal.value?.cerrar();
+	emit('guardada', mensaje);
 }
 const nombre = computed(() => props.materias.find((m) => m.id === materiaId.value)?.nombre ?? '');
 
@@ -64,49 +55,43 @@ function guardar() {
 	if (!periodo.value) return (error.value = 'Elegí si es de un cuatrimestre o anual.');
 	const body = { materiaId: materiaId.value, dia: dia.value, inicio: inicio.value, modulos: cantidad.value, periodo: periodo.value };
 	const ruta = '/api/horario/clases';
-	return ejecutar(
+	return mandar(
 		() => (id.value === null ? $fetch(ruta, { method: 'POST', body }) : $fetch<unknown>(`${ruta}/${id.value}`, { method: 'PUT', body })),
 		`${nombre.value} guardada: ${PERIODO[periodo.value].toLowerCase()}.`
 	);
 }
 function borrar() {
 	if (!confirm(`¿Borrar ${nombre.value} del ${DIAS[dia.value - 1]!.toLowerCase()}?`)) return;
-	return ejecutar(() => $fetch<unknown>(`/api/horario/clases/${id.value}`, { method: 'DELETE' }), `${nombre.value} borrada.`);
+	return mandar(() => $fetch<unknown>(`/api/horario/clases/${id.value}`, { method: 'DELETE' }), `${nombre.value} borrada.`);
 }
 </script>
 
 <template>
-	<dialog ref="dialogo" class="modal" aria-labelledby="titulo-clase">
-		<form @submit.prevent="guardar">
-			<h2 id="titulo-clase">{{ id === null ? 'Agregar clase' : 'Cambiar clase' }}: {{ DIAS[dia - 1]!.toLowerCase() }}</h2>
-			<div class="linea">
-				<label>Desde
-					<select v-model="inicio" required>
-						<option v-for="m in modulos" :key="m.inicio" :value="m.inicio">{{ m.inicio }}</option>
-					</select>
-				</label>
-				<label>Hasta
-					<select v-model="cantidad" required autofocus>
-						<option v-for="(fin, i) in finales" :key="fin" :value="i + 1">{{ fin }}</option>
-					</select>
-				</label>
-				<span class="ayuda horas">{{ cantidad }} h cátedra</span>
-			</div>
-			<div class="materia-y-periodo">
-				<ElegirMateria :key="vez" v-model="materiaId" :materias="materias" @elegir="proponerPeriodo" />
-				<fieldset>
-					<legend>Se cursa</legend>
-					<div class="segmentos">
-						<label v-for="p in periodos" :key="p" :title="PERIODO[p]"><input v-model="periodo" type="radio" name="periodo" :value="p" />{{ PERIODO_CORTO[p] }}</label>
-					</div>
-				</fieldset>
-			</div>
-			<p v-if="error" class="error" role="alert">{{ error }}</p>
-			<div class="linea pie">
-				<button :disabled="guardando">Guardar</button>
-				<button type="button" class="discreto" @click="dialogo?.close()">Cancelar</button>
-				<button v-if="id !== null" type="button" class="discreto derecha" :disabled="guardando" @click="borrar">Borrar</button>
-			</div>
-		</form>
-	</dialog>
+	<ModalBase ref="modal" :titulo="`${id === null ? 'Agregar clase' : 'Cambiar clase'}: ${DIAS[dia - 1]!.toLowerCase()}`" :error="error" :ocupado="ocupado" @guardar="guardar">
+		<div class="linea">
+			<label>Desde
+				<select v-model="inicio" required>
+					<option v-for="m in modulos" :key="m.inicio" :value="m.inicio">{{ m.inicio }}</option>
+				</select>
+			</label>
+			<label>Hasta
+				<select v-model="cantidad" required autofocus>
+					<option v-for="(fin, i) in finales" :key="fin" :value="i + 1">{{ fin }}</option>
+				</select>
+			</label>
+			<span class="ayuda horas">{{ cantidad }} h cátedra</span>
+		</div>
+		<div class="materia-y-periodo">
+			<ElegirMateria :key="vez" v-model="materiaId" :materias="materias" @elegir="proponerPeriodo" />
+			<fieldset>
+				<legend>Se cursa</legend>
+				<div class="segmentos">
+					<label v-for="p in periodos" :key="p" :title="PERIODO[p]"><input v-model="periodo" type="radio" name="periodo" :value="p" />{{ PERIODO_CORTO[p] }}</label>
+				</div>
+			</fieldset>
+		</div>
+		<template #acciones>
+			<button v-if="id !== null" type="button" class="discreto derecha" :disabled="ocupado" @click="borrar">Borrar</button>
+		</template>
+	</ModalBase>
 </template>

@@ -3,27 +3,16 @@ const { yo } = useYo();
 const { data: datosClave, refresh } = await useFetch('/api/clave');
 const actual = ref('');
 const clave = ref('');
-const guardando = ref(false);
-const guardada = ref(false);
-const error = ref('');
+// Tras entrar por WhatsApp solo se puede una vez, y por un rato: por eso se vuelve a preguntar.
+const { ocupado, error, aviso, ejecutar } = useAccion(refresh);
 
-async function guardar() {
-	error.value = '';
-	guardada.value = false;
-	guardando.value = true;
-	try {
+const guardar = () =>
+	ejecutar(async () => {
 		await $fetch('/api/clave', { method: 'PUT', body: { clave: clave.value, ...(datosClave.value?.pideActual && { actual: actual.value }) } });
 		actual.value = '';
 		clave.value = '';
-		guardada.value = true;
-	} catch (e) {
-		error.value = mensajeDeError(e);
-	} finally {
-		// Tras entrar por WhatsApp solo se puede una vez, y por un rato.
-		await refresh();
-		guardando.value = false;
-	}
-}
+		return 'Contraseña cambiada.';
+	});
 </script>
 
 <template>
@@ -40,9 +29,9 @@ async function guardar() {
 				<input v-model="actual" type="password" required maxlength="128" autocomplete="current-password" />
 			</label>
 			<ClaveNueva v-model="clave" />
-			<button :disabled="guardando">Guardar</button>
+			<button :disabled="ocupado">Guardar</button>
 		</form>
-		<p role="status">{{ guardada ? 'Contraseña cambiada.' : '' }}</p>
+		<p role="status">{{ aviso }}</p>
 		<p v-if="error" class="error" role="alert">{{ error }}</p>
 	</section>
 </template>

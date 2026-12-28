@@ -1,7 +1,7 @@
 import assert from 'assert/strict';
 import { test } from 'node:test';
 import { abrirBase, buscarMaterias, clavesDeMateria, listarMaterias } from '../src';
-import { cargarPlan } from '../src/planDeEstudios';
+import { cargarPlan } from '../src/facultad/planDeEstudios';
 
 test('el plan está completo y ordenado por año', () => {
 	const materias = listarMaterias(abrirBase(':memory:'));

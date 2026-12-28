@@ -1,6 +1,6 @@
-import { auditar, type Db } from './db';
-import { ErrorDeNegocio } from './permisos';
-import type { Usuario } from './usuarios';
+import { auditar, type Db } from './base/db';
+import { ErrorDeNegocio } from './base/errores';
+import type { Usuario } from './personas/usuarios';
 
 export const ESTADOS_SUGERENCIA = ['pendiente', 'aceptada', 'rechazada'] as const;
 export type EstadoSugerencia = (typeof ESTADOS_SUGERENCIA)[number];

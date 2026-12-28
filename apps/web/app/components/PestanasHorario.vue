@@ -1,13 +1,14 @@
 <script setup lang="ts">
 const { puede } = useYo();
-const { query } = useRoute();
+const route = useRoute();
 /** Al cambiar de pestaña se sigue mirando el mismo año y cuatrimestre. */
-const periodo = { anio: query.anio, cuatri: query.cuatri };
+const pestana = (titulo: string, path: string) => ({
+	titulo,
+	a: { path, query: { anio: route.query.anio, cuatri: route.query.cuatri } },
+	activa: route.path === path,
+});
 </script>
 
 <template>
-	<div v-if="puede('web:horario.otros')" class="linea">
-		<NuxtLink :to="{ path: '/horario', query: periodo }" class="boton discreto" exact-active-class="elegido">Mi horario</NuxtLink>
-		<NuxtLink :to="{ path: '/horario/todos', query: periodo }" class="boton discreto" exact-active-class="elegido">Horarios</NuxtLink>
-	</div>
+	<PestanasPagina v-if="puede('web:horario.otros')" :pestanas="[pestana('Mi horario', '/horario'), pestana('Horarios', '/horario/todos')]" />
 </template>

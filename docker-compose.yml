@@ -47,11 +47,13 @@ services:
     container_name: top-proxy
     restart: unless-stopped
     mem_limit: 128m
-    command: caddy reverse-proxy --from ${WEB_DOMINIO:-localhost} --to web:3000
+    environment:
+      WEB_DOMINIO: ${WEB_DOMINIO:-localhost}
     ports:
       - "80:80"
       - "443:443"
     volumes:
+      - ./apps/web/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy:/data            # certificados
     depends_on:
       - web

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { cargar } = useYo();
+const route = useRoute();
 const estado = ref<'cargando' | 'formulario' | 'vencido'>('cargando');
 const existe = ref(false);
 const nombre = ref('');
@@ -9,7 +10,7 @@ const error = ref('');
 
 async function entrar() {
 	await cargar();
-	await navigateTo('/');
+	await navigateTo(rutaLocal(route.query.volver));
 }
 
 onMounted(async () => {

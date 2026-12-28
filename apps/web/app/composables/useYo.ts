@@ -8,11 +8,13 @@ export function useYo() {
 	const pedir = useRequestFetch();
 	const yo = useState<Awaited<ReturnType<typeof traer>> | undefined>('yo', () => undefined);
 	const traer = () => pedir('/api/yo');
+	const tiene = (acceso: AccesoPagina) =>
+		acceso === 'owner' ? (yo.value?.roles.some((r) => r.clave === 'owner') ?? false) : (yo.value?.permisos.includes(acceso) ?? false);
 	return {
 		yo,
 		cargar: async () => (yo.value = await traer()),
-		puede: (acceso: AccesoPagina) =>
-			acceso === 'owner' ? (yo.value?.roles.some((r) => r.clave === 'owner') ?? false) : (yo.value?.permisos.includes(acceso) ?? false),
+		/** Con varios, alcanza con uno. */
+		puede: (...accesos: AccesoPagina[]) => accesos.some(tiene),
 	};
 }
 

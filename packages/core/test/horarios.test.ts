@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
 	abrirBase, asignarTopero, borrarClase, borrarEvento, buscarUsuario, cicloACargar, cicloDe, ciclosConHorario, clasesDelDia, crearEvento, crearTopero,
 	crearUsuario, cuatrimestreDe, dejarMateria, diaDeSemana, esFecha, guardarClase, guardarConfig, horarioDelCuatrimestre, leerConfig, leerModulos,
-	listarEventos, miHorario, motivoSinTop, sumarDias, toperosConHorario, type Clase,
+	listarEventos, horarioVigente, motivoSinTop, sumarDias, toperosConHorario, type Clase, type Db, type Usuario,
 } from '../src';
 
 // 2027-03-15 es lunes.
@@ -22,6 +22,7 @@ function preparar() {
 	const cuatri = (desde: string, hasta: string) => crearEvento(db, admin, { tipo: 'cuatrimestre', desde, hasta, descripcion: '' });
 	return { db, admin, sinTopero, ana, toperoId: topero.id, fisica, algebra, id, cuatri };
 }
+const miHorario = (db: Db, { topero }: Usuario, dia: string) => horarioVigente(db, topero!.id, dia);
 const materias = (clases: Array<{ materia: string }>) => clases.map((c) => c.materia);
 
 test('fechas', () => {

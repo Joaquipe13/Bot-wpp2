@@ -4,7 +4,7 @@
   "packageManager": "pnpm@9.15.9",
   "scripts": {
     "build": "pnpm --filter @top/core build && pnpm --filter @top/bot build && pnpm --filter @top/web build",
-    "test": "pnpm --filter @top/core test",
+    "test": "pnpm --filter @top/core test && pnpm --filter @top/core build && pnpm --filter @top/bot test",
     "dev:bot": "pnpm --filter @top/core build && pnpm --filter @top/bot dev",
     "dev:web": "pnpm --filter @top/web dev",
     "drive:auth": "pnpm --filter @top/core build && pnpm --filter @top/bot drive:auth",

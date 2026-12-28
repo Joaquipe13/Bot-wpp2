@@ -12,9 +12,7 @@ const editable = computed(() => (data.value?.editable && puedeCargar.value) || f
 const clases = computed(() => data.value?.clases ?? []);
 
 const modal = useTemplateRef('modal');
-const aviso = ref('');
-const error = ref('');
-const guardando = ref(false);
+const { ocupado, error, aviso, ejecutar } = useAccion(refresh);
 const bajas = ref<Record<number, string>>({});
 watch(() => [data.value?.anio, data.value?.cuatrimestre].join(), () => (aviso.value = ''));
 
@@ -47,19 +45,11 @@ const cursadas = computed(() => {
 	return [...porMateria.values()];
 });
 
-async function dejar(id: number, fecha: string | null) {
-	error.value = '';
-	guardando.value = true;
-	try {
+const dejar = (id: number, fecha: string | null) =>
+	ejecutar(async () => {
 		await $fetch(`/api/materias/${id}/baja`, { method: 'PUT', body: { fecha } });
-		await refresh();
 		delete bajas.value[id];
-	} catch (e) {
-		error.value = mensajeDeError(e);
-	} finally {
-		guardando.value = false;
-	}
-}
+	});
 </script>
 
 <template>
@@ -104,14 +94,14 @@ async function dejar(id: number, fecha: string | null) {
 						<span>{{ c.nombre }} <span class="ayuda">{{ c.horas }} h cátedra por semana</span></span>
 						<template v-if="c.dejadaEl">
 							<span class="etiqueta pendiente">La dejás el {{ fechaCorta(c.dejadaEl) }}</span>
-							<button class="discreto" :disabled="guardando" @click="dejar(c.id, null)">Deshacer</button>
+							<button class="discreto" :disabled="ocupado" @click="dejar(c.id, null)">Deshacer</button>
 						</template>
 						<form v-else-if="bajas[c.id] !== undefined" class="linea" @submit.prevent="dejar(c.id, bajas[c.id]!)">
 							<label><span class="oculto">Primera clase que faltás</span><input v-model="bajas[c.id]" type="date" required /></label>
-							<button :disabled="guardando">Confirmar</button>
+							<button :disabled="ocupado">Confirmar</button>
 							<button type="button" class="discreto" @click="delete bajas[c.id]">Cancelar</button>
 						</form>
-						<button v-else class="discreto" :disabled="guardando" @click="bajas[c.id] = c.sugerida">Dejar</button>
+						<button v-else class="discreto" :disabled="ocupado" @click="bajas[c.id] = c.sugerida">Dejar</button>
 					</li>
 				</ul>
 			</template>

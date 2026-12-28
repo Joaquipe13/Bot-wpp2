@@ -1,0 +1,70 @@
+import assert from 'assert/strict';
+import { test } from 'node:test';
+import {
+	abrirBase, borrarFinal, borrarTop, crearEvento, crearTopero, crearUsuario, finalesDelAnio, guardarFinal, guardarTop, listarMaterias,
+	tablasAntipala, ultimosTops,
+} from '../src';
+
+const HOY = '2027-03-24';
+
+// 2027-03-15 es lunes.
+function preparar() {
+	const db = abrirBase(':memory:');
+	const admin = crearUsuario(db, { nombre: 'admin', jid: 'a', rol: 'admin', estado: 'activo' });
+	crearEvento(db, admin, { tipo: 'cuatrimestre', desde: '2027-03-15', hasta: '2027-07-02', descripcion: '' });
+	crearEvento(db, admin, { tipo: 'paro', desde: '2027-03-16', hasta: '2027-03-16', descripcion: '' });
+	const ids = ['Ana', 'Beto', 'Caro', 'Dani', 'Eva'].map((n) => crearTopero(db, n).id);
+	const top = (fecha: string, toperoIds: number[], corregir = false) => guardarTop(db, admin, { fecha, toperoIds, corregir }, HOY);
+	return { db, admin, ids, top, puntos: () => tablasAntipala(db, 2027, HOY).Apertura.map((f) => `${f.nombre} ${f.puntos}`) };
+}
+
+test('top del día: se carga una vez, se corrige y se borra', () => {
+	const { db, admin, ids, top, puntos } = preparar();
+	const [ana, beto, caro, dani, eva] = ids as [number, number, number, number, number];
+	top('2027-03-15', [ana, beto, caro]);
+	assert.deepEqual(puntos(), ['Ana 3', 'Beto 2', 'Caro 1']);
+	assert.throws(() => top('2027-03-15', [beto, ana, caro]), /ya está cargado/);
+	top('2027-03-15', [beto, ana, caro, dani, eva], true);
+	assert.deepEqual(puntos(), ['Beto 5', 'Ana 4', 'Caro 3', 'Dani 2', 'Eva 1']);
+	assert.deepEqual(ultimosTops(db, 10).map((t) => t.puestos.map((p) => p.nombre).join()), ['Beto,Ana,Caro,Dani,Eva']);
+	borrarTop(db, admin, '2027-03-15');
+	assert.deepEqual(puntos(), []);
+	assert.throws(() => borrarTop(db, admin, '2027-03-15'), /no tiene un top/);
+	assert.deepEqual(db.prepare("SELECT accion FROM auditoria WHERE accion LIKE 'top.%' ORDER BY id").pluck().all(), ['top.cargar', 'top.corregir', 'top.borrar']);
+});
+
+test('top del día: no se puede en cualquier fecha, de cualquier tamaño ni con repetidos', () => {
+	const { db, ids, top } = preparar();
+	const tres = ids.slice(0, 3);
+	assert.throws(() => top('2027-03-25', tres), /todavía no llegó/);
+	assert.throws(() => top('2027-03-20', tres), /fin de semana/);
+	assert.throws(() => top('2027-03-16', tres), /hay paro/);
+	assert.throws(() => top('2027-03-12', tres), /no está dentro de un cuatrimestre/);
+	assert.throws(() => top('2027-03-15', ids.slice(0, 2)), /pusiste 2/);
+	assert.throws(() => top('2027-03-15', [ids[0]!, ids[1]!, ids[0]!]), /Ana está más de una vez/);
+	assert.throws(() => top('2027-03-15', [ids[0]!, ids[1]!, 999]), /no existe/);
+	assert.equal(db.prepare('SELECT COUNT(*) FROM top_diarios').pluck().get(), 0);
+});
+
+test('un día sin top con nota la conserva al cargarlo y al borrarlo', () => {
+	const { db, admin, ids, top } = preparar();
+	db.prepare("INSERT INTO top_diarios (date_top, nota) VALUES ('2027-03-17', 'Se cortó la luz')").run();
+	top('2027-03-17', ids.slice(0, 3));
+	borrarTop(db, admin, '2027-03-17');
+	assert.equal(db.prepare("SELECT nota FROM top_diarios WHERE date_top = '2027-03-17'").pluck().get(), 'Se cortó la luz');
+});
+
+test('finales: se cargan, no se repiten y se borran', () => {
+	const { db, admin, ids } = preparar();
+	const materiaId = listarMaterias(db)[0]!.id;
+	const datos = { toperoId: ids[0]!, materiaId, nota: 8, fecha: '2027-03-18' };
+	guardarFinal(db, admin, datos, HOY);
+	const [final] = finalesDelAnio(db, 2027, HOY);
+	assert.deepEqual([final!.nombre, final!.nota, final!.puntos], ['Ana', 8, 4]);
+	assert.throws(() => guardarFinal(db, admin, datos, HOY), /ya está cargado/);
+	for (const mal of [{ nota: 11 }, { nota: 0 }, { nota: 7.5 }, { fecha: '2027-04-01' }, { fecha: '31/02' }, { materiaId: 9999 }, { toperoId: 999 }]) {
+		assert.throws(() => guardarFinal(db, admin, { ...datos, ...mal }, HOY));
+	}
+	borrarFinal(db, admin, final!.id);
+	assert.equal(finalesDelAnio(db, 2027, HOY).length, 0);
+});

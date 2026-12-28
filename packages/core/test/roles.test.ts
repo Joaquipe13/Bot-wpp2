@@ -12,13 +12,14 @@ function preparar() {
 	return { db, crear, permisosDe, owner: crear('owner', 'owner'), admin: crear('admin', 'admin'), miembro: crear('miembro', 'miembro') };
 }
 
-test('permisos por defecto: los mismos que antes de poder elegirlos', () => {
+test('permisos por defecto de cada rol', () => {
 	const { db, crear, owner, admin, miembro } = preparar();
 	const faltan = PERMISOS.map((p) => p.clave).filter((p) => !puede(db, admin, p));
 	assert.deepEqual(faltan, ['web:usuarios.roles', 'chat:admin.usar']);
 	assert.ok(PERMISOS.every((p) => puede(db, owner, p.clave)));
 	assert.deepEqual(permisosWeb(db, miembro), [
-		'web:top.ver', 'web:campeones.ver', 'web:horario.ver', 'web:horario.otros', 'web:horario.editar', 'web:calendario.ver', 'web:sugerencias.enviar',
+		'web:top.ver', 'web:campeones.ver', 'web:horario.ver', 'web:horario.otros', 'web:horario.editar', 'web:calendario.ver',
+		'web:juntadas.ver', 'web:juntadas.responder', 'web:juntadas.crear', 'web:juntadas.avisar', 'web:sugerencias.enviar',
 	]);
 	assert.deepEqual(permisosWeb(db, crear('nuevo', 'admin', 'pendiente')), []);
 	assert.throws(() => exigir(db, miembro, 'web:usuarios.ver'), /permiso/);

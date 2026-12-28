@@ -5,31 +5,19 @@ const { yo } = useYo();
 const { data: sugerencias, refresh } = await useFetch('/api/sugerencias');
 const texto = ref('');
 const anonima = ref(false);
-const enviando = ref(false);
-const enviada = ref(false);
-const error = ref('');
+const { ocupado, error, aviso, ejecutar } = useAccion(refresh);
 
-async function enviar() {
-	error.value = '';
-	enviada.value = false;
-	enviando.value = true;
-	try {
+const enviar = () =>
+	ejecutar(async () => {
 		await $fetch('/api/sugerencias', { method: 'POST', body: { texto: texto.value, anonima: anonima.value } });
 		texto.value = '';
-		enviada.value = true;
-		await refresh();
-	} catch (e) {
-		error.value = mensajeDeError(e);
-	} finally {
-		enviando.value = false;
-	}
-}
+		return 'Sugerencia enviada. La respuesta va a aparecer acá abajo.';
+	});
 </script>
 
 <template>
 	<section>
 		<h1>Sugerencias</h1>
-		<PestanasSugerencias />
 		<form class="columna sugerir" @submit.prevent="enviar">
 			<label>Tu sugerencia <textarea v-model="texto" required maxlength="2000" rows="4" /></label>
 			<fieldset>
@@ -38,9 +26,9 @@ async function enviar() {
 				<label class="tilde"><input v-model="anonima" type="radio" :value="true" /> Anónima</label>
 			</fieldset>
 			<p v-if="anonima" class="ayuda">Los admins no ven quién la mandó. Se guarda que es tuya solo para que puedas ver la respuesta acá.</p>
-			<button :disabled="enviando">Enviar</button>
+			<button :disabled="ocupado">Enviar</button>
 		</form>
-		<p role="status">{{ enviada ? 'Sugerencia enviada. La respuesta va a aparecer acá abajo.' : '' }}</p>
+		<p role="status">{{ aviso }}</p>
 		<p v-if="error" class="error" role="alert">{{ error }}</p>
 
 		<h2>Las que mandaste</h2>

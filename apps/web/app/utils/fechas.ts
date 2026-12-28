@@ -1,9 +1,26 @@
+/** Los que puede haber clase. */
 export const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+export const SEMANA = [...DIAS, 'Domingo'];
 
 const formato = new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 /** "2027-03-15" → "lun, 15 mar" */
 export const fechaCorta = (fecha: string) => formato.format(new Date(`${fecha}T00:00:00Z`));
+
+const formatoLargo = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+/** "2027-03-15" → "lunes, 15 de marzo" */
+export const fechaLarga = (fecha: string) => formatoLargo.format(new Date(`${fecha}T00:00:00Z`));
+
+const formatoMes = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** "2027-03" → "marzo de 2027" */
+export const mesLargo = (mes: string) => formatoMes.format(new Date(`${mes}-01T00:00:00Z`));
+
+const formatoMomento = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
+
+/** Un momento en milisegundos → "15 mar, 21:10" */
+export const momentoCorto = (ms: number) => formatoMomento.format(ms);
 
 const formatoDia = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'America/Argentina/Buenos_Aires' });
 
