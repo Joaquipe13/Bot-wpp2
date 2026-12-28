@@ -215,7 +215,7 @@ export async function registerSocketEvents(
 							const quotedMessage = contextInfo?.quotedMessage;
 							const quotedFromBot = normalizeJid(contextInfo?.participant) === normalizeJid(sock.user?.id);
 							const mentionedJid = normalizeJid(contextInfo?.mentionedJid?.[0]);
-							const result = await handleCommand(command, bodyLower, quotedMessage, quotedFromBot, userId, body, mentionedJid, msg.message);
+							const result = await handleCommand(command, bodyLower, quotedMessage, quotedFromBot, userId, body, mentionedJid, msg.message, getSenderPhone(msg));
 							ComandoUso.registrar(userId, replyJid, command);
 							const ahora = new Date();
 							const hora = `${String(ahora.getHours()).padStart(2, "0")}:${String(ahora.getMinutes()).padStart(2, "0")}`;

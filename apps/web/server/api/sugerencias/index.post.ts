@@ -7,6 +7,6 @@ export default endpoint('sugerencias.enviar', async (event, { db, usuario }) => 
 	const { texto, anonima } = Datos.parse(await readBody(event));
 	if (!usuario.jid) throw new ErrorDeNegocio('Tu usuario no tiene un número de WhatsApp asociado.');
 	limitarSugerencias(usuario.id);
-	crearSugerencia(db, usuario.jid, texto, anonima);
+	crearSugerencia(db, usuario.jid, texto, { anonima });
 	return { ok: true };
 });

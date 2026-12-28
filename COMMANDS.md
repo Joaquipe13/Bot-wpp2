@@ -18,7 +18,7 @@ Para saber cómo se usa cualquier comando sin salir del chat, mandá **`/help [c
 | `/sticker` | `/s` | Todos | Convierte una foto o un video en sticker |
 | `/topdiario` | — | Todos | Muestra el historial completo de tops diarios |
 | `/top` | — | Todos | Muestra el ranking del Top Antipala |
-| `/sugerencias` | — | Admin | Lista todas las sugerencias mandadas |
+| `/sugerencias` | — | Admin | Lista las sugerencias abiertas |
 | `/guardar` | `/g` | Admin | Guarda un audio, imagen o chiste nuevo |
 | `/editar` | `/e` | Admin | Renombra un audio o imagen ya guardado |
 | `/crear` | `/c` | Admin | Crea una carpeta de audios o de imágenes, o un topero nuevo |
@@ -90,7 +90,7 @@ Sin argumentos. Manda el link al repositorio del bot en GitHub, e invita a abrir
 
 ## `/sugerir [sugerencia]`
 
-Cualquiera puede mandar una idea o sugerencia para el bot. Queda guardada en la base con quién la mandó y cuándo; un admin la puede ver con `/sugerencias` y responderla desde la web. Para mandarla sin que se vea tu nombre, usá la pestaña Sugerencias de la web.
+Cualquiera puede mandar una idea o sugerencia para el bot. Va a la misma lista que las que se mandan desde la web, con el nombre de quien la mandó (o su número, si no tiene usuario). La respuesta se ve en la pestaña Sugerencias de la web. Para mandarla sin que se vea tu nombre, usá la pestaña Sugerencias de la web.
 
 ```
 /sugerir [tu sugerencia]
@@ -105,7 +105,7 @@ Ejemplo:
 
 ## `/sugerencias` — Admin
 
-Sin argumentos. Lista todas las sugerencias mandadas hasta ahora, más nuevas primero, con su estado. Las anónimas no muestran quién las mandó. Se responden, aceptan o rechazan desde la web.
+Sin argumentos. Lista las sugerencias abiertas, de WhatsApp y de la web, más nuevas primero. Las que ya se aceptaron o rechazaron no aparecen. Las anónimas no muestran quién las mandó. Se responden, aceptan o rechazan desde la web.
 
 ```
 /sugerencias

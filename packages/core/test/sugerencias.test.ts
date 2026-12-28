@@ -12,17 +12,20 @@ function preparar() {
 test('una anónima no le muestra a nadie quién la mandó, pero su autor ve la respuesta', () => {
 	const { db, admin, ana } = preparar();
 	crearSugerencia(db, '2', ' con nombre ');
-	crearSugerencia(db, '2', 'sin nombre', true);
-	crearSugerencia(db, '99', 'desde el chat, sin usuario');
+	crearSugerencia(db, '2', 'sin nombre', { anonima: true });
+	crearSugerencia(db, '99', 'desde el chat, sin usuario', { telefono: '549341' });
+	crearUsuario(db, { nombre: '88', jid: '88', rol: 'invitado' }); // lo anotó el bot sin conocerlo
+	crearSugerencia(db, '88', 'sin nombre todavía', { telefono: '549342' });
 	const todas = listarSugerencias(db, admin);
 	assert.deepEqual(todas.map((s) => [s.texto, s.autor]), [
-		['desde el chat, sin usuario', '99'],
+		['sin nombre todavía', '+549342'],
+		['desde el chat, sin usuario', '+549341'],
 		['sin nombre', null],
 		['con nombre', 'Ana'],
 	]);
-	assert.doesNotMatch(JSON.stringify(todas[1]), /Ana|"2"/);
+	assert.doesNotMatch(JSON.stringify(todas[2]), /Ana|"2"/);
 
-	responderSugerencia(db, admin, todas[1]!.id, { estado: 'aceptada', respuesta: 'Dale' });
+	responderSugerencia(db, admin, todas[2]!.id, { estado: 'aceptada', respuesta: 'Dale' });
 	const [anonima, conNombre] = misSugerencias(db, ana);
 	assert.deepEqual([anonima!.estado, anonima!.respuesta, anonima!.respondidaPor], ['aceptada', 'Dale', 'Ada']);
 	assert.equal(conNombre!.estado, 'pendiente');

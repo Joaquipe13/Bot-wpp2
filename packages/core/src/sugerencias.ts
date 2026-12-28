@@ -9,7 +9,7 @@ const LARGO_MAXIMO = 2000;
 export interface Sugerencia {
 	id: number;
 	texto: string;
-	/** null si la mandó como anónima: nadie recibe el nombre, tampoco los admins ni el bot. */
+	/** Su nombre o, si no tiene usuario, su número. null si la mandó como anónima: nadie recibe el nombre, tampoco los admins ni el bot. */
 	autor: string | null;
 	anonima: boolean;
 	estado: EstadoSugerencia;
@@ -21,7 +21,7 @@ export interface Sugerencia {
 
 const SELECT = `
 	SELECT s.id, s.texto, s.anonima, s.estado, s.respuesta, s.created_at AS creadaEn, r.nombre AS respondidaPor,
-		CASE s.anonima WHEN 0 THEN COALESCE(u.nombre, s.user_id) END AS autor
+		CASE s.anonima WHEN 0 THEN COALESCE(NULLIF(u.nombre, u.jid), '+' || COALESCE(u.telefono, s.telefono), s.user_id) END AS autor
 	FROM sugerencias s
 	LEFT JOIN usuarios u ON u.jid = s.user_id
 	LEFT JOIN usuarios r ON r.id = s.respondida_por`;
@@ -35,10 +35,15 @@ function limpiar(texto: string): string {
 }
 
 /** Se guarda de quién es aunque sea anónima, para que esa persona pueda ver la respuesta. */
-export function crearSugerencia(db: Db, jid: string, texto: string, anonima = false): void {
+export function crearSugerencia(
+	db: Db,
+	jid: string,
+	texto: string,
+	{ anonima = false, telefono = null }: { anonima?: boolean; telefono?: string | null } = {}
+): void {
 	const limpio = limpiar(texto);
 	if (!limpio) throw new ErrorDeNegocio('Escribí la sugerencia.');
-	db.prepare('INSERT INTO sugerencias (user_id, texto, anonima) VALUES (?, ?, ?)').run(jid, limpio, anonima ? 1 : 0);
+	db.prepare('INSERT INTO sugerencias (user_id, texto, anonima, telefono) VALUES (?, ?, ?, ?)').run(jid, limpio, anonima ? 1 : 0, telefono);
 }
 
 /** Las de esa persona, también las que mandó por WhatsApp. */

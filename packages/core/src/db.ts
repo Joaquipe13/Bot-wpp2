@@ -172,6 +172,10 @@ const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 	ALTER TABLE sugerencias ADD COLUMN respondida_en TEXT;
 	ALTER TABLE sesiones ADD COLUMN sin_clave_hasta INTEGER NOT NULL DEFAULT 0;
 	`,
+	// 8: de quien manda una sugerencia por WhatsApp sin tener usuario, para saber quién es.
+	`
+	ALTER TABLE sugerencias ADD COLUMN telefono TEXT;
+	`,
 ];
 
 export function migrar(db: Db): void {

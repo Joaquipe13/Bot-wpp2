@@ -2,16 +2,25 @@ import { listarSugerencias } from '@top/core';
 import { Commands } from '../classes';
 import DatabaseManager from '../db/database';
 
+/** Solo las abiertas: las aceptadas y rechazadas quedan en la web. */
 export function sugerenciasCommand(userId: string): string {
-	const sugerencias = listarSugerencias(DatabaseManager.getInstance().getDB(), Commands.actor(userId));
-	if (sugerencias.length === 0) {
-		return '📭 Todavía no hay sugerencias.';
+	const abiertas = listarSugerencias(DatabaseManager.getInstance().getDB(), Commands.actor(userId)).filter(
+		(s) => s.estado === 'pendiente'
+	);
+	if (abiertas.length === 0) {
+		return '📭 No hay sugerencias abiertas.';
 	}
 
+	const web = process.env.WEB_DOMINIO;
 	return (
-		`📋 Sugerencias (${sugerencias.length}):\n\n` +
-		sugerencias
-			.map((s) => `#${s.id} — ${s.autor ?? 'Anónimo'} (${s.creadaEn.slice(0, 10)}, ${s.estado}):\n${s.texto}`)
-			.join('\n\n')
+		`📋 Sugerencias abiertas (${abiertas.length}):\n\n` +
+		abiertas
+			.map((s) => {
+				const [, mes, dia] = s.creadaEn.slice(0, 10).split('-');
+				const respuesta = s.respuesta ? `\n↪ ${s.respondidaPor}: ${s.respuesta}` : '';
+				return `#${s.id} — ${s.autor ?? 'Anónima'} (${dia}/${mes}):\n${s.texto}${respuesta}`;
+			})
+			.join('\n\n') +
+		(web ? `\n\nPara responderlas: https://${web}/sugerencias/recibidas` : '')
 	);
 }

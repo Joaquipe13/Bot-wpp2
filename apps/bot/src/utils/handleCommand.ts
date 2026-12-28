@@ -17,7 +17,8 @@ export async function handleCommand(
 	userId?: string,
 	rawBody?: string,
 	mentionedJid?: string,
-	ownMessage?: proto.IMessage | null
+	ownMessage?: proto.IMessage | null,
+	telefono?: string | null
 ): Promise<CommandResult> {
 	const topAntipala = TopAntipala.getInstance();
 	try {
@@ -31,7 +32,7 @@ export async function handleCommand(
 			case "sugerir":
 				try {
 					const texto = (rawBody || body).trim().replace(/^\S+\s*/, "");
-					return { type: 'text', payload: sugerirCommand(userId || "desconocido", texto) };
+					return { type: 'text', payload: sugerirCommand(userId || "desconocido", texto, telefono) };
 				} catch (err: any) {
 					throw new Error(err.message || "❌ Error al guardar la sugerencia.");
 				}
