@@ -1,0 +1,50 @@
+# Plan
+
+Para empezar a usarla en marzo de 2027.
+
+## 1. Horario semanal
+
+Lo carga cada persona para sí misma.
+
+- Grilla de lunes a sábado, dividida en horas cátedra de 45 minutos.
+- El admin define en la configuración a qué hora abre y cierra la facultad y si hay recreos.
+- Cada persona marca los módulos de cada materia. Una clase son módulos seguidos de la misma materia, y sus horas salen de la cantidad de módulos.
+- Al cambiar un horario, el anterior queda guardado con sus fechas: los tops viejos no cambian.
+- Dejar una materia la saca del horario desde esa fecha.
+
+## 2. Calendario anual
+
+Lo carga el admin: inicio y fin de cada cuatrimestre, feriados, paros y mesas. Esos días no hay top. Admite rangos de fechas.
+
+## 3. Asistencia
+
+- Cada uno entra con su cuenta y ve sus clases del día, armadas con su horario y el calendario.
+- Marca cada clase como asistida, faltada o suspendida. En las suspendidas puede adjuntar una prueba y un admin puede anularlas.
+- Se puede cargar hasta las 20:00 del día siguiente. Quien no cargó, faltó a todas.
+
+## 4. Avisos por mail
+
+- Mail a quien no cargó, con un link directo a su asistencia de ese día.
+- El link lleva a la página, pero pide sesión: si alguien reenvía el mail, no se puede cargar por otro. La sesión dura 30 días.
+- Cada persona carga su mail en su perfil y puede desactivar los avisos.
+- Hace falta un proveedor de envío o una cuenta de correo del proyecto.
+
+## 5. Cierre y encuestas por WhatsApp
+
+- El top se calcula cuando cargaron todos o a las 20:00.
+- Si hay empate, el bot crea una encuesta en el grupo, que cierra a las 24:00. Se ordena por votos.
+- WhatsApp no cierra la encuesta: el bot lee los votos hasta esa hora e ignora los que llegan después.
+- Hay que guardar el último voto de cada persona, porque `getAggregateVotesInPollMessage` de Baileys suma también los anteriores cuando alguien cambia el voto.
+- Los votos se guardan en la base a medida que llegan y solo cuentan los de usuarios registrados.
+- Si la encuesta empata, se define en la página.
+- Primero, una prueba en un grupo real: votar, cambiar el voto y votar con el bot apagado.
+
+## 6. Dominio propio
+
+Se publica con el dominio que trae el VPS (`dattaweb.com`). Lo comparten todos los clientes del proveedor, así que Let's Encrypt puede rechazar el certificado por su límite semanal; Caddy prueba solo con otro emisor. El dominio propio se activa cerca de marzo de 2027.
+
+## Decidido por defecto
+
+- Si la encuesta empata, define un admin en la página.
+- El horario de la facultad, los recreos y el grupo donde se publica se eligen en la configuración.
+- Los mails salen de una cuenta de Gmail del bot.

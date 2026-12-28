@@ -17,7 +17,7 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # Todavía no arranca con "docker compose up": hay que pedirla con --profile web.
+  # web y proxy solo arrancan con COMPOSE_PROFILES=web en .env
   web:
     profiles: [web]
     build:
@@ -32,9 +32,33 @@ services:
     volumes:
       - ./data:/app/data       # la misma base que usa el bot
     ports:
-      - "127.0.0.1:3000:3000"  # solo local: hacia afuera va detrás de un proxy con HTTPS
+      - "127.0.0.1:3000:3000"  # hacia afuera se entra por el proxy
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
+
+  # HTTPS: pide y renueva el certificado solo
+  proxy:
+    profiles: [web]
+    image: caddy:2-alpine
+    container_name: top-proxy
+    restart: unless-stopped
+    mem_limit: 128m
+    command: caddy reverse-proxy --from ${WEB_DOMINIO:-localhost} --to web:3000
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy:/data            # certificados
+    depends_on:
+      - web
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  caddy:

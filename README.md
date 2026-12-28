@@ -28,7 +28,14 @@ pnpm dev:bot
 DB_PATH=/ruta/absoluta/data/data.db pnpm dev:web
 ```
 
-No correr el bot en dos lugares con la misma sesión de WhatsApp.
+Para entrar a la web sin el bot, en otra terminal, con la misma `DB_PATH` y el código que muestra la web:
+
+```bash
+DB_PATH=/ruta/absoluta/dev.db pnpm dev:login 123456
+```
+
+Usar siempre una base de prueba. No correr el bot en dos lugares con la misma sesión de WhatsApp.
 
 - [Comandos del bot](COMMANDS.md)
 - [Deploy](DEPLOY.md)
+- [Plan de la web](PLAN.md)

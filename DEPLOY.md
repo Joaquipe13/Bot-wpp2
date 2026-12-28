@@ -58,49 +58,58 @@ docker compose logs -f
 
 Buscá el bloque con el QR, abrí WhatsApp en el celular → Dispositivos vinculados → Vincular dispositivo → escaneá.
 
-## 4. Actualizar el bot
+## 4. Comandos en el VPS
+
+Una sola vez, para tener el comando `bot` en cualquier carpeta:
 
 ```bash
-git pull
-docker compose up -d --build
+bash ~/bot-wpp/scripts/bot.sh instalar
 ```
 
-La sesión y la base de datos no se pierden porque viven en volúmenes fuera de la imagen.
+```bash
+bot levantar      # prende el bot
+bot actualizar    # backup + git pull + rebuild
+bot reiniciar     # también vuelve a sincronizar Drive
+bot parar
+bot logs          # logs en vivo y QR (Ctrl+C para salir)
+bot estado
+bot backup        # copia de la base en data/backups
+```
 
-La primera vez que se pasa a la versión con usuarios y web, la base se migra sola al arrancar. Antes conviene hacer un backup (ver más abajo).
+La sesión y la base no se pierden al actualizar: viven en `data/`, fuera de la imagen. Si el build falla, sigue andando la versión anterior. Se guardan los últimos 7 backups.
 
 ### Web
 
-Es otro contenedor con la misma base y no arranca por defecto:
+Son dos contenedores más, `web` y `proxy` (HTTPS automático con Caddy), con la misma base que el bot. Se activan una sola vez, agregando esto al `.env` del VPS:
 
 ```bash
-docker compose --profile web up -d --build
+COMPOSE_PROFILES=web
+WEB_DOMINIO=el-dominio-de-la-web
 ```
 
-Escucha solo en `127.0.0.1:3000`. Para publicarla hace falta un dominio y un proxy con HTTPS adelante (sin HTTPS no se puede iniciar sesión). Desde otra PC se puede probar con un túnel, entrando a http://localhost:3000:
+El dominio tiene que apuntar al VPS y los puertos 80 y 443 tienen que estar abiertos. Desde ahí, `bot actualizar` también actualiza la web. Para cambiar de dominio, editar `WEB_DOMINIO` y correr `bot levantar`; todos tienen que volver a iniciar sesión.
 
-```bash
-ssh -p PUERTO -L 3000:localhost:3000 root@IP_DEL_VPS
-```
+La base se migra sola al arrancar. `bot actualizar` hace un backup antes.
 
-## 5. Auto-deploy al pushear a main (opcional)
+## 5. Deploy automático desde GitHub
 
-Para no tener que entrar por SSH cada vez que cambia el código: `scripts/auto-deploy.sh` revisa si `origin/main` tiene commits nuevos y, si los hay, hace `git pull` + rebuild solo. Pensado para correr por cron cada pocos minutos — no hace nada (ni deja rastro en el log) si no hay cambios.
+`.github/workflows/deploy.yml` ejecuta `bot actualizar` en el VPS con cada push a `main` (salvo que solo cambien archivos `.md`) o a mano desde Actions → Deploy al VPS → Run workflow.
 
-```bash
-chmod +x scripts/auto-deploy.sh
-crontab -e
-```
-
-Agregá esta línea (ajustá la ruta a donde clonaste el repo):
+Usa una llave SSH propia que solo puede ejecutar ese comando. En `~/.ssh/authorized_keys` del VPS va así, en una línea:
 
 ```
-*/5 * * * * /home/tu_usuario/bot-wpp/scripts/auto-deploy.sh
+command="/root/bot-wpp/scripts/bot.sh actualizar",restrict ssh-ed25519 AAAA... github-deploy
 ```
 
-Cada 5 minutos revisa y actualiza si hace falta. El resultado de cada corrida con cambios queda en `logs/deploy.log` dentro del repo (`tail -f logs/deploy.log` para ver en vivo). Si el repo tiene cambios locales sin commitear (por ejemplo si tocaste algo a mano en el VPS), el script no actualiza y avisa en el log en vez de pisarlos.
+Secretos del repo (Settings → Secrets and variables → Actions):
 
-Nota: el cron corre con un `PATH` mínimo y puede no encontrar `git`/`docker`. Si el log muestra errores de "command not found", probá correr el script a mano primero (`./scripts/auto-deploy.sh`) para confirmar que anda, y si hace falta agregá `PATH=/usr/bin:/usr/local/bin` como primera línea del crontab.
+- `VPS_DESTINO`: `ssh://usuario@ip:puerto`
+- `VPS_LLAVE`: la llave privada completa
+- `VPS_HUELLA`: la línea `ssh-ed25519` del VPS en `known_hosts`
+
+El repo es público y los logs de Actions también: `bot.sh actualizar` no tiene que mostrar los logs del bot, que pueden incluir el QR.
+
+Alternativa sin GitHub Actions: `scripts/auto-deploy.sh` por cron. Usar una sola de las dos.
 
 ## 6. Auditoría de recursos (para dimensionar el VPS)
 
@@ -138,10 +147,7 @@ docker compose ps               # estado
 
 ## Backup de datos
 
-```bash
-# incluye la sesión de WhatsApp; se puede correr con el bot prendido
-docker exec bot-wpp sqlite3 /app/data/data.db ".backup /app/data/backup-$(date +%F).db"
-```
+`bot backup` deja la copia en `data/backups` y se puede correr con el bot prendido. Incluye la sesión de WhatsApp, así que no hay que compartirla.
 
 No copiar solo `data.db`: los últimos datos pueden estar todavía en `data.db-wal`.
 
