@@ -90,7 +90,7 @@ Sin argumentos. Manda el link al repositorio del bot en GitHub, e invita a abrir
 
 ## `/sugerir [sugerencia]`
 
-Cualquiera puede mandar una idea o sugerencia para el bot. Queda guardada en la base con quién la mandó y cuándo; un admin la puede ver con `/sugerencias`.
+Cualquiera puede mandar una idea o sugerencia para el bot. Queda guardada en la base con quién la mandó y cuándo; un admin la puede ver con `/sugerencias` y responderla desde la web. Para mandarla sin que se vea tu nombre, usá la pestaña Sugerencias de la web.
 
 ```
 /sugerir [tu sugerencia]
@@ -105,7 +105,7 @@ Ejemplo:
 
 ## `/sugerencias` — Admin
 
-Sin argumentos. Lista todas las sugerencias mandadas hasta ahora, más nuevas primero.
+Sin argumentos. Lista todas las sugerencias mandadas hasta ahora, más nuevas primero, con su estado. Las anónimas no muestran quién las mandó. Se responden, aceptan o rechazan desde la web.
 
 ```
 /sugerencias

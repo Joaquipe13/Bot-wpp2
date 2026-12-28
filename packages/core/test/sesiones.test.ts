@@ -2,7 +2,7 @@ import assert from 'assert/strict';
 import { test } from 'node:test';
 import {
 	abrirBase, buscarUsuario, cambiarClave, completarLogin, confirmarLogin, crearEnlaceDeRegistro, crearUsuario, entrarConClave,
-	iniciarLogin, LimiteIntentos, modificarUsuario, registrar, usuarioDeSesion, verificarClave,
+	iniciarLogin, LimiteIntentos, modificarUsuario, pideClaveActual, registrar, usuarioDeSesion, verificarClave,
 } from '../src';
 
 const CLAVE = 'una clave larga';
@@ -73,7 +73,7 @@ test('nombre repetido o contraseña corta: avisa y deja reintentar', async () =>
 	const { db, owner } = preparar();
 	const link = crearEnlaceDeRegistro(db, nuevo)!;
 	await assert.rejects(registrar(db, link, { nombre: ' DUENO ', clave: CLAVE }), /Ya hay alguien/);
-	await assert.rejects(registrar(db, link, { nombre: 'Ana', clave: 'corta' }), /entre 8/);
+	await assert.rejects(registrar(db, link, { nombre: 'Ana', clave: 'cort' }), /entre 5/);
 	assert.equal(buscarUsuario(db, { jid: '9' }), null);
 	const ana = usuarioDeSesion(db, await registrar(db, link, { nombre: 'Ana', clave: CLAVE }))!;
 	assert.throws(() => modificarUsuario(db, owner, ana.id, { nombre: 'dueño' }), /Ya hay alguien/);
@@ -96,11 +96,34 @@ test('cambiar la contraseña cierra las otras sesiones; desactivar, todas', asyn
 	const { db, owner } = preparar();
 	const { token, usuario } = await registrado(db);
 	const otra = await entrarConClave(db, 'Nuevo', CLAVE);
-	await cambiarClave(db, usuario, 'clave cambiada', token);
+	await assert.rejects(cambiarClave(db, usuario, { clave: 'clave cambiada' }, token), /actual no es correcta/);
+	await assert.rejects(cambiarClave(db, usuario, { actual: 'no es', clave: 'clave cambiada' }, token), /actual no es correcta/);
+	await assert.rejects(cambiarClave(db, usuario, { actual: CLAVE, clave: '1234' }, token), /entre 5/);
+	assert.ok(usuarioDeSesion(db, otra));
+	await cambiarClave(db, usuario, { actual: CLAVE, clave: '12345' }, token);
 	assert.ok(usuarioDeSesion(db, token) && !usuarioDeSesion(db, otra));
 	await assert.rejects(entrarConClave(db, 'Nuevo', CLAVE), /no son correctos/);
 	modificarUsuario(db, owner, usuario.id, { estado: 'inactivo' });
 	assert.equal(usuarioDeSesion(db, token), null);
+});
+
+test('quien entró por WhatsApp puede elegir otra contraseña sin la actual, una vez y por un rato', async () => {
+	const { db } = preparar();
+	const { usuario } = await registrado(db);
+	const entrar = () => {
+		const { codigo, secreto } = iniciarLogin(db);
+		confirmarLogin(db, codigo, nuevo);
+		const r = completarLogin(db, secreto);
+		return r.estado === 'listo' ? r.token : assert.fail();
+	};
+	const token = entrar();
+	await cambiarClave(db, usuario, { clave: 'nueva' }, token);
+	assert.ok(await entrarConClave(db, 'Nuevo', 'nueva'));
+	assert.equal(pideClaveActual(db, usuario, token), true);
+	const vencida = entrar();
+	assert.equal(pideClaveActual(db, usuario, vencida), false);
+	db.prepare('UPDATE sesiones SET sin_clave_hasta = ?').run(Date.now() - 1);
+	await assert.rejects(cambiarClave(db, usuario, { clave: 'otra más' }, vencida), /actual no es correcta/);
 });
 
 test('límite de intentos: corta al llegar al máximo y se libera con el tiempo', () => {

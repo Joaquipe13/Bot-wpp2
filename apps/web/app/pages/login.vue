@@ -49,7 +49,8 @@ function esperar() {
 		if (!codigo.value) return;
 		if (r?.estado === 'listo') {
 			await cargar();
-			await navigateTo('/');
+			// Vino por "me olvidé la contraseña": que pueda elegir otra.
+			await navigateTo(comando.value === 'login' ? '/cuenta' : '/');
 		} else if (r?.estado === 'registrar') {
 			await navigateTo('/registro');
 		} else if (r?.estado === 'vencido') {

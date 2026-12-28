@@ -21,6 +21,8 @@ const MINUTO = 60_000;
 export const DURACION_CODIGO_MS = 5 * MINUTO;
 /** Desde que se confirma el número hasta que completa el formulario. */
 export const DURACION_REGISTRO_MS = 20 * MINUTO;
+/** Tras entrar por WhatsApp, cuánto tiempo se puede elegir otra contraseña sin saber la actual. */
+export const DURACION_SIN_CLAVE_MS = 20 * MINUTO;
 export const DURACION_SESION_MS = 30 * 24 * 60 * MINUTO;
 const MAX_CODIGOS_ABIERTOS = 500;
 
@@ -34,13 +36,14 @@ export interface Contacto {
 const hash = (valor: string) => createHash('sha256').update(valor).digest('hex');
 const nuevoSecreto = () => randomBytes(32).toString('base64url');
 
-function crearSesion(db: Db, usuarioId: number): string {
+function crearSesion(db: Db, usuarioId: number, porWhatsApp = false): string {
 	db.prepare('DELETE FROM sesiones WHERE expira < ?').run(Date.now());
 	const token = nuevoSecreto();
-	db.prepare('INSERT INTO sesiones (token_hash, usuario_id, expira) VALUES (?, ?, ?)').run(
+	db.prepare('INSERT INTO sesiones (token_hash, usuario_id, expira, sin_clave_hasta) VALUES (?, ?, ?, ?)').run(
 		hash(token),
 		usuarioId,
-		Date.now() + DURACION_SESION_MS
+		Date.now() + DURACION_SESION_MS,
+		porWhatsApp ? Date.now() + DURACION_SIN_CLAVE_MS : 0
 	);
 	return token;
 }
@@ -147,7 +150,7 @@ export function completarLogin(db: Db, secreto: string): EstadoLogin {
 		}
 		db.prepare('DELETE FROM codigos_login WHERE secreto_hash = ?').run(hash(secreto));
 		guardarTelefono(db, usuario.id, fila.telefono);
-		return { estado: 'listo', token: crearSesion(db, usuario.id) };
+		return { estado: 'listo', token: crearSesion(db, usuario.id, true) };
 	}).immediate();
 }
 
@@ -193,12 +196,28 @@ export async function entrarConClave(db: Db, nombre: string, clave: string): Pro
 	return crearSesion(db, candidato!.id);
 }
 
+/** Quien acaba de entrar por WhatsApp porque se la olvidó no tiene que poner la actual. */
+export function pideClaveActual(db: Db, usuario: Usuario, token: string): boolean {
+	const hasta = db.prepare('SELECT sin_clave_hasta FROM sesiones WHERE token_hash = ?').pluck().get(hash(token)) as number | undefined;
+	return usuario.tieneClave && (hasta ?? 0) < Date.now();
+}
+
 /** Cierra las demás sesiones, por si la cambió porque alguien más la sabía. */
-export async function cambiarClave(db: Db, usuario: Usuario, clave: string, tokenActual: string): Promise<void> {
-	const claveHash = await hashearClave(clave);
+export async function cambiarClave(
+	db: Db,
+	usuario: Usuario,
+	datos: { actual?: string; clave: string },
+	tokenActual: string
+): Promise<void> {
+	if (pideClaveActual(db, usuario, tokenActual)) {
+		const guardada = db.prepare('SELECT clave_hash FROM usuarios WHERE id = ?').pluck().get(usuario.id) as string | null;
+		if (!(await verificarClave(datos.actual ?? '', guardada))) throw new ErrorDeNegocio('La contraseña actual no es correcta.');
+	}
+	const claveHash = await hashearClave(datos.clave);
 	db.transaction(() => {
 		db.prepare('UPDATE usuarios SET clave_hash = ? WHERE id = ?').run(claveHash, usuario.id);
 		db.prepare('DELETE FROM sesiones WHERE usuario_id = ? AND token_hash <> ?').run(usuario.id, hash(tokenActual));
+		db.prepare('UPDATE sesiones SET sin_clave_hasta = 0 WHERE usuario_id = ?').run(usuario.id);
 		auditar(db, usuario.id, 'usuarios.cambiar-clave', {});
 	})();
 }

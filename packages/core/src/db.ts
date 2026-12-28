@@ -162,6 +162,16 @@ const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 	`
 	CREATE TABLE archivos_drive (ruta TEXT PRIMARY KEY);
 	`,
+	// 7: respuesta a las sugerencias (user_id es el jid de quien la mandó), y hasta cuándo una
+	// sesión que entró por WhatsApp puede cambiar la contraseña sin poner la actual.
+	`
+	ALTER TABLE sugerencias ADD COLUMN anonima INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE sugerencias ADD COLUMN estado TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'aceptada', 'rechazada'));
+	ALTER TABLE sugerencias ADD COLUMN respuesta TEXT;
+	ALTER TABLE sugerencias ADD COLUMN respondida_por INTEGER REFERENCES usuarios(id);
+	ALTER TABLE sugerencias ADD COLUMN respondida_en TEXT;
+	ALTER TABLE sesiones ADD COLUMN sin_clave_hasta INTEGER NOT NULL DEFAULT 0;
+	`,
 ];
 
 export function migrar(db: Db): void {

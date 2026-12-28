@@ -1,3 +1,4 @@
+import { crearSugerencia } from '@top/core';
 import DatabaseManager from '../db/database';
 
 export function sugerirCommand(userId: string, texto: string): string {
@@ -6,8 +7,7 @@ export function sugerirCommand(userId: string, texto: string): string {
 		throw new Error('❌ Escribí la sugerencia. Uso: /sugerir [tu sugerencia]');
 	}
 
-	const db = DatabaseManager.getInstance().getDB();
-	db.prepare('INSERT INTO sugerencias (user_id, texto) VALUES (?, ?)').run(userId, textoLimpio);
+	crearSugerencia(DatabaseManager.getInstance().getDB(), userId, textoLimpio);
 
 	return '✅ Gracias, tu sugerencia quedó guardada.';
 }

@@ -4,7 +4,6 @@ const estado = ref<'cargando' | 'formulario' | 'vencido'>('cargando');
 const existe = ref(false);
 const nombre = ref('');
 const clave = ref('');
-const ver = ref(false);
 const guardando = ref(false);
 const error = ref('');
 
@@ -55,11 +54,7 @@ async function crear() {
 		<form v-else-if="estado === 'formulario'" class="columna" @submit.prevent="crear">
 			<p class="ayuda">{{ existe ? 'Ya tenés usuario, solo falta la contraseña.' : 'Tu número ya está confirmado.' }} Con este nombre y contraseña vas a entrar a la web.</p>
 			<label>Nombre <input v-model="nombre" required maxlength="60" autocomplete="username" /></label>
-			<label>
-				Contraseña (8 caracteres o más)
-				<input v-model="clave" :type="ver ? 'text' : 'password'" required minlength="8" maxlength="128" autocomplete="new-password" />
-			</label>
-			<label class="tilde"><input v-model="ver" type="checkbox" /> Mostrar contraseña</label>
+			<ClaveNueva v-model="clave" />
 			<button :disabled="guardando">{{ existe ? 'Guardar y entrar' : 'Crear usuario' }}</button>
 		</form>
 		<template v-else>

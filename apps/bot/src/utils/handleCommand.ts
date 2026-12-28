@@ -38,7 +38,7 @@ export async function handleCommand(
 
 			case "sugerencias":
 				try {
-					return { type: 'text', payload: sugerenciasCommand() };
+					return { type: 'text', payload: sugerenciasCommand(userId || "") };
 				} catch (err: any) {
 					throw new Error(err.message || "❌ Error al obtener las sugerencias.");
 				}

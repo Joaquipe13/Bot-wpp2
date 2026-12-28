@@ -11,9 +11,12 @@ function derivar(clave: string, sal: Buffer, N: number): Promise<Buffer> {
 	);
 }
 
+/** A pedido, el largo es la única condición. Contra quien prueba a adivinar está el límite de intentos. */
+export const LARGO_MINIMO_CLAVE = 5;
+
 export function exigirClaveValida(clave: string): void {
-	if (clave.length < 8 || clave.length > 128) {
-		throw new ErrorDeNegocio('La contraseña tiene que tener entre 8 y 128 caracteres.');
+	if (clave.length < LARGO_MINIMO_CLAVE || clave.length > 128) {
+		throw new ErrorDeNegocio(`La contraseña tiene que tener entre ${LARGO_MINIMO_CLAVE} y 128 caracteres.`);
 	}
 }
 
