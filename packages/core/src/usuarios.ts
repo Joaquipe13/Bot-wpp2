@@ -57,6 +57,11 @@ function buscarOFallar(db: Db, id: number): Usuario {
 	return usuario;
 }
 
+/** Los que anotó el bot sin conocerlos tienen el id de WhatsApp como nombre. */
+export function tieneNombre(usuario: Usuario): boolean {
+	return usuario.nombre !== usuario.jid;
+}
+
 /** Con el nombre se inicia sesión, por eso no se puede repetir. */
 export function exigirNombreLibre(db: Db, nombre: string, id: number | null): string {
 	const limpio = nombre.trim().replace(/\s+/g, ' ');

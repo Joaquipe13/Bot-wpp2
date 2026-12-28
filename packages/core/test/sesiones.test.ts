@@ -26,7 +26,7 @@ test('registro desde la web: código, confirmación por WhatsApp y formulario', 
 	assert.equal(confirmarLogin(db, codigo, nuevo), null);
 	assert.throws(() => confirmarLogin(db, codigo, { jid: '10' }), /código/); // ya lo usó otro número
 	assert.deepEqual(completarLogin(db, 'otro-secreto'), { estado: 'vencido' });
-	assert.deepEqual(completarLogin(db, secreto), { estado: 'registrar', nombre: 'Nuevo' });
+	assert.deepEqual(completarLogin(db, secreto), { estado: 'registrar', nombre: 'Nuevo', existe: false });
 
 	const u = usuarioDeSesion(db, await registrar(db, secreto, { nombre: ' Ana  Paz ', clave: CLAVE }))!;
 	assert.deepEqual([u.nombre, u.jid, u.telefono, u.estado, u.rol], ['Ana Paz', '9', '5491100000000', 'pendiente', 'miembro']);
@@ -57,12 +57,14 @@ test('quien ya tiene contraseña entra directo con el código', async () => {
 
 test('completar un usuario que ya existía conserva su rol y estado', async () => {
 	const { db, owner } = preparar();
+	const pedido = crearEnlaceDeRegistro(db, { jid: '1', nombre: 'Otro' })!;
+	assert.deepEqual(completarLogin(db, pedido), { estado: 'registrar', nombre: 'Dueño', existe: true });
 	const { usuario } = await registrado(db, { jid: '1', telefono: '54', nombre: 'Dueño' });
 	assert.deepEqual([usuario.id, usuario.rol, usuario.estado], [owner.id, 'owner', 'activo']);
 	// Al que el bot anotó como invitado sin conocerlo le sigue faltando la aprobación.
 	crearUsuario(db, { jid: '7', nombre: '7', rol: 'invitado' });
 	const link = crearEnlaceDeRegistro(db, { jid: '7', nombre: 'Beto' })!;
-	assert.deepEqual(completarLogin(db, link), { estado: 'registrar', nombre: 'Beto' });
+	assert.deepEqual(completarLogin(db, link), { estado: 'registrar', nombre: 'Beto', existe: false });
 	const beto = usuarioDeSesion(db, await registrar(db, link, { nombre: 'Beto', clave: CLAVE }))!;
 	assert.deepEqual([beto.rol, beto.estado], ['miembro', 'pendiente']);
 });

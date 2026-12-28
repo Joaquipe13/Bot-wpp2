@@ -3,7 +3,7 @@ import { hashearClave, verificarClave } from './claves';
 import { auditar, type Db } from './db';
 import { ErrorDeNegocio } from './permisos';
 import { normalizar } from './texto';
-import { buscarUsuario, crearUsuario, exigirNombreLibre, type Usuario } from './usuarios';
+import { buscarUsuario, crearUsuario, exigirNombreLibre, tieneNombre, type Usuario } from './usuarios';
 
 /**
  * Se entra con nombre y contraseña. WhatsApp se usa para probar de quién es el número: al
@@ -110,7 +110,7 @@ export function crearEnlaceDeRegistro(db: Db, quien: Contacto): string | null {
 export type EstadoLogin =
 	| { estado: 'esperando' }
 	| { estado: 'vencido' }
-	| { estado: 'registrar'; nombre: string }
+	| { estado: 'registrar'; nombre: string; existe: boolean }
 	| { estado: 'listo'; token: string };
 
 interface Confirmacion {
@@ -141,9 +141,9 @@ export function completarLogin(db: Db, secreto: string): EstadoLogin {
 		const usuario = buscarUsuario(db, { jid: fila.jid });
 		if (usuario?.estado === 'inactivo') return { estado: 'vencido' };
 		if (!usuario?.tieneClave) {
-			// Los que creó el bot sin conocer el nombre tienen el id de WhatsApp en su lugar.
-			const conocido = usuario && usuario.nombre !== usuario.jid ? usuario.nombre : fila.nombre;
-			return { estado: 'registrar', nombre: conocido?.trim().slice(0, 60) ?? '' };
+			const existe = usuario !== null && tieneNombre(usuario);
+			const nombre = existe ? usuario.nombre : (fila.nombre ?? '');
+			return { estado: 'registrar', nombre: nombre.trim().slice(0, 60), existe };
 		}
 		db.prepare('DELETE FROM codigos_login WHERE secreto_hash = ?').run(hash(secreto));
 		guardarTelefono(db, usuario.id, fila.telefono);

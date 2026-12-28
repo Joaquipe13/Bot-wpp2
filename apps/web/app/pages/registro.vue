@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const { cargar } = useYo();
 const estado = ref<'cargando' | 'formulario' | 'vencido'>('cargando');
+const existe = ref(false);
 const nombre = ref('');
 const clave = ref('');
 const ver = ref(false);
@@ -24,6 +25,7 @@ onMounted(async () => {
 		if (r.estado === 'listo') return await entrar();
 		if (r.estado === 'registrar') {
 			nombre.value = r.nombre;
+			existe.value = r.existe;
 			estado.value = 'formulario';
 			return;
 		}
@@ -48,17 +50,17 @@ async function crear() {
 
 <template>
 	<section class="angosto">
-		<h1>Creá tu usuario</h1>
+		<h1>{{ existe ? 'Elegí tu contraseña' : 'Creá tu usuario' }}</h1>
 		<p v-if="estado === 'cargando'" role="status">Cargando…</p>
 		<form v-else-if="estado === 'formulario'" class="columna" @submit.prevent="crear">
-			<p class="ayuda">Tu número ya está confirmado. Con este nombre y contraseña vas a entrar a la web.</p>
+			<p class="ayuda">{{ existe ? 'Ya tenés usuario, solo falta la contraseña.' : 'Tu número ya está confirmado.' }} Con este nombre y contraseña vas a entrar a la web.</p>
 			<label>Nombre <input v-model="nombre" required maxlength="60" autocomplete="username" /></label>
 			<label>
 				Contraseña (8 caracteres o más)
 				<input v-model="clave" :type="ver ? 'text' : 'password'" required minlength="8" maxlength="128" autocomplete="new-password" />
 			</label>
 			<label class="tilde"><input v-model="ver" type="checkbox" /> Mostrar contraseña</label>
-			<button :disabled="guardando">Crear usuario</button>
+			<button :disabled="guardando">{{ existe ? 'Guardar y entrar' : 'Crear usuario' }}</button>
 		</form>
 		<template v-else>
 			<p>El link venció o ya se usó. Mandale <strong>/register</strong> al bot para recibir otro, o empezá desde la web.</p>
