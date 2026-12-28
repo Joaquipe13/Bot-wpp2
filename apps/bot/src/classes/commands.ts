@@ -58,7 +58,7 @@ export class Commands {
 		sugerir: "/sugerir [sugerencia] — mandá una idea o sugerencia. La respuesta se ve en la web, en Sugerencias.",
 		sugerencias: "/sugerencias — (admin) lista las sugerencias abiertas, de WhatsApp y de la web. Se responden desde la web.",
 		chiste: "/chiste — manda un chiste al azar.\n/guardar chiste [texto] — (admin) agrega un chiste nuevo.",
-		topdiario: "/topdiario — muestra el historial completo de tops diarios cargados.",
+		topdiario: "/topdiario — muestra los últimos 10 tops diarios.",
 		audio: "/audio [carpeta] [nombre] — manda un audio.\nSin nada: uno al azar. Con carpeta: al azar de esa carpeta. Con carpeta y nombre: ese audio puntual.\nUsá /help audio para ver las carpetas.",
 		guardar:
 			"/guardar [carpeta] [nombre] — (admin) respondiendo un audio, lo guarda.\n" +

@@ -1,12 +1,11 @@
 import { auditar, type Db } from './db';
-import { aMinutos } from './fechas';
 import { ErrorDeNegocio, exigir } from './permisos';
 import type { Usuario } from './usuarios';
 
 type Opcion =
 	| { tipo: 'booleano'; valor: boolean; titulo: string; ayuda: string }
 	| { tipo: 'entero'; valor: number; min: number; max: number; titulo: string; ayuda: string }
-	| { tipo: 'hora' | 'telefono' | 'recreos'; valor: string; titulo: string; ayuda: string };
+	| { tipo: 'hora' | 'telefono' | 'modulos'; valor: string; titulo: string; ayuda: string };
 
 /** Todas las opciones con su valor por defecto. La pantalla de la web se arma con esto. */
 export const OPCIONES = {
@@ -52,23 +51,15 @@ export const OPCIONES = {
 		titulo: 'Cierre de la carga de asistencia',
 		ayuda: 'Hora del día siguiente. Quien no cargó figura como que faltó a todo.',
 	},
-	aperturaFacultad: {
-		tipo: 'hora',
-		valor: '08:00',
-		titulo: 'Apertura de la facultad',
-		ayuda: 'Desde acá se arman las horas cátedra de 45 minutos. Si la cambiás, cada uno tiene que revisar su horario.',
-	},
-	cierreFacultad: {
-		tipo: 'hora',
-		valor: '23:00',
-		titulo: 'Cierre de la facultad',
-		ayuda: 'La última hora cátedra termina a esta hora o antes.',
-	},
-	recreos: {
-		tipo: 'recreos',
-		valor: '',
-		titulo: 'Recreos',
-		ayuda: 'Separados por coma, por ejemplo: 10:15-10:30, 20:15-20:25. Vacío si no hay.',
+	modulos: {
+		tipo: 'modulos',
+		// Las del horario de la facultad. La última termina después de medianoche.
+		valor:
+			'07:15-08:00, 08:00-08:45, 08:45-09:30, 09:45-10:30, 10:30-11:15, 11:20-12:05, 12:05-12:50, 12:50-13:35, ' +
+			'13:35-14:10, 14:15-15:00, 15:00-15:45, 16:05-16:50, 16:50-17:35, 17:40-18:25, 18:35-19:15, 19:15-20:00, ' +
+			'20:00-20:45, 21:05-21:50, 21:50-22:35, 22:40-23:25, 23:25-00:10',
+		titulo: 'Horas cátedra de la facultad',
+		ayuda: 'En orden y separadas por coma. Si las cambiás, cada uno tiene que revisar su horario.',
 	},
 } as const satisfies Record<string, Opcion>;
 
@@ -80,15 +71,21 @@ const CLAVES = Object.keys(OPCIONES) as ClaveConfig[];
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** "10:15-10:30, 20:15-20:25" en minutos. Falla si está mal escrito. */
-export function leerRecreos(texto: string): Array<{ desde: number; hasta: number }> {
-	if (!texto.trim()) return [];
-	return texto.split(',').map((parte) => {
-		const [desde = '', hasta = '', ...resto] = parte.trim().split(/\s*-\s*/);
-		if (resto.length || !HORA.test(desde) || !HORA.test(hasta) || hasta <= desde) {
-			throw new ErrorDeNegocio('Los recreos se escriben así: 10:15-10:30, 20:15-20:25');
+export interface Modulo {
+	inicio: string;
+	fin: string;
+}
+
+/** "07:15-08:00, 08:00-08:45" → horas cátedra. Solo la última puede pasar la medianoche. */
+export function leerModulos(texto: string): Modulo[] {
+	const partes = texto.split(',').map((parte) => parte.trim().split(/\s*-\s*/));
+	return partes.map(([inicio = '', fin = '', ...resto], i) => {
+		const ultimo = i === partes.length - 1;
+		const antes = partes[i - 1]?.[1];
+		if (resto.length || !HORA.test(inicio) || !HORA.test(fin) || (fin <= inicio && !ultimo) || (antes !== undefined && inicio < antes)) {
+			throw new ErrorDeNegocio('Las horas cátedra se escriben en orden y así: 07:15-08:00, 08:00-08:45');
 		}
-		return { desde: aMinutos(desde), hasta: aMinutos(hasta) };
+		return { inicio, fin };
 	});
 }
 
@@ -102,8 +99,8 @@ function esValido(opcion: Opcion, valor: unknown): boolean {
 			return typeof valor === 'string' && HORA.test(valor);
 		case 'telefono':
 			return typeof valor === 'string' && /^(\d{8,15})?$/.test(valor);
-		case 'recreos':
-			return typeof valor === 'string' && valor.length <= 200 && leerRecreos(valor).length <= 10;
+		case 'modulos':
+			return typeof valor === 'string' && valor.length <= 600 && leerModulos(valor).length <= 30;
 	}
 }
 
@@ -126,8 +123,6 @@ export function guardarConfig(db: Db, actor: Usuario, cambios: Record<string, un
 		const opcion = OPCIONES[clave as ClaveConfig];
 		if (!esValido(opcion, valor)) throw new ErrorDeNegocio(`Valor inválido en "${opcion.titulo}".`);
 	}
-	const { aperturaFacultad, cierreFacultad } = { ...leerConfig(db), ...cambios };
-	if (cierreFacultad <= aperturaFacultad) throw new ErrorDeNegocio('La facultad tiene que cerrar después de abrir.');
 	db.transaction(() => {
 		const guardar = db.prepare(
 			'INSERT INTO configuracion (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor'

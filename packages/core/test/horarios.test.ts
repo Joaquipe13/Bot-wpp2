@@ -2,7 +2,7 @@ import assert from 'assert/strict';
 import { test } from 'node:test';
 import {
 	abrirBase, asignarTopero, borrarEvento, buscarUsuario, clasesDelDia, crearEvento, crearTopero, crearUsuario, dejarMateria,
-	diaDeSemana, esFecha, guardarConfig, guardarHorario, leerConfig, listarEventos, listarMaterias, miHorario, modulosDelDia,
+	diaDeSemana, esFecha, guardarConfig, guardarHorario, leerConfig, listarEventos, listarMaterias, miHorario, leerModulos,
 	motivoSinTop, sumarDias,
 } from '../src';
 
@@ -27,20 +27,14 @@ test('fechas', () => {
 	assert.ok(esFecha('2028-02-29') && !esFecha('2027-02-29') && !esFecha('2027-13-01') && !esFecha('hoy'));
 });
 
-test('módulos de 45 minutos, salteando recreos', () => {
-	const armar = (recreos: string) =>
-		modulosDelDia({ aperturaFacultad: '08:00', cierreFacultad: '11:00', recreos }).map((m) => `${m.inicio}-${m.fin}`);
-	assert.deepEqual(armar(''), ['08:00-08:45', '08:45-09:30', '09:30-10:15', '10:15-11:00']);
-	assert.deepEqual(armar('09:30-09:40'), ['08:00-08:45', '08:45-09:30', '09:40-10:25']);
-	assert.deepEqual(armar('09:35 - 09:40, 08:00-08:05'), ['08:05-08:50', '08:50-09:35', '09:40-10:25']);
-});
-
-test('configuración de la facultad: valida recreos y que cierre después de abrir', () => {
+test('horas cátedra: en orden, y solo la última pasa la medianoche', () => {
+	assert.deepEqual(leerModulos('22:40-23:25,  23:25 - 00:10'), [{ inicio: '22:40', fin: '23:25' }, { inicio: '23:25', fin: '00:10' }]);
+	for (const mal of ['', '10-11', '08:00-08:45, 08:30-09:15', '23:25-00:10, 08:00-08:45', '08:00-08:45-09:30']) {
+		assert.throws(() => leerModulos(mal), /Las horas cátedra/, mal);
+	}
 	const { db, admin } = preparar();
-	assert.throws(() => guardarConfig(db, admin, { recreos: '10-11' }), /Los recreos/);
-	assert.throws(() => guardarConfig(db, admin, { recreos: '11:00-10:00' }), /Los recreos/);
-	assert.throws(() => guardarConfig(db, admin, { cierreFacultad: '07:00' }), /cerrar después/);
-	assert.equal(guardarConfig(db, admin, { recreos: '10:15-10:30' }).recreos, '10:15-10:30');
+	assert.throws(() => guardarConfig(db, admin, { modulos: '10-11' }), /Las horas cátedra/);
+	assert.equal(guardarConfig(db, admin, { modulos: '08:00-08:45' }).modulos, '08:00-08:45');
 });
 
 test('cambiar el horario no toca los días anteriores', () => {
@@ -120,5 +114,5 @@ test('calendario: solo hay top en cursada y sin feriado, paro, mesa ni receso', 
 	assert.throws(() => crearEvento(db, ana, { tipo: 'paro', desde: LUNES, hasta: LUNES, descripcion: '' }), /permiso/);
 	assert.equal(listarEventos(db, 2027).length, 1);
 	assert.equal(listarEventos(db, 2028).length, 0);
-	assert.equal(leerConfig(db).aperturaFacultad, '08:00');
+	assert.equal(leerModulos(leerConfig(db).modulos).length, 21);
 });

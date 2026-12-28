@@ -13,4 +13,5 @@ export * from './permisos';
 export * from './sesiones';
 export * from './sugerencias';
 export * from './texto';
+export * from './top';
 export * from './usuarios';

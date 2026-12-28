@@ -12,8 +12,10 @@ async function salir() {
 	<header v-if="yo" class="barra">
 		<NuxtLink to="/" class="marca">Top Antipala</NuxtLink>
 		<nav aria-label="Principal">
+			<NuxtLink v-if="puede('top.ver')" :class="{ 'router-link-active': $route.path.startsWith('/top') }" to="/top">Top</NuxtLink>
+			<NuxtLink v-if="puede('top.ver')" to="/campeones">Campeones</NuxtLink>
 			<NuxtLink v-if="puede('asistencia.cargar')" to="/horario">Horario</NuxtLink>
-			<NuxtLink v-if="puede('asistencia.cargar')" to="/calendario">Calendario</NuxtLink>
+			<NuxtLink v-if="puede('top.ver')" to="/calendario">Calendario</NuxtLink>
 			<NuxtLink
 				v-if="puede('sugerencias.enviar')"
 				:class="{ 'router-link-active': $route.path.startsWith('/sugerencias') }"

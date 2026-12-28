@@ -5,4 +5,3 @@ export { Topero } from "./topero";
 export { ComandoUso } from "./comandoUso";
 export type { EstadisticasComando } from "./comandoUso";
 export { Commands } from "./commands";
-export { PeriodManager} from "./cuatrimestre";

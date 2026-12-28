@@ -1,6 +1,6 @@
-import { leerConfig, leerRecreos, type Config } from './config';
+import { leerConfig, leerModulos, type Modulo } from './config';
 import { auditar, type Db } from './db';
-import { aHora, aMinutos, diaDeSemana, exigirFecha, fechaDe, sumarDias, type Fecha } from './fechas';
+import { diaDeSemana, exigirFecha, fechaDe, sumarDias, type Fecha } from './fechas';
 import { ErrorDeNegocio, exigir } from './permisos';
 import { normalizar } from './texto';
 import type { Usuario } from './usuarios';
@@ -9,13 +9,6 @@ import type { Usuario } from './usuarios';
  * Horario semanal de cada topero. Cada cambio guarda una versión nueva que vale desde hoy,
  * así los días anteriores conservan el horario que tenían.
  */
-
-export const MINUTOS_MODULO = 45;
-
-export interface Modulo {
-	inicio: string;
-	fin: string;
-}
 
 export interface Clase {
 	materia: string;
@@ -31,25 +24,6 @@ export interface ClaseGuardada extends Clase {
 	materiaId: number;
 	/** Día de la primera clase que falta por haber dejado la materia. Después ya no aparece. */
 	dejadaEl: Fecha | null;
-}
-
-/** Horas cátedra en que se divide el día, salteando los recreos. */
-export function modulosDelDia(config: Pick<Config, 'aperturaFacultad' | 'cierreFacultad' | 'recreos'>): Modulo[] {
-	const cierre = aMinutos(config.cierreFacultad);
-	const recreos = leerRecreos(config.recreos);
-	const modulos: Modulo[] = [];
-	let inicio = aMinutos(config.aperturaFacultad);
-	while (inicio + MINUTOS_MODULO <= cierre) {
-		const fin = inicio + MINUTOS_MODULO;
-		const recreo = recreos.find((r) => r.desde < fin && r.hasta > inicio);
-		if (recreo) {
-			inicio = recreo.hasta;
-			continue;
-		}
-		modulos.push({ inicio: aHora(inicio), fin: aHora(fin) });
-		inicio = fin;
-	}
-	return modulos;
 }
 
 export function listarMaterias(db: Db): string[] {
@@ -116,7 +90,7 @@ function idDeMateria(db: Db, nombre: string): number {
 
 export function guardarHorario(db: Db, usuario: Usuario, clases: Clase[], hoy = fechaDe(new Date())): ClaseGuardada[] {
 	const toperoId = toperoDe(usuario);
-	validar(clases, modulosDelDia(leerConfig(db)));
+	validar(clases, leerModulos(leerConfig(db).modulos));
 	return db
 		.transaction(() => {
 			db.prepare('DELETE FROM horarios WHERE topero_id = ? AND desde = ?').run(toperoId, hoy);

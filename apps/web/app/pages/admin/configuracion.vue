@@ -42,7 +42,7 @@ async function guardar() {
 						v-else
 						:id="clave"
 						v-model="valores[clave]"
-						:type="{ hora: 'time', telefono: 'tel', recreos: 'text' }[o.tipo]"
+						:type="{ hora: 'time', telefono: 'tel', modulos: 'text' }[o.tipo]"
 						:required="o.tipo === 'hora'"
 						:aria-describedby="`${clave}-ayuda`"
 					/>

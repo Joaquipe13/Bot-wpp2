@@ -1,3 +1,4 @@
+import { puntosPala } from "@top/core";
 import DatabaseManager from "../db/database";
 import { Topero } from "./topero";
 
@@ -17,10 +18,7 @@ export class Final {
 	}
 
 	calculatePoints(): number {
-		if (this.nota >= 10) return 5;
-		else if (this.nota >= 8) return 4;
-		else if (this.nota >= 6) return 3;
-		else return 1;
+		return puntosPala(this.nota);
 	}
 
 	async save(): Promise<void> {

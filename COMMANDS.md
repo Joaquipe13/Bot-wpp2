@@ -16,7 +16,7 @@ Para saber cómo se usa cualquier comando sin salir del chat, mandá **`/help [c
 | `/audio` | `/a` | Todos | Manda una nota de voz |
 | `/imagen` | `/i` | Todos | Manda una imagen guardada |
 | `/sticker` | `/s` | Todos | Convierte una foto o un video en sticker |
-| `/topdiario` | — | Todos | Muestra el historial completo de tops diarios |
+| `/topdiario` | — | Todos | Muestra los últimos 10 tops diarios |
 | `/top` | — | Todos | Muestra el ranking del Top Antipala |
 | `/sugerencias` | — | Admin | Lista las sugerencias abiertas |
 | `/guardar` | `/g` | Admin | Guarda un audio, imagen o chiste nuevo |
@@ -269,7 +269,7 @@ Falla si ya existe una carpeta o un topero con ese nombre, o si el contacto menc
 
 ## `/topdiario`
 
-Sin argumentos. Muestra el historial completo de tops diarios cargados, agrupados por fecha, con la posición de cada topero.
+Sin argumentos. Muestra los últimos 10 tops diarios, con la posición de cada topero. La historia completa está en el calendario de la web.
 
 ```
 /topdiario
@@ -279,7 +279,7 @@ Sin argumentos. Muestra el historial completo de tops diarios cargados, agrupado
 
 ## `/top [AAAA-C]`
 
-Muestra el ranking del Top Antipala (puntos por posición en los tops diarios, menos los puntos de finales aprobados).
+Muestra el ranking del Top Antipala (puntos por posición en los tops diarios, menos los puntos de finales rendidos). Los cuatrimestres salen del calendario de la web; los finales cuentan hasta que empieza el siguiente.
 
 - **`/top`** (sin nada) → el período actual (o el último que terminó, si estás entre cuatrimestres).
 - **`/top AAAA-C`** → un período puntual, donde `C` es `1` o `2` (primer o segundo cuatrimestre). Ejemplo: `2026-1`.

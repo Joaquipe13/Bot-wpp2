@@ -1,23 +1,19 @@
+import { fechaDe, listarTorneos, tablaDelTorneo, torneoActual } from "@top/core";
 import { Topero } from "./topero";
 import { toTitleCase } from "../utils";
 import DatabaseManager from "../db/database";
-import { PeriodManager } from "./cuatrimestre";
+
+/** Cuántos días muestra /topdiario. La historia completa está en el calendario de la web. */
+const ULTIMOS_TOPS = 10;
 
 export class TopAntipala {
 	private static instance: TopAntipala;
-	private tops: Record<string, string> = {};
-	private topList: string | null = null;
 
 	private getDB() {
 		return DatabaseManager.getInstance().getDB();
 	}
 
 	private constructor() {}
-
-	public refreshTopsList(): void {
-		this.topList = null;
-		this.tops = {};
-	}
 
 	public static getInstance(): TopAntipala {
 		if (!TopAntipala.instance) {
@@ -26,55 +22,20 @@ export class TopAntipala {
 		return TopAntipala.instance;
 	}
 
+	/** `period`: "2026-1". Sin nada, el torneo en curso o el último que se jugó. */
 	public async getTopAntipala(period?: string): Promise<string> {
-		try {
-			if (!period) {
-				period = PeriodManager.resolvePeriodByDate(new Date());
-			}
-			if (this.tops[period]) {
-				return this.tops[period];
-			}
-			const periodDates = PeriodManager.getPeriod(period);
-			const dateStart = periodDates.date_start.toISOString().slice(0, 10);
-			const dateEnd = periodDates.date_end.toISOString().slice(0, 10);
-			const db = this.getDB();
-
-			const rows = db.prepare(`
-				SELECT
-					t.name,
-					COALESCE(tops.total_top_points, 0) - COALESCE(finals.total_final_points, 0) AS total_points
-				FROM toperos t
-				LEFT JOIN (
-					SELECT topero_id, SUM(points) AS total_top_points
-					FROM top_diario_toperos td
-					JOIN top_diarios d ON td.top_diario_id = d.id
-					WHERE d.date_top BETWEEN ? AND ?
-					GROUP BY topero_id
-				) AS tops ON tops.topero_id = t.id
-				LEFT JOIN (
-					SELECT topero_id, SUM(points) AS total_final_points
-					FROM finales
-					WHERE date_top BETWEEN ? AND ?
-					GROUP BY topero_id
-				) AS finals ON finals.topero_id = t.id
-				ORDER BY total_points DESC
-			`).all(dateStart, dateEnd, dateStart, dateEnd) as Array<{ name: string; total_points: number }>;
-
-			if (rows.length === 0) {
-				return `📉 No hay registros aún para el Top Antipala del período ${period}.`;
-			}
-
-			const [anio, cuatriNum] = period.split("-");
-			const cuatri = cuatriNum === "1" ? "1er cuatrimestre" : "2do cuatrimestre";
-			let mensaje = `🔝 Top Antipala ${cuatri} ${anio}:\n`;
-			rows.forEach((row, index) => {
-				mensaje += `${index + 1}. ${toTitleCase(row.name)} (${row.total_points} pts)\n`;
-			});
-			this.tops[period] = mensaje.trim();
-			return mensaje.trim();
-		} catch (error: any) {
-			throw new Error("❌ Error al obtener el Top Antipala.");
+		const db = this.getDB();
+		const hoy = fechaDe(new Date());
+		let torneo = torneoActual(db, hoy);
+		if (period) {
+			const [anio, cuatri] = period.split("-").map(Number);
+			torneo = listarTorneos(db, hoy).filter((t) => t.anio === anio)[cuatri - 1] ?? null;
 		}
+		if (!torneo) throw new Error("❌ Ese cuatrimestre no está cargado en el calendario.");
+		const titulo = `Top Antipala ${torneo.nombre} ${torneo.anio}`;
+		const filas = tablaDelTorneo(db, torneo);
+		if (filas.length === 0) return `📉 Todavía no hay tops en el ${titulo}.`;
+		return [`🔝 ${titulo}:`, ...filas.map((f) => `${f.puesto}. ${toTitleCase(f.nombre)} (${f.puntos} pts)`)].join("\n");
 	}
 
 	public async validarUsuariosExistentes(nombres: string[]): Promise<Topero[]> {
@@ -105,9 +66,6 @@ export class TopAntipala {
 	}
 
 	public async getTopsList(): Promise<string> {
-		if (this.topList) {
-			return this.topList;
-		}
 		const db = this.getDB();
 		const rows = db
 			.prepare(`
@@ -115,9 +73,13 @@ export class TopAntipala {
 				FROM top_diario_toperos dt
 				JOIN top_diarios d ON d.id = dt.top_diario_id
 				JOIN toperos t ON t.id = dt.topero_id
+				WHERE d.id IN (
+					SELECT top_diario_id FROM top_diario_toperos p JOIN top_diarios u ON u.id = p.top_diario_id
+					GROUP BY top_diario_id ORDER BY MAX(u.date_top) DESC LIMIT ?
+				)
 				ORDER BY d.date_top DESC, dt.posicion ASC
 			`)
-			.all() as Array<{ date_top: string; posicion: number; name: string }>;
+			.all(ULTIMOS_TOPS) as Array<{ date_top: string; posicion: number; name: string }>;
 
 		if (rows.length === 0) {
 			throw new Error("📉 No hay registros aún para el Top Antipala del día.");
@@ -134,7 +96,6 @@ export class TopAntipala {
 			return `Top antipala del dia ${date}:\n${lines}`;
 		});
 
-		this.topList = result.join("\n\n");
-		return this.topList;
+		return result.join("\n\n");
 	}
 }

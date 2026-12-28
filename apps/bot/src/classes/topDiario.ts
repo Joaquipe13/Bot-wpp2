@@ -1,6 +1,5 @@
 import { Topero } from "./topero";
 import DatabaseManager from "../db/database";
-import { TopAntipala } from "./topAntipala";
 
 export class TopDiario {
 	date_top: string;
@@ -35,6 +34,5 @@ export class TopDiario {
 			console.error("❌ Error en transacción:", error);
 			throw new Error("❌ Error guardando TopDiario, suerte la próxima.");
 		}
-		TopAntipala.getInstance().refreshTopsList();
 	}
 }

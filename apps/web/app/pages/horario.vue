@@ -2,7 +2,11 @@
 definePageMeta({ permiso: 'asistencia.cargar' });
 
 const { yo } = useYo();
-const { data, refresh } = await useFetch('/api/horario', { immediate: !!yo.value?.topero });
+const route = useRoute();
+const de = computed(() => route.query.de);
+const { data, refresh } = await useFetch('/api/horario', { query: { de } });
+/** El de otro se mira pero no se toca. */
+const propio = computed(() => data.value?.propio ?? false);
 
 const BORRAR = '';
 /** "dia-módulo" → materia. */
@@ -38,6 +42,7 @@ function cargar() {
 	sinGuardar.value = false;
 }
 cargar();
+watch(() => data.value?.de, cargar);
 
 const color = (materia: string) => ({ '--tono': `${(materias.value.indexOf(materia) * 137 + 150) % 360}` });
 
@@ -109,29 +114,35 @@ const cursadas = computed(() => {
 const dejar = (id: number, fecha: string | null) =>
 	ejecutar(() => $fetch(`/api/materias/${id}/baja`, { method: 'PUT', body: { fecha } })).then(() => delete bajas.value[id]);
 
-onBeforeRouteLeave(() => !sinGuardar.value || confirm('Hay cambios sin guardar. ¿Salir igual?'));
+const confirmarSalida = () => !sinGuardar.value || confirm('Hay cambios sin guardar. ¿Salir igual?');
+onBeforeRouteLeave(confirmarSalida);
+onBeforeRouteUpdate(confirmarSalida);
 </script>
 
 <template>
 	<section>
-		<h1>Mi horario</h1>
+		<h1>{{ propio || !data?.de ? 'Mi horario' : `Horario de ${data.toperos.find((t) => t.id === data!.de)?.nombre}` }}</h1>
 		<p v-if="!yo?.topero">Todavía no tenés un topero asignado. Pedíselo a un admin para cargar tu horario.</p>
-		<template v-else-if="data">
-			<p class="ayuda">
+		<nav v-if="data" class="linea filtros" aria-label="Horario de cada uno">
+			<NuxtLink v-for="t in data.toperos" :key="t.id" :to="{ query: { de: t.id } }" :aria-current="t.id === data.de ? 'page' : undefined">{{ t.nombre }}</NuxtLink>
+		</nav>
+		<template v-if="data?.de">
+			<p v-if="!propio && !clases.length">Todavía no cargó su horario.</p>
+			<p v-if="propio" class="ayuda">
 				Elegí una materia y tocá las horas en que la cursás. Tocá de nuevo para borrar. Los cambios valen desde hoy.
 			</p>
-			<p v-if="descolocadas.length" class="error">
+			<p v-if="propio && descolocadas.length" class="error">
 				Cambió el horario de la facultad y estas clases ya no coinciden. Volvé a marcarlas y guardá:
 				{{ descolocadas.map((c) => `${c.materia} (${DIAS[c.dia - 1]} ${c.inicio})`).join(', ') }}.
 			</p>
 
-			<form class="linea" @submit.prevent="agregar">
+			<form v-if="propio" class="linea" @submit.prevent="agregar">
 				<label>Agregar materia <input v-model="nueva" list="materias" maxlength="60" autocomplete="off" /></label>
 				<datalist id="materias"><option v-for="m in data.materias" :key="m" :value="m" /></datalist>
 				<button class="discreto">Agregar</button>
 			</form>
 
-			<fieldset class="pinceles">
+			<fieldset v-if="propio" class="pinceles">
 				<legend class="oculto">Materia para marcar</legend>
 				<label v-for="m in materias" :key="m" class="pincel materia" :style="color(m)">
 					<input v-model="pincel" type="radio" name="pincel" :value="m" />{{ m }}
@@ -139,7 +150,7 @@ onBeforeRouteLeave(() => !sinGuardar.value || confirm('Hay cambios sin guardar. 
 				<label class="pincel"><input v-model="pincel" type="radio" name="pincel" :value="BORRAR" />Borrar</label>
 			</fieldset>
 
-			<div class="tabla grilla">
+			<div v-if="propio || clases.length" class="tabla grilla">
 				<table>
 					<thead>
 						<tr>
@@ -149,10 +160,11 @@ onBeforeRouteLeave(() => !sinGuardar.value || confirm('Hay cambios sin guardar. 
 					</thead>
 					<tbody>
 						<tr v-for="(m, i) in modulos" :key="m.inicio" :class="{ recreo: i > 0 && modulos[i - 1]!.fin !== m.inicio }">
-							<th scope="row">{{ m.inicio }}</th>
+							<th scope="row" :title="`${m.inicio} a ${m.fin}`">{{ m.inicio }}</th>
 							<td v-for="(d, j) in DIAS" :key="d">
 								<button
 									type="button"
+									:disabled="!propio"
 									:class="{ materia: celdas[`${j + 1}-${i}`] }"
 									:style="celdas[`${j + 1}-${i}`] ? color(celdas[`${j + 1}-${i}`]!) : undefined"
 									:aria-label="`${d} ${m.inicio}: ${celdas[`${j + 1}-${i}`] ?? 'libre'}`"
@@ -167,13 +179,13 @@ onBeforeRouteLeave(() => !sinGuardar.value || confirm('Hay cambios sin guardar. 
 				</table>
 			</div>
 
-			<div class="linea guardar">
+			<div v-if="propio" class="linea guardar">
 				<button :disabled="guardando || !sinGuardar" @click="guardar">Guardar horario</button>
 				<span role="status">{{ sinGuardar ? 'Hay cambios sin guardar.' : guardado ? 'Horario guardado.' : '' }}</span>
 			</div>
 			<p v-if="error" class="error" role="alert">{{ error }}</p>
 
-			<template v-if="cursadas.length">
+			<template v-if="propio && cursadas.length">
 				<h2>Dejar una materia</h2>
 				<p class="ayuda">Poné el día de la primera clase que vas a faltar. Después de ese día desaparece de tu horario.</p>
 				<ul class="lista">

@@ -6,6 +6,7 @@
 
 export const PERMISOS = [
 	'bot.usar',
+	'top.ver', // tablas, gráficos, campeones y calendario
 	'bot.administrar', // guardar y renombrar contenido, cargar tops y finales
 	'asistencia.cargar',
 	'encuestas.votar',
@@ -26,7 +27,7 @@ export type Permiso = (typeof PERMISOS)[number];
 export const ROLES = ['owner', 'admin', 'miembro', 'invitado'] as const;
 export type Rol = (typeof ROLES)[number];
 
-const INVITADO: Permiso[] = ['bot.usar', 'sugerencias.enviar'];
+const INVITADO: Permiso[] = ['bot.usar', 'top.ver', 'sugerencias.enviar'];
 const MIEMBRO: Permiso[] = [...INVITADO, 'asistencia.cargar', 'encuestas.votar'];
 const ADMIN: Permiso[] = PERMISOS.filter((p) => p !== 'usuarios.roles');
 

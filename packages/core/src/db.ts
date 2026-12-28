@@ -176,6 +176,30 @@ const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 	`
 	ALTER TABLE sugerencias ADD COLUMN telefono TEXT;
 	`,
+	// 9: historial de los Excel. Hay finales sin nota, materia o día exacto, días con una
+	// aclaración, y títulos de torneos de los que no quedaron los tops.
+	`
+	CREATE TABLE finales_nueva (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		topero_id INTEGER NOT NULL REFERENCES toperos(id),
+		date_top TEXT NOT NULL,
+		nota INTEGER,
+		materia TEXT,
+		points INTEGER NOT NULL,
+		fecha_estimada INTEGER NOT NULL DEFAULT 0
+	);
+	INSERT INTO finales_nueva (id, topero_id, date_top, nota, materia, points)
+		SELECT id, topero_id, date_top, nota, materia, points FROM finales;
+	DROP TABLE finales;
+	ALTER TABLE finales_nueva RENAME TO finales;
+	ALTER TABLE top_diarios ADD COLUMN nota TEXT;
+	CREATE TABLE titulos_viejos (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		anio INTEGER NOT NULL,
+		torneo TEXT NOT NULL,
+		topero_id INTEGER NOT NULL REFERENCES toperos(id)
+	);
+	`,
 ];
 
 export function migrar(db: Db): void {

@@ -6,8 +6,8 @@ Para empezar a usarla en marzo de 2027.
 
 Lo carga cada persona para sí misma.
 
-- Grilla de lunes a sábado, dividida en horas cátedra de 45 minutos.
-- El admin define en la configuración a qué hora abre y cierra la facultad y si hay recreos.
+- Grilla de lunes a sábado con las horas cátedra de la facultad, de 07:15 a 00:10. Se cambian en la configuración.
+- Se puede ver el horario de los demás.
 - Cada persona marca los módulos de cada materia. Una clase son módulos seguidos de la misma materia, y sus horas salen de la cantidad de módulos.
 - Al cambiar un horario, el anterior queda guardado con sus fechas: los tops viejos no cambian.
 - Dejar una materia la saca del horario desde esa fecha.
@@ -16,7 +16,13 @@ Lo carga cada persona para sí misma.
 
 Lo carga el admin: inicio y fin de cada cuatrimestre, feriados, paros y mesas. Esos días no hay top. Admite rangos de fechas.
 
-Falta que el ranking del bot use estos cuatrimestres: hoy tiene las fechas fijas en `apps/bot/src/classes/cuatrimestre.ts`, y las últimas terminan el 1/3/2027.
+Se ve por semanas, con el top de cada día. El primer cuatrimestre del año es el Apertura y el segundo el Clausura; el ranking del bot y de la web usan esas fechas.
+
+## Top, gráficos y campeones (hecho)
+
+- Tablas Antipala y Pala por torneo y del año, gráficos de puntos y de puestos, y conteo de paros, mesas y días sin top.
+- Un torneo termina cuando empieza el cuatrimestre siguiente: hasta ahí cuentan los finales. Los campeones se calculan solos.
+- Los tops de 2024 a 2026 se importaron de los Excel. Sus datos están solo en la base.
 
 ## 3. Asistencia
 
