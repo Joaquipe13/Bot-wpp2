@@ -7,6 +7,7 @@ Para saber cómo se usa cualquier comando sin salir del chat, mandá **`/help [c
 | Comando | Abreviatura | Permiso | Qué hace |
 |---|---|---|---|
 | `/help [comando]` | `/h` | Todos | Lista los comandos disponibles, o cómo usar uno puntual |
+| `/login` | — | Todos | Inicia sesión en la web con el código que muestra |
 | `/ping` | — | Todos | Responde "🏓 Pong!" (para chequear que el bot está vivo) |
 | `/repo` | — | Todos | Muestra el link al repositorio y cómo contribuir |
 | `/sugerir` | — | Todos | Manda una sugerencia para el bot, se guarda en la base |
@@ -37,7 +38,11 @@ El bot tiene tres niveles, de mayor a menor:
 - **Admin** — se lo otorga un owner con `/admin @contacto`. Puede hacer todo lo que hace un admin hoy (`/guardar`, `/editar`, `/crear`, `/final`, `/sugerencias`) y además banear/desbanear a usuarios **no admin**. Si un admin es baneado, pierde el rol de admin automáticamente (aunque después lo desbaneen).
 - **Común** — cualquiera que le escriba al bot. Puede usar los comandos marcados como "Todos".
 
-Un usuario **baneado** no puede ejecutar ningún comando (ni siquiera `/help` o `/chiste`) hasta que un admin u owner lo desbanee con `/unban`.
+A un usuario **baneado** el bot no le responde nada hasta que un admin u owner lo desbanee con `/unban` o desde la web.
+
+**Baneo automático:** quien manda más de 30 comandos en 30 minutos queda baneado por una hora. El bot lo avisa una vez y después no le responde. Los valores se cambian en la web.
+
+En la web también se puede activar que el bot **responda solo a usuarios registrados**.
 
 Si no tenés permiso para un comando, el bot te lo avisa.
 

@@ -1,0 +1,153 @@
+import Database from 'better-sqlite3';
+
+export type Db = Database.Database;
+
+/**
+ * Cada migración corre una sola vez y en orden (PRAGMA user_version). Nunca se edita
+ * una que ya se desplegó: se agrega otra al final.
+ */
+const MIGRACIONES: Array<string | ((db: Db) => void)> = [
+	// 1: esquema original del bot. Las bases que ya existían pasan por acá sin cambios.
+	`
+	CREATE TABLE IF NOT EXISTS top_diarios (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		date_top TEXT NOT NULL UNIQUE
+	);
+	CREATE UNIQUE INDEX IF NOT EXISTS idx_top_diarios_date_top ON top_diarios(date_top);
+	CREATE TABLE IF NOT EXISTS toperos (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		name TEXT NOT NULL UNIQUE,
+		jid TEXT UNIQUE,
+		role TEXT NOT NULL DEFAULT 'common',
+		banned INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE TABLE IF NOT EXISTS top_diario_toperos (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		top_diario_id INTEGER NOT NULL REFERENCES top_diarios(id),
+		topero_id INTEGER NOT NULL REFERENCES toperos(id),
+		posicion INTEGER NOT NULL,
+		points INTEGER NOT NULL
+	);
+	CREATE TABLE IF NOT EXISTS finales (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		topero_id INTEGER NOT NULL REFERENCES toperos(id),
+		date_top TEXT NOT NULL,
+		nota INTEGER NOT NULL,
+		materia TEXT NOT NULL,
+		points INTEGER NOT NULL
+	);
+	CREATE TABLE IF NOT EXISTS faltas (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		absence_date TEXT NOT NULL,
+		absences_hours INTEGER NOT NULL,
+		absences_classes INTEGER NOT NULL,
+		topero_id INTEGER NOT NULL REFERENCES toperos(id)
+	);
+	CREATE TABLE IF NOT EXISTS auth_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+	CREATE TABLE IF NOT EXISTS sugerencias (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		user_id TEXT NOT NULL,
+		texto TEXT NOT NULL,
+		created_at TEXT NOT NULL DEFAULT (datetime('now'))
+	);
+	CREATE TABLE IF NOT EXISTS comando_usos (
+		jid TEXT NOT NULL,
+		group_jid TEXT NOT NULL,
+		command TEXT NOT NULL,
+		count INTEGER NOT NULL DEFAULT 0,
+		PRIMARY KEY (jid, group_jid, command)
+	);
+	DROP TABLE IF EXISTS reconexion;
+	DROP TABLE IF EXISTS reconexiones;
+	`,
+	// 2: las primeras bases tenían toperos solo con id y nombre.
+	(db) => {
+		const columnas = db.prepare("SELECT name FROM pragma_table_info('toperos')").pluck().all();
+		const faltantes = { jid: 'TEXT', role: "TEXT NOT NULL DEFAULT 'common'", banned: 'INTEGER NOT NULL DEFAULT 0' };
+		for (const [nombre, tipo] of Object.entries(faltantes)) {
+			if (!columnas.includes(nombre)) db.exec(`ALTER TABLE toperos ADD COLUMN ${nombre} ${tipo}`);
+		}
+	},
+	// 3: usuarios separados de toperos. Un usuario es quien entra a la web o usa el bot;
+	// un topero es quien compite, y puede estar asignado a un usuario. Las columnas jid,
+	// role y banned de toperos quedan sin uso desde acá.
+	`
+	CREATE TABLE usuarios (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		nombre TEXT NOT NULL,
+		jid TEXT UNIQUE,
+		telefono TEXT UNIQUE,
+		rol TEXT NOT NULL DEFAULT 'miembro' CHECK (rol IN ('owner', 'admin', 'miembro', 'invitado')),
+		estado TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'activo', 'inactivo')),
+		-- NULL: no está baneado. 'siempre' o fecha ISO hasta la que dura.
+		baneado_hasta TEXT,
+		creado_en TEXT NOT NULL DEFAULT (datetime('now'))
+	);
+	ALTER TABLE toperos ADD COLUMN usuario_id INTEGER REFERENCES usuarios(id);
+	CREATE UNIQUE INDEX idx_toperos_usuario ON toperos(usuario_id);
+	INSERT INTO usuarios (nombre, jid, rol, estado, baneado_hasta)
+		SELECT name, jid, CASE role WHEN 'admin' THEN 'admin' ELSE 'miembro' END, 'activo',
+			CASE banned WHEN 1 THEN 'siempre' END
+		FROM toperos WHERE jid IS NOT NULL;
+	UPDATE toperos SET usuario_id = (SELECT u.id FROM usuarios u WHERE u.jid = toperos.jid)
+		WHERE jid IS NOT NULL;
+	-- /ban y /admin creaban un topero con el jid como nombre solo para guardar el rol, y
+	-- aparecía en el ranking. Se quitan los que nunca compitieron.
+	DELETE FROM toperos WHERE name = jid
+		AND id NOT IN (SELECT topero_id FROM top_diario_toperos)
+		AND id NOT IN (SELECT topero_id FROM finales)
+		AND id NOT IN (SELECT topero_id FROM faltas);
+
+	CREATE TABLE sesiones (
+		token_hash TEXT PRIMARY KEY,
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+		expira INTEGER NOT NULL
+	);
+	CREATE TABLE codigos_login (
+		secreto_hash TEXT PRIMARY KEY,
+		codigo TEXT NOT NULL UNIQUE,
+		usuario_id INTEGER REFERENCES usuarios(id) ON DELETE CASCADE,
+		expira INTEGER NOT NULL
+	);
+	CREATE TABLE configuracion (clave TEXT PRIMARY KEY, valor TEXT NOT NULL);
+	CREATE TABLE auditoria (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		usuario_id INTEGER REFERENCES usuarios(id),
+		accion TEXT NOT NULL,
+		detalle TEXT NOT NULL,
+		fecha TEXT NOT NULL DEFAULT (datetime('now'))
+	);
+	`,
+];
+
+export function migrar(db: Db): void {
+	// IMMEDIATE + releer la versión adentro: el bot y la web pueden arrancar a la vez.
+	db.transaction(() => {
+		const version = db.pragma('user_version', { simple: true }) as number;
+		if (version > MIGRACIONES.length) {
+			throw new Error('La base es de una versión más nueva que este código');
+		}
+		MIGRACIONES.forEach((migracion, i) => {
+			if (i < version) return;
+			if (typeof migracion === 'string') db.exec(migracion);
+			else migracion(db);
+			db.pragma(`user_version = ${i + 1}`);
+		});
+	}).immediate();
+}
+
+export function abrirBase(ruta: string): Db {
+	const db = new Database(ruta, { timeout: 5000 });
+	db.pragma('journal_mode = WAL');
+	db.pragma('foreign_keys = ON');
+	migrar(db);
+	return db;
+}
+
+export function auditar(db: Db, usuarioId: number | null, accion: string, detalle: unknown): void {
+	db.prepare('INSERT INTO auditoria (usuario_id, accion, detalle) VALUES (?, ?, ?)').run(
+		usuarioId,
+		accion,
+		JSON.stringify(detalle)
+	);
+}

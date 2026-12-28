@@ -1,0 +1,23 @@
+<script setup lang="ts">
+const { yo, puede } = useYo();
+
+async function salir() {
+	await $fetch('/api/salir', { method: 'POST' });
+	yo.value = null;
+	await navigateTo('/login');
+}
+</script>
+
+<template>
+	<header v-if="yo" class="barra">
+		<NuxtLink to="/" class="marca">Top Antipala</NuxtLink>
+		<nav aria-label="Principal">
+			<NuxtLink v-if="puede('usuarios.ver')" to="/admin/usuarios">Usuarios</NuxtLink>
+			<NuxtLink v-if="puede('config.ver')" to="/admin/configuracion">Configuración</NuxtLink>
+		</nav>
+		<button class="discreto" @click="salir">Salir</button>
+	</header>
+	<main>
+		<slot />
+	</main>
+</template>

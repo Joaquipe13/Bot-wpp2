@@ -67,6 +67,22 @@ docker compose up -d --build
 
 La sesión y la base de datos no se pierden porque viven en volúmenes fuera de la imagen.
 
+La primera vez que se pasa a la versión con usuarios y web, la base se migra sola al arrancar. Antes conviene hacer un backup (ver más abajo).
+
+### Web
+
+Es otro contenedor con la misma base y no arranca por defecto:
+
+```bash
+docker compose --profile web up -d --build
+```
+
+Escucha solo en `127.0.0.1:3000`. Para publicarla hace falta un dominio y un proxy con HTTPS adelante (sin HTTPS no se puede iniciar sesión). Desde otra PC se puede probar con un túnel, entrando a http://localhost:3000:
+
+```bash
+ssh -p PUERTO -L 3000:localhost:3000 root@IP_DEL_VPS
+```
+
 ## 5. Auto-deploy al pushear a main (opcional)
 
 Para no tener que entrar por SSH cada vez que cambia el código: `scripts/auto-deploy.sh` revisa si `origin/main` tiene commits nuevos y, si los hay, hace `git pull` + rebuild solo. Pensado para correr por cron cada pocos minutos — no hace nada (ni deja rastro en el log) si no hay cambios.
@@ -123,8 +139,11 @@ docker compose ps               # estado
 ## Backup de datos
 
 ```bash
-cp data/data.db data/data.db.bak   # incluye también la sesión de WhatsApp
+# incluye la sesión de WhatsApp; se puede correr con el bot prendido
+docker exec bot-wpp sqlite3 /app/data/data.db ".backup /app/data/backup-$(date +%F).db"
 ```
+
+No copiar solo `data.db`: los últimos datos pueden estar todavía en `data.db-wal`.
 
 ## Sesión de WhatsApp
 

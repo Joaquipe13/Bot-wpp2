@@ -16,3 +16,25 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  # Todavía no arranca con "docker compose up": hay que pedirla con --profile web.
+  web:
+    profiles: [web]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: top-web:latest
+    container_name: top-web
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      DB_PATH: /app/data/data.db
+    volumes:
+      - ./data:/app/data       # la misma base que usa el bot
+    ports:
+      - "127.0.0.1:3000:3000"  # solo local: hacia afuera va detrás de un proxy con HTTPS
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

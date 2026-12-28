@@ -48,6 +48,8 @@ tsc-watch.log
 
 
 # Scripts solo locales
-/src/convertOpusToOgg.ts
-/dist/convertOpusToOgg.js
+/apps/bot/src/convertOpusToOgg.ts
+dist/
+.nuxt/
+.output/
 

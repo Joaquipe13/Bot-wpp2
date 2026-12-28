@@ -1,5 +1,7 @@
-node_modules
-dist
+**/node_modules
+**/dist
+**/.nuxt
+**/.output
 .git
 .gitignore
 
@@ -7,10 +9,11 @@ dist
 data/
 *.db
 
-# archivos de entorno
+# archivos de entorno y credenciales
 .env
 .env.*
 !.env.example
+client_secret*.json
 
 # logs
 logs/
