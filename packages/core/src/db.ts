@@ -118,6 +118,39 @@ const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 		fecha TEXT NOT NULL DEFAULT (datetime('now'))
 	);
 	`,
+	// 4: horarios semanales y calendario anual. Las fechas son AAAA-MM-DD.
+	`
+	CREATE TABLE materias (id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL UNIQUE);
+	-- Una versión por cada día en que se cambió; vale desde esa fecha hasta la siguiente.
+	CREATE TABLE horarios (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		topero_id INTEGER NOT NULL REFERENCES toperos(id),
+		desde TEXT NOT NULL,
+		UNIQUE (topero_id, desde)
+	);
+	CREATE TABLE clases (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		horario_id INTEGER NOT NULL REFERENCES horarios(id) ON DELETE CASCADE,
+		materia_id INTEGER NOT NULL REFERENCES materias(id),
+		dia INTEGER NOT NULL CHECK (dia BETWEEN 1 AND 6),
+		inicio TEXT NOT NULL,
+		modulos INTEGER NOT NULL CHECK (modulos > 0)
+	);
+	CREATE INDEX idx_clases_horario ON clases(horario_id);
+	CREATE TABLE materias_dejadas (
+		topero_id INTEGER NOT NULL REFERENCES toperos(id),
+		materia_id INTEGER NOT NULL REFERENCES materias(id),
+		fecha TEXT NOT NULL,
+		PRIMARY KEY (topero_id, materia_id, fecha)
+	);
+	CREATE TABLE calendario (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		tipo TEXT NOT NULL,
+		desde TEXT NOT NULL,
+		hasta TEXT NOT NULL CHECK (hasta >= desde),
+		descripcion TEXT NOT NULL
+	);
+	`,
 ];
 
 export function migrar(db: Db): void {

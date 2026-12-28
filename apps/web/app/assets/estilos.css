@@ -19,10 +19,14 @@ a { color: var(--acento); }
 :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 
 .barra { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; padding: 0.6rem 1rem; background: var(--panel); border-bottom: 1px solid var(--borde); }
-.barra nav { display: flex; gap: 1rem; flex: 1; }
+.barra nav { display: flex; flex-wrap: wrap; gap: 0 1rem; flex: 1; }
 .barra a { text-decoration: none; color: var(--suave); padding: 0.4rem 0; }
 .barra a.router-link-active { color: var(--texto); }
 .barra .marca { font-weight: 700; color: var(--texto); }
+@media (max-width: 40rem) {
+	.barra { justify-content: space-between; }
+	.barra nav { order: 3; flex: 1 0 100%; }
+}
 
 button, .boton { display: inline-block; font: inherit; font-weight: 600; text-decoration: none; padding: 0.5rem 0.9rem; border-radius: 6px; border: 1px solid var(--acento); background: var(--acento); color: var(--sobre-acento); cursor: pointer; }
 button.discreto { background: transparent; color: var(--texto); border-color: var(--borde); font-weight: 400; }
@@ -63,3 +67,22 @@ fieldset { border: 0; padding: 0; margin: 0; }
 	.opcion { grid-template-columns: 1fr; }
 	.opcion input { grid-row: auto; grid-column: 1; }
 }
+
+.lista { list-style: none; padding: 0; }
+.lista li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.7rem 0; border-bottom: 1px solid var(--borde); }
+
+.materia { background: light-dark(hsl(var(--tono) 55% 86%), hsl(var(--tono) 30% 28%)); }
+.pinceles { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0; }
+.pincel { display: flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.7rem; border: 1px solid var(--borde); border-radius: 6px; cursor: pointer; }
+.pincel:has(:checked) { outline: 2px solid var(--acento); }
+.pincel input { accent-color: var(--acento); margin: 0; }
+.grilla table { table-layout: fixed; min-width: 20rem; }
+.grilla th, .grilla td { padding: 0; text-align: center; }
+.grilla th { padding: 0.35rem 0.1rem; font-variant-numeric: tabular-nums; }
+.grilla th:first-child { width: 3.4rem; }
+.grilla td { border-left: 1px solid var(--borde); }
+.grilla td button { display: block; width: 100%; height: 2.4rem; padding: 0 0.2rem; border: 0; border-radius: 0; color: var(--texto); font-size: 0.75rem; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grilla td button:not(.materia) { background: transparent; }
+.grilla td button:focus-visible { outline-offset: -2px; }
+.grilla .recreo { border-top: 4px double var(--borde); }
+.guardar { margin-top: 1rem; align-items: center; }

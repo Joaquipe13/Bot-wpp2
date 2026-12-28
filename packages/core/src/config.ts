@@ -1,11 +1,12 @@
 import { auditar, type Db } from './db';
+import { aMinutos } from './fechas';
 import { ErrorDeNegocio, exigir } from './permisos';
 import type { Usuario } from './usuarios';
 
 type Opcion =
 	| { tipo: 'booleano'; valor: boolean; titulo: string; ayuda: string }
 	| { tipo: 'entero'; valor: number; min: number; max: number; titulo: string; ayuda: string }
-	| { tipo: 'hora' | 'telefono'; valor: string; titulo: string; ayuda: string };
+	| { tipo: 'hora' | 'telefono' | 'recreos'; valor: string; titulo: string; ayuda: string };
 
 /** Todas las opciones con su valor por defecto. La pantalla de la web se arma con esto. */
 export const OPCIONES = {
@@ -51,6 +52,24 @@ export const OPCIONES = {
 		titulo: 'Cierre de la carga de asistencia',
 		ayuda: 'Hora del día siguiente. Quien no cargó figura como que faltó a todo.',
 	},
+	aperturaFacultad: {
+		tipo: 'hora',
+		valor: '08:00',
+		titulo: 'Apertura de la facultad',
+		ayuda: 'Desde acá se arman las horas cátedra de 45 minutos. Si la cambiás, cada uno tiene que revisar su horario.',
+	},
+	cierreFacultad: {
+		tipo: 'hora',
+		valor: '23:00',
+		titulo: 'Cierre de la facultad',
+		ayuda: 'La última hora cátedra termina a esta hora o antes.',
+	},
+	recreos: {
+		tipo: 'recreos',
+		valor: '',
+		titulo: 'Recreos',
+		ayuda: 'Separados por coma, por ejemplo: 10:15-10:30, 20:15-20:25. Vacío si no hay.',
+	},
 } as const satisfies Record<string, Opcion>;
 
 export type ClaveConfig = keyof typeof OPCIONES;
@@ -59,6 +78,20 @@ export type Config = { [K in ClaveConfig]: Ampliar<(typeof OPCIONES)[K]['valor']
 
 const CLAVES = Object.keys(OPCIONES) as ClaveConfig[];
 
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** "10:15-10:30, 20:15-20:25" en minutos. Falla si está mal escrito. */
+export function leerRecreos(texto: string): Array<{ desde: number; hasta: number }> {
+	if (!texto.trim()) return [];
+	return texto.split(',').map((parte) => {
+		const [desde = '', hasta = '', ...resto] = parte.trim().split(/\s*-\s*/);
+		if (resto.length || !HORA.test(desde) || !HORA.test(hasta) || hasta <= desde) {
+			throw new ErrorDeNegocio('Los recreos se escriben así: 10:15-10:30, 20:15-20:25');
+		}
+		return { desde: aMinutos(desde), hasta: aMinutos(hasta) };
+	});
+}
+
 function esValido(opcion: Opcion, valor: unknown): boolean {
 	switch (opcion.tipo) {
 		case 'booleano':
@@ -66,9 +99,11 @@ function esValido(opcion: Opcion, valor: unknown): boolean {
 		case 'entero':
 			return Number.isInteger(valor) && (valor as number) >= opcion.min && (valor as number) <= opcion.max;
 		case 'hora':
-			return typeof valor === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(valor);
+			return typeof valor === 'string' && HORA.test(valor);
 		case 'telefono':
 			return typeof valor === 'string' && /^(\d{8,15})?$/.test(valor);
+		case 'recreos':
+			return typeof valor === 'string' && valor.length <= 200 && leerRecreos(valor).length <= 10;
 	}
 }
 
@@ -91,6 +126,8 @@ export function guardarConfig(db: Db, actor: Usuario, cambios: Record<string, un
 		const opcion = OPCIONES[clave as ClaveConfig];
 		if (!esValido(opcion, valor)) throw new ErrorDeNegocio(`Valor inválido en "${opcion.titulo}".`);
 	}
+	const { aperturaFacultad, cierreFacultad } = { ...leerConfig(db), ...cambios };
+	if (cierreFacultad <= aperturaFacultad) throw new ErrorDeNegocio('La facultad tiene que cerrar después de abrir.');
 	db.transaction(() => {
 		const guardar = db.prepare(
 			'INSERT INTO configuracion (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor'

@@ -2,7 +2,7 @@
 
 Para empezar a usarla en marzo de 2027.
 
-## 1. Horario semanal
+## 1. Horario semanal (hecho)
 
 Lo carga cada persona para sí misma.
 
@@ -12,9 +12,11 @@ Lo carga cada persona para sí misma.
 - Al cambiar un horario, el anterior queda guardado con sus fechas: los tops viejos no cambian.
 - Dejar una materia la saca del horario desde esa fecha.
 
-## 2. Calendario anual
+## 2. Calendario anual (hecho)
 
 Lo carga el admin: inicio y fin de cada cuatrimestre, feriados, paros y mesas. Esos días no hay top. Admite rangos de fechas.
+
+Falta que el ranking del bot use estos cuatrimestres: hoy tiene las fechas fijas en `apps/bot/src/classes/cuatrimestre.ts`, y las últimas terminan el 1/3/2027.
 
 ## 3. Asistencia
 
