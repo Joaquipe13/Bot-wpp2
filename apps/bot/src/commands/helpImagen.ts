@@ -1,16 +1,15 @@
-import fs from 'fs/promises';
 import path from 'path';
-import { MEMES_DIR } from '../utils';
+import { biblioteca } from '../drive/media';
+import { carpetaDeImagenes } from './imagen';
 
-export async function helpImagenCommand(): Promise<string> {
-	const files = await fs
-		.readdir(MEMES_DIR)
-		.then((entries) => entries.map((f) => path.parse(f).name))
-		.catch(() => [] as string[]);
-
-	if (files.length === 0) {
-		return '📉 Todavía no hay imágenes guardadas. Respondé una imagen con /guardar para agregar una.';
+export async function helpImagenCommand(nombre?: string): Promise<string> {
+	if (!nombre) {
+		const { memes } = await biblioteca.listar();
+		return `🖼️ Carpetas de imágenes disponibles: ${memes.map((c) => c.nombre).join(', ')}\n\nUsá /help imagen [carpeta] para ver las imágenes de una carpeta.`;
 	}
-
-	return `🖼️ Imágenes disponibles:\n${files.join('\n')}`;
+	const { archivos } = await carpetaDeImagenes(nombre);
+	if (archivos.length === 0) {
+		return `📉 La carpeta "${nombre}" no tiene imágenes cargadas todavía.`;
+	}
+	return `🖼️ Imágenes en "${nombre}":\n${archivos.map((a) => path.parse(a.nombre).name).join('\n')}`;
 }

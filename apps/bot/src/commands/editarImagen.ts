@@ -1,28 +1,21 @@
-import fs from 'fs/promises';
 import path from 'path';
-import { MEMES_DIR, sanitizeFileName, fileExists } from '../utils';
+import { sanitizeFileName } from '../utils';
 import { biblioteca } from '../drive/media';
+import { carpetaDeImagenes } from './imagen';
 
-export async function editarImagenCommand(nombreViejo: string, nombreNuevo: string): Promise<string> {
-	const viejoLimpio = sanitizeFileName(nombreViejo || '');
-	const nuevoLimpio = sanitizeFileName(nombreNuevo || '');
-	if (!viejoLimpio || !nuevoLimpio) {
-		throw new Error('❌ Uso: /editar imagen [nombre_viejo] [nombre_nuevo]');
+export async function editarImagenCommand(nombreCarpeta: string, nombreViejo: string, nombreNuevo: string): Promise<string> {
+	const viejo = sanitizeFileName(nombreViejo || '');
+	const nuevo = sanitizeFileName(nombreNuevo || '');
+	if (!viejo || !nuevo) {
+		throw new Error('❌ Uso: /editar imagen [carpeta] [nombre_viejo] [nombre_nuevo]');
 	}
 
-	const archivos = await fs.readdir(MEMES_DIR).catch(() => [] as string[]);
-	const archivoViejo = archivos.find((f) => path.parse(f).name === viejoLimpio);
-	if (!archivoViejo) {
-		throw new Error(`❌ No existe una imagen "${viejoLimpio}".`);
+	const carpeta = await carpetaDeImagenes(nombreCarpeta);
+	const imagen = carpeta.archivos.find((a) => path.parse(a.nombre).name === viejo);
+	if (!imagen) {
+		throw new Error(`❌ No existe la imagen "${viejo}" en "${carpeta.nombre}". Usá /help imagen ${carpeta.nombre} para ver las disponibles.`);
 	}
 
-	const ext = path.extname(archivoViejo);
-	const rutaNueva = path.join(MEMES_DIR, `${nuevoLimpio}${ext}`);
-
-	if (await fileExists(rutaNueva)) {
-		throw new Error(`❌ Ya existe una imagen "${nuevoLimpio}". Elegí otro nombre.`);
-	}
-
-	await biblioteca.mover(`memes/${archivoViejo}`, `memes/${nuevoLimpio}${ext}`);
-	return `✅ Imagen renombrada: "${viejoLimpio}" → "${nuevoLimpio}".`;
+	await biblioteca.mover(imagen.ruta, `${carpeta.ruta}/${nuevo}${path.extname(imagen.nombre)}`);
+	return `✅ Imagen renombrada: "${viejo}" → "${nuevo}" en "${carpeta.nombre}".`;
 }

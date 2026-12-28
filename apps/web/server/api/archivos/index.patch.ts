@@ -6,13 +6,13 @@ const Datos = z.strictObject({
 	ruta: z.string().max(400),
 	/** Sin extensión. */
 	nombre: z.string().max(300).optional(),
-	/** "audios/<nombre>", para pasar un audio a otra carpeta. */
+	/** "audios/<nombre>" o "memes/<nombre>", para pasar un archivo a otra carpeta. */
 	carpeta: z.string().max(200).optional(),
 });
 
 export default endpoint('archivos.gestionar', async (event, { db, usuario }) => {
 	const { ruta, nombre, carpeta } = Datos.parse(await readBody(event));
-	const esCarpeta = ruta.startsWith('audios/') && ruta.split('/').length === 2;
+	const esCarpeta = ruta.split('/').length === 2;
 	const extension = esCarpeta ? '' : path.posix.extname(ruta);
 	const limpio = nombre === undefined ? path.posix.basename(ruta, extension) : nombreParaComando(nombre);
 	if (!limpio) throw new ErrorDeNegocio('El nombre tiene que tener letras o números.');

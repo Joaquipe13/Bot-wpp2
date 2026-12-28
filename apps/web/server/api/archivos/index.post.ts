@@ -4,7 +4,7 @@ import { z } from 'zod';
 const MAXIMO = 25 * 1024 * 1024;
 const Destino = z.object({ carpeta: z.string().max(200), nombre: z.string().max(300) });
 
-/** Sube un archivo, que viaja tal cual en el cuerpo. `carpeta`: "memes" o "audios/<nombre>". */
+/** Sube un archivo, que viaja tal cual en el cuerpo. `carpeta`: "audios/<nombre>" o "memes/<nombre>". */
 export default endpoint('archivos.gestionar', async (event, { db, usuario }) => {
 	const { carpeta, nombre } = Destino.parse(getQuery(event));
 	const largo = Number(getHeader(event, 'content-length'));
@@ -14,7 +14,7 @@ export default endpoint('archivos.gestionar', async (event, { db, usuario }) => 
 	if (!limpio) throw new ErrorDeNegocio('El nombre tiene que tener letras o números.');
 
 	const origen = (await readRawBody(event, false)) ?? Buffer.alloc(0);
-	const esImagen = carpeta === 'memes';
+	const esImagen = carpeta.startsWith('memes/');
 	const { extension, mimetype } = esImagen ? tipoDeImagen(origen) : { extension: 'ogg', mimetype: 'audio/ogg' };
 	const ruta = `${carpeta}/${limpio}.${extension}`;
 	await useBiblioteca().guardar(ruta, esImagen ? origen : await audioAOgg(origen), mimetype);

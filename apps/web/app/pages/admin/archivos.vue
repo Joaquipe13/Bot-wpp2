@@ -3,6 +3,7 @@ definePageMeta({ permiso: 'archivos.gestionar' });
 
 const SECCIONES = { audios: 'Audios', memes: 'Imágenes', stickers: 'Stickers' };
 const DE_A = 24;
+const CONTENIDO = { audios: 'audios', memes: 'imágenes' };
 
 const { data, refresh } = await useFetch('/api/archivos');
 const { data: stickers, execute: traerStickers, status: estadoStickers, error: errorStickers } = useFetch('/api/stickers', { immediate: false });
@@ -17,15 +18,17 @@ const errores = ref<string[]>([]);
 const editando = ref<{ ruta: string; nombre: string; carpeta: string } | null>(null);
 const carpetaNueva = ref('');
 
-const actual = computed(() => data.value?.audios.find((c) => c.ruta === carpeta.value));
+const carpetas = computed(() => (data.value && seccion.value !== 'stickers' ? data.value[seccion.value] : []));
+const actual = computed(() => carpetas.value.find((c) => c.ruta === carpeta.value));
 const coincide = (a: { nombre: string }) => a.nombre.toLowerCase().includes(busqueda.value.trim().toLowerCase());
-const audios = computed(() => actual.value?.archivos.filter(coincide) ?? []);
-const imagenes = computed(() => data.value?.imagenes.filter(coincide) ?? []);
+const archivos = computed(() => actual.value?.archivos.filter(coincide) ?? []);
 
 watch(seccion, (s) => {
 	busqueda.value = '';
 	editando.value = null;
+	carpetaNueva.value = '';
 	cuantos.value = DE_A;
+	carpeta.value = carpetas.value[0]?.ruta ?? '';
 	if (s === 'stickers' && !stickers.value) traerStickers();
 });
 
@@ -51,14 +54,14 @@ async function ejecutar(accion: () => Promise<string>) {
 
 async function subir(evento: Event) {
 	const campo = evento.target as HTMLInputElement;
-	const archivos = [...(campo.files ?? [])];
-	const destino = seccion.value === 'memes' ? 'memes' : carpeta.value;
+	const elegidos = [...(campo.files ?? [])];
+	const destino = carpeta.value;
 	errores.value = [];
 	ocupado.value = true;
 	let subidos = 0;
 	// De a uno: así un archivo con problemas no frena a los demás.
-	for (const [i, archivo] of archivos.entries()) {
-		aviso.value = `Subiendo ${i + 1} de ${archivos.length}: ${archivo.name}`;
+	for (const [i, archivo] of elegidos.entries()) {
+		aviso.value = `Subiendo ${i + 1} de ${elegidos.length}: ${archivo.name}`;
 		try {
 			await $fetch('/api/archivos', {
 				method: 'POST',
@@ -78,7 +81,7 @@ async function subir(evento: Event) {
 }
 
 const editar = (ruta: string, nombre: string) => {
-	editando.value = { ruta, nombre, carpeta: ruta.startsWith('audios/') && ruta !== carpeta.value ? carpeta.value : '' };
+	editando.value = { ruta, nombre, carpeta: ruta !== carpeta.value ? carpeta.value : '' };
 };
 
 const guardarEdicion = () =>
@@ -98,7 +101,7 @@ function borrar(ruta: string, pregunta: string) {
 	if (!confirm(`${pregunta}${data.value?.usaDrive ? ' Queda 30 días en la papelera de Drive.' : ''}`)) return;
 	return ejecutar(async () => {
 		await $fetch('/api/archivos', { method: 'DELETE', query: { ruta } });
-		if (ruta === carpeta.value) carpeta.value = data.value?.audios.find((c) => c.ruta !== ruta)?.ruta ?? '';
+		if (ruta === carpeta.value) carpeta.value = carpetas.value.find((c) => c.ruta !== ruta)?.ruta ?? '';
 		return 'Borrado.';
 	});
 }
@@ -114,7 +117,7 @@ function borrarSticker(nombre: string) {
 
 const crearCarpeta = () =>
 	ejecutar(async () => {
-		carpeta.value = (await $fetch('/api/archivos/carpeta', { method: 'POST', body: { nombre: carpetaNueva.value } })).ruta;
+		carpeta.value = (await $fetch('/api/archivos/carpeta', { method: 'POST', body: { raiz: seccion.value, nombre: carpetaNueva.value } })).ruta;
 		carpetaNueva.value = '';
 		return 'Carpeta creada.';
 	});
@@ -143,16 +146,16 @@ const sincronizar = () =>
 		<p role="status">{{ aviso }}</p>
 		<ul v-if="errores.length" class="error" role="alert"><li v-for="e in errores" :key="e">{{ e }}</li></ul>
 
-		<template v-if="data && seccion === 'audios'">
+		<template v-if="seccion !== 'stickers'">
 			<div class="linea">
 				<label>Carpeta
 					<select v-model="carpeta">
-						<option v-for="c in data.audios" :key="c.ruta" :value="c.ruta">{{ c.nombre }} ({{ c.archivos.length }})</option>
+						<option v-for="c in carpetas" :key="c.ruta" :value="c.ruta">{{ c.nombre }} ({{ c.archivos.length }})</option>
 					</select>
 				</label>
 				<template v-if="actual">
 					<button class="discreto" :disabled="ocupado" @click="editar(actual.ruta, actual.nombre)">Renombrar carpeta</button>
-					<button class="discreto" :disabled="ocupado" @click="borrar(actual.ruta, `¿Borrar la carpeta ${actual.nombre} con sus ${actual.archivos.length} audios?`)">
+					<button class="discreto" :disabled="ocupado" @click="borrar(actual.ruta, `¿Borrar la carpeta ${actual.nombre} con sus ${actual.archivos.length} ${CONTENIDO[seccion]}?`)">
 						Borrar carpeta
 					</button>
 				</template>
@@ -168,10 +171,10 @@ const sincronizar = () =>
 			</form>
 		</template>
 
-		<template v-if="data && (seccion === 'memes' || (seccion === 'audios' && actual))">
+		<template v-if="seccion !== 'stickers' && actual">
 			<div class="linea">
 				<label>
-					{{ seccion === 'audios' ? `Subir audios a ${actual!.nombre}` : 'Subir imágenes' }}
+					Subir {{ CONTENIDO[seccion] }} a {{ actual.nombre }}
 					<input
 						:key="seccion"
 						type="file"
@@ -190,11 +193,11 @@ const sincronizar = () =>
 		</template>
 
 		<ul v-if="seccion === 'audios'" class="lista">
-			<li v-for="a in audios" :key="a.ruta">
+			<li v-for="a in archivos" :key="a.ruta">
 				<form v-if="editando?.ruta === a.ruta" class="linea" @submit.prevent="guardarEdicion">
 					<label>Nombre <input v-model="editando.nombre" required maxlength="80" /></label>
 					<label>Carpeta
-						<select v-model="editando.carpeta"><option v-for="c in data?.audios" :key="c.ruta" :value="c.ruta">{{ c.nombre }}</option></select>
+						<select v-model="editando.carpeta"><option v-for="c in carpetas" :key="c.ruta" :value="c.ruta">{{ c.nombre }}</option></select>
 					</label>
 					<button :disabled="ocupado">Guardar</button>
 					<button type="button" class="discreto" @click="editando = null">Cancelar</button>
@@ -210,14 +213,17 @@ const sincronizar = () =>
 				</template>
 			</li>
 		</ul>
-		<p v-if="seccion === 'audios' && !audios.length">{{ busqueda ? 'No hay audios con ese nombre.' : 'No hay audios en esta carpeta.' }}</p>
+		<p v-if="seccion === 'audios' && !archivos.length">{{ busqueda ? 'No hay audios con ese nombre.' : 'No hay audios en esta carpeta.' }}</p>
 
 		<template v-if="seccion === 'memes'">
 			<ul class="galeria">
-				<li v-for="i in imagenes.slice(0, cuantos)" :key="i.ruta">
+				<li v-for="i in archivos.slice(0, cuantos)" :key="i.ruta">
 					<a :href="url(i)" target="_blank"><img :src="url(i)" :alt="sinExtension(i.nombre)" loading="lazy" /></a>
 					<form v-if="editando?.ruta === i.ruta" class="columna" @submit.prevent="guardarEdicion">
 						<label>Nombre <input v-model="editando.nombre" required maxlength="80" /></label>
+						<label>Carpeta
+							<select v-model="editando.carpeta"><option v-for="c in carpetas" :key="c.ruta" :value="c.ruta">{{ c.nombre }}</option></select>
+						</label>
 						<span class="acciones">
 							<button :disabled="ocupado">Guardar</button>
 							<button type="button" class="discreto" @click="editando = null">Cancelar</button>
@@ -226,15 +232,15 @@ const sincronizar = () =>
 					<template v-else>
 						<span class="nombre">{{ sinExtension(i.nombre) }} <span class="ayuda">{{ peso(i.bytes) }}</span></span>
 						<span class="acciones">
-							<button class="discreto" :disabled="ocupado" @click="editar(i.ruta, sinExtension(i.nombre))">Renombrar</button>
+							<button class="discreto" :disabled="ocupado" @click="editar(i.ruta, sinExtension(i.nombre))">Editar</button>
 							<a class="boton discreto" :href="`${url(i)}&descargar`" download>Descargar</a>
 							<button class="discreto" :disabled="ocupado" @click="borrar(i.ruta, `¿Borrar ${sinExtension(i.nombre)}?`)">Borrar</button>
 						</span>
 					</template>
 				</li>
 			</ul>
-			<p v-if="!imagenes.length">{{ busqueda ? 'No hay imágenes con ese nombre.' : 'Todavía no hay imágenes.' }}</p>
-			<button v-if="imagenes.length > cuantos" class="discreto" @click="cuantos += DE_A">Ver más</button>
+			<p v-if="!archivos.length">{{ busqueda ? 'No hay imágenes con ese nombre.' : 'No hay imágenes en esta carpeta.' }}</p>
+			<button v-if="archivos.length > cuantos" class="discreto" @click="cuantos += DE_A">Ver más</button>
 		</template>
 
 		<template v-if="seccion === 'stickers'">

@@ -25,7 +25,7 @@ cp .env.example .env
 
 ### Google Drive (audios e imágenes)
 
-Drive es la fuente de verdad: al arrancar, el bot descarga a `./data` lo que falte o haya cambiado y borra lo que se haya sacado de Drive. `/guardar`, `/crear audio` y `/editar` escriben en Drive y en el disco. Si Drive no responde al arrancar, sigue con lo que ya tenía descargado. Desde la web, la pestaña Archivos hace lo mismo. Los cambios hechos a mano en Drive se toman con su botón "Sincronizar con Drive" o al reiniciar (`bot reiniciar`); usá nombres en minúscula y sin espacios, si no los comandos no los encuentran.
+Drive es la fuente de verdad: al arrancar, el bot descarga a `./data` lo que falte o haya cambiado y borra lo que se haya sacado de Drive. Los audios van en `audios/<carpeta>/` y las imágenes en `memes/<carpeta>/`; lo que quede suelto se ignora. `/guardar`, `/crear` y `/editar` escriben en Drive y en el disco. Si Drive no responde al arrancar, sigue con lo que ya tenía descargado. Desde la web, la pestaña Archivos hace lo mismo. Los cambios hechos a mano en Drive se toman con su botón "Sincronizar con Drive" o al reiniciar (`bot reiniciar`); usá nombres en minúscula y sin espacios, si no los comandos no los encuentran.
 
 1. En Google Cloud: habilitar la Google Drive API, publicar la app ("En producción", si no el permiso vence a los 7 días) y crear un cliente OAuth de tipo "App de escritorio". Guardar el JSON como `data/google-oauth.json`.
 2. En una PC con navegador, con `DRIVE_FOLDER_ID` en `.env`: `pnpm install --production=false --ignore-scripts && pnpm drive:auth`. Genera `data/google-token.json`.

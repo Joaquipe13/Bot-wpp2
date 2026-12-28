@@ -1,6 +1,5 @@
-import fs from 'fs/promises';
 import path from 'path';
-import { MEMES_DIR } from '../utils';
+import { biblioteca } from '../drive/media';
 
 const MIMETYPES: Record<string, string> = {
 	'.png': 'image/png',
@@ -9,29 +8,35 @@ const MIMETYPES: Record<string, string> = {
 	'.jpeg': 'image/jpeg',
 };
 
-export async function imagenCommand(nombre?: string): Promise<{ buffer: Buffer; mimetype: string }> {
-	const files = await fs
-		.readdir(MEMES_DIR)
-		.then((entries) => entries.filter((f) => MIMETYPES[path.extname(f).toLowerCase()]))
-		.catch(() => [] as string[]);
+/** La carpeta pedida o, si no existe, un error que lista las que hay. */
+export async function carpetaDeImagenes(nombre?: string) {
+	const { memes } = await biblioteca.listar();
+	const carpeta = memes.find((c) => c.nombre === nombre);
+	if (carpeta) return carpeta;
+	if (memes.length === 0) {
+		throw new Error('❌ Todavía no hay carpetas de imágenes. Creá una con /crear imagen [nombre_carpeta].');
+	}
+	const disponibles = memes.map((c) => c.nombre).join(', ');
+	throw new Error(
+		nombre
+			? `❌ La carpeta de imágenes "${nombre}" no existe. Carpetas disponibles: ${disponibles}`
+			: `❌ Falta la carpeta. Carpetas disponibles: ${disponibles}`
+	);
+}
 
-	if (files.length === 0) {
-		throw new Error('❌ Todavía no hay imágenes guardadas. Respondé una imagen con /guardar para agregar una.');
+export async function imagenCommand(carpeta?: string, nombre?: string): Promise<{ buffer: Buffer; mimetype: string }> {
+	const imagenes = carpeta
+		? (await carpetaDeImagenes(carpeta)).archivos
+		: (await biblioteca.listar()).memes.flatMap((c) => c.archivos);
+	if (imagenes.length === 0) {
+		throw new Error(`❌ No hay imágenes ${carpeta ? `en "${carpeta}"` : 'guardadas'} todavía.`);
 	}
 
-	let selected: string;
-	if (nombre) {
-		const match = files.find((f) => path.parse(f).name === nombre);
-		if (!match) {
-			throw new Error(`❌ No existe una imagen "${nombre}".`);
-		}
-		selected = match;
-	} else {
-		selected = files[Math.floor(Math.random() * files.length)];
+	const elegida = nombre
+		? imagenes.find((i) => path.parse(i.nombre).name === nombre)
+		: imagenes[Math.floor(Math.random() * imagenes.length)];
+	if (!elegida) {
+		throw new Error(`❌ La imagen "${nombre}" no existe en "${carpeta}". Usá /help imagen ${carpeta} para ver las disponibles.`);
 	}
-
-	const buffer = await fs.readFile(path.join(MEMES_DIR, selected));
-	const mimetype = MIMETYPES[path.extname(selected).toLowerCase()];
-
-	return { buffer, mimetype };
+	return { buffer: await biblioteca.leer(elegida.ruta), mimetype: MIMETYPES[path.extname(elegida.nombre)] };
 }

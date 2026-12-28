@@ -21,6 +21,7 @@ export {imagenCommand} from './imagen';
 export {editarAudioCommand} from './editarAudio';
 export {crearAudioCommand} from './crearAudio';
 export {editarImagenCommand} from './editarImagen';
+export {crearImagenCommand} from './crearImagen';
 export {showAllTopsCommand} from './showAllTops';
 export {uploadFinalCommand} from './uploadFinal';
 export {uploadAbsencesCommand} from './uploadAbsences';

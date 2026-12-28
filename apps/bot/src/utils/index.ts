@@ -8,6 +8,5 @@ export {removeAccents} from './removeAccents';
 export {sanitizeFileName} from './sanitizeFileName';
 export {fileExists} from './fileExists';
 export {AUDIOS_DIR} from './audiosDir';
-export {MEMES_DIR} from './memesDir';
 export {handleCommand} from './handleCommand';
 export type {CommandResult} from './handleCommand';

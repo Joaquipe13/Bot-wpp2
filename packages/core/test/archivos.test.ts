@@ -40,8 +40,8 @@ function preparar(conDrive = true) {
 	const audios = crear('raiz', 'audios');
 	const memes = crear('raiz', 'memes');
 	const rutas = async () => {
-		const { audios: carpetas, imagenes } = await b.listar();
-		return [...carpetas.flatMap((c) => [c.ruta, ...c.archivos.map((a) => a.ruta)]), ...imagenes.map((i) => i.ruta)];
+		const { audios: a, memes: m } = await b.listar();
+		return [...a, ...m].flatMap((c) => [c.ruta, ...c.archivos.map((f) => f.ruta)]);
 	};
 	const enDrive = () => nodos.map((n) => n.name).filter((n) => n !== 'audios' && n !== 'memes').sort();
 	return { b, db, datos, crear, sacar, audios, memes, estado, rutas, enDrive };
@@ -53,88 +53,103 @@ test('guardar, mover, renombrar y borrar, a la vez en Drive y en el disco', asyn
 	await b.crearCarpeta('audios/loro');
 	await b.crearCarpeta('audios/duck');
 	await b.guardar('audios/loro/hola.ogg', x, 'audio/ogg');
-	await b.guardar('memes/chacho.jpg', x, 'image/jpeg');
+	await b.crearCarpeta('memes/gente');
+	await b.crearCarpeta('memes/perros');
+	await b.guardar('memes/gente/chacho.jpg', x, 'image/jpeg');
 	assert.deepEqual(await b.leer('audios/loro/hola.ogg'), x);
 
 	await b.mover('audios/loro/hola.ogg', 'audios/duck/chau.ogg');
 	await b.mover('audios/duck', 'audios/pato');
-	assert.deepEqual(await rutas(), ['audios/loro', 'audios/pato', 'audios/pato/chau.ogg', 'memes/chacho.jpg']);
-	assert.deepEqual(enDrive(), ['chacho.jpg', 'chau.ogg', 'loro', 'pato']);
+	await b.mover('memes/gente/chacho.jpg', 'memes/perros/chacho.jpg');
+	await b.mover('memes/perros', 'memes/perritos');
+	assert.deepEqual(await rutas(), ['audios/loro', 'audios/pato', 'audios/pato/chau.ogg', 'memes/gente', 'memes/perritos', 'memes/perritos/chacho.jpg']);
+	assert.deepEqual(enDrive(), ['chacho.jpg', 'chau.ogg', 'gente', 'loro', 'pato', 'perritos']);
 	// Drive y el disco quedaron iguales: sincronizar no cambia nada.
 	assert.deepEqual(await b.sincronizar(), { archivos: 2, descargados: 0, borrados: 0, fallidos: 0 });
 
 	await b.borrar('audios/pato');
-	await b.borrar('memes/chacho.jpg');
-	assert.deepEqual(await rutas(), ['audios/loro']);
+	await b.borrar('memes/perritos');
+	assert.deepEqual(await rutas(), ['audios/loro', 'memes/gente']);
+	assert.deepEqual((await b.sincronizar()).borrados, 0);
 });
 
 test('no pisa archivos ni sale de las carpetas', async () => {
 	const { b, datos, rutas } = preparar();
 	fs.writeFileSync(path.join(datos, 'data.db'), 'secreto');
 	await b.crearCarpeta('audios/loro');
-	await b.guardar('memes/hola.jpg', x, 'image/jpeg');
-	await assert.rejects(b.guardar('memes/hola.png', x, 'image/png'), /Ya existe/); // se piden sin extensión
+	await b.crearCarpeta('memes/gente');
+	await b.guardar('memes/gente/hola.jpg', x, 'image/jpeg');
+	await assert.rejects(b.guardar('memes/gente/hola.png', x, 'image/png'), /Ya existe/); // se piden sin extensión
 	await assert.rejects(b.crearCarpeta('audios/loro'), /Ya existe/);
 	await assert.rejects(b.guardar('audios/nadie/a.ogg', x, 'audio/ogg'), /ya no existe/);
-	for (const ruta of ['memes/../data.db', '../data.db', 'data.db', 'audios/../../x.ogg', 'audios/loro/../../data.db', 'memes/.x.jpg', 'memes/a.exe', 'memes/a\\b.jpg', 'audios', 'memes', '']) {
+	for (const ruta of ['memes/../data.db', '../data.db', 'data.db', 'audios/../../x.ogg', 'audios/loro/../../data.db', 'memes/gente/../../data.db', 'memes/gente/.x.jpg', 'memes/gente/a.exe', 'memes/gente/a\\b.jpg', 'audios', 'memes', '']) {
 		await assert.rejects(b.leer(ruta), /no es válida/, ruta);
 		await assert.rejects(b.borrar(ruta), /no es válida/, ruta);
 		await assert.rejects(b.guardar(ruta, x, ''), /no es válida/, ruta);
 	}
-	await assert.rejects(b.mover('memes/hola.jpg', 'audios/loro/hola.ogg'), /no es válida/);
-	await assert.rejects(b.mover('memes/hola.jpg', 'memes/hola.png'), /no es válida/);
+	await assert.rejects(b.mover('memes/gente/hola.jpg', 'audios/loro/hola.ogg'), /no es válida/);
+	await assert.rejects(b.mover('memes/gente/hola.jpg', 'memes/gente/hola.png'), /no es válida/);
+	await assert.rejects(b.guardar('memes/suelta.jpg', x, 'image/jpeg'), /no es válida/);
+	// En otra carpeta sí se puede repetir el nombre.
+	await b.crearCarpeta('memes/otra');
+	await b.guardar('memes/otra/hola.png', x, 'image/png');
+	await assert.rejects(b.mover('memes/otra/hola.png', 'memes/gente/hola.png'), /Ya existe/);
 	// Dos a la vez con el mismo nombre: entra una sola.
-	const r = await Promise.allSettled([1, 2].map(() => b.guardar('memes/doble.jpg', x, 'image/jpeg')));
+	const r = await Promise.allSettled([1, 2].map(() => b.guardar('memes/gente/doble.jpg', x, 'image/jpeg')));
 	assert.deepEqual(r.map((p) => p.status).sort(), ['fulfilled', 'rejected']);
-	assert.deepEqual(await rutas(), ['audios/loro', 'memes/doble.jpg', 'memes/hola.jpg']);
+	assert.deepEqual(await rutas(), ['audios/loro', 'memes/gente', 'memes/gente/doble.jpg', 'memes/gente/hola.jpg', 'memes/otra', 'memes/otra/hola.png']);
 });
 
 test('si Drive falla no cambia el disco, y avisa si venció el permiso', async () => {
 	const { b, estado, rutas } = preparar();
-	await b.guardar('memes/hola.jpg', x, 'image/jpeg');
+	await b.crearCarpeta('memes/gente');
+	await b.guardar('memes/gente/hola.jpg', x, 'image/jpeg');
 	estado.falla = 'Google OAuth 400: invalid_grant';
-	await assert.rejects(b.borrar('memes/hola.jpg'), /permiso de Google Drive venció/);
+	await assert.rejects(b.borrar('memes/gente/hola.jpg'), /permiso de Google Drive venció/);
 	estado.falla = 'otra cosa';
-	await assert.rejects(b.guardar('memes/dos.jpg', x, 'image/jpeg'), /No se pudo completar en Google Drive/);
+	await assert.rejects(b.guardar('memes/gente/dos.jpg', x, 'image/jpeg'), /No se pudo completar en Google Drive/);
 	await assert.rejects(b.sincronizar());
-	assert.deepEqual(await rutas(), ['memes/hola.jpg']);
+	assert.deepEqual(await rutas(), ['memes/gente', 'memes/gente/hola.jpg']);
 });
 
 test('sincronizar trae lo nuevo, borra lo que se sacó de Drive y respeta lo local', async () => {
 	const { b, datos, crear, sacar, audios, memes, rutas } = preparar();
 	const loro = crear(audios, 'loro');
 	const hola = crear(loro, 'hola.ogg', x);
-	crear(memes, 'meme.png', x);
-	crear(memes, 'notas.txt', x);
-	await b.listar();
-	fs.writeFileSync(path.join(datos, 'memes', 'local.jpg'), 'x');
-	// Formato anterior de la lista de lo que vino de Drive.
+	const gente = crear(memes, 'gente');
+	crear(gente, 'meme.png', x);
+	crear(gente, 'notas.txt', x);
+	crear(memes, 'suelta.png', x);
+	await b.crearCarpeta('memes/propia');
+	fs.writeFileSync(path.join(datos, 'memes', 'propia', 'local.jpg'), 'x');
+	// Formato anterior: imágenes sueltas, y la lista de lo que vino de Drive en un archivo.
 	fs.writeFileSync(path.join(datos, 'memes', 'vieja.jpg'), 'x');
 	fs.writeFileSync(path.join(datos, 'drive-manifest.json'), '["memes/vieja.jpg"]');
 	assert.deepEqual(await b.sincronizar(), { archivos: 2, descargados: 2, borrados: 1, fallidos: 0 });
 	assert.ok(!fs.existsSync(path.join(datos, 'drive-manifest.json')));
+	assert.ok(!fs.existsSync(path.join(datos, 'memes', 'vieja.jpg')));
 	sacar(hola);
 	sacar(loro);
 	assert.equal((await b.sincronizar()).borrados, 2);
-	assert.deepEqual(await rutas(), ['memes/local.jpg', 'memes/meme.png']);
+	assert.deepEqual(await rutas(), ['memes/gente', 'memes/gente/meme.png', 'memes/propia', 'memes/propia/local.jpg']);
 });
 
 test('lo que agrega el otro proceso mientras se sincroniza no se borra', async () => {
 	const { b, db, datos, rutas } = preparar();
-	await b.listar();
+	await b.crearCarpeta('memes/gente');
 	const { listar } = b.drive;
 	let una = true;
 	b.drive.listar = async (padre: string, nombre?: string) => {
 		const lista = await listar(padre, nombre);
 		if (una) {
 			una = false;
-			fs.writeFileSync(path.join(datos, 'memes', 'nueva.jpg'), 'x');
-			db.prepare("INSERT INTO archivos_drive VALUES ('memes/nueva.jpg')").run();
+			fs.writeFileSync(path.join(datos, 'memes', 'gente', 'nueva.jpg'), 'x');
+			db.prepare("INSERT INTO archivos_drive VALUES ('memes/gente/nueva.jpg')").run();
 		}
 		return lista;
 	};
 	assert.equal((await b.sincronizar()).borrados, 0);
-	assert.deepEqual(await rutas(), ['memes/nueva.jpg']);
+	assert.deepEqual(await rutas(), ['memes/gente', 'memes/gente/nueva.jpg']);
 });
 
 test('stickers: se listan del más nuevo al más viejo y se borran con su sonido', async () => {
@@ -152,9 +167,10 @@ test('stickers: se listan del más nuevo al más viejo y se borran con su sonido
 test('sin Drive funciona solo con el disco', async () => {
 	const { b, rutas } = preparar(false);
 	assert.equal(b.usaDrive, false);
-	await b.guardar('memes/hola.jpg', x, 'image/jpeg');
-	await b.mover('memes/hola.jpg', 'memes/chau.jpg');
-	assert.deepEqual(await rutas(), ['memes/chau.jpg']);
+	await b.crearCarpeta('memes/gente');
+	await b.guardar('memes/gente/hola.jpg', x, 'image/jpeg');
+	await b.mover('memes/gente/hola.jpg', 'memes/gente/chau.jpg');
+	assert.deepEqual(await rutas(), ['memes/gente', 'memes/gente/chau.jpg']);
 	await assert.rejects(b.listarStickers(), /no está configurado/);
 });
 

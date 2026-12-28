@@ -21,7 +21,7 @@ Para saber cómo se usa cualquier comando sin salir del chat, mandá **`/help [c
 | `/sugerencias` | — | Admin | Lista todas las sugerencias mandadas |
 | `/guardar` | `/g` | Admin | Guarda un audio, imagen o chiste nuevo |
 | `/editar` | `/e` | Admin | Renombra un audio o imagen ya guardado |
-| `/crear` | `/c` | Admin | Crea una carpeta de audios, o un topero nuevo |
+| `/crear` | `/c` | Admin | Crea una carpeta de audios o de imágenes, o un topero nuevo |
 | `/final` | — | Admin | Carga un final rendido |
 | `/ban` | — | Admin | Banea a un contacto (no puede usar el bot) |
 | `/unban` | — | Admin | Desbanea a un contacto |
@@ -61,7 +61,8 @@ Si no tenés permiso para un comando, el bot te lo avisa.
 - **`/help [comando]`** → muestra la sintaxis exacta de ese comando (funciona con cualquier comando registrado, y con su abreviatura: `/h g` es lo mismo que `/help guardar`).
 - **`/help audio`** → lista las carpetas de audio que existen.
 - **`/help audio [carpeta]`** → lista los nombres de los audios cargados en esa carpeta.
-- **`/help imagen`** → lista los nombres de todas las imágenes guardadas.
+- **`/help imagen`** → lista las carpetas de imágenes que existen.
+- **`/help imagen [carpeta]`** → lista los nombres de las imágenes de esa carpeta.
 
 Ejemplos:
 ```
@@ -70,6 +71,7 @@ Ejemplos:
 /help audio
 /help audio choco
 /help imagen
+/help imagen chacho
 ```
 
 ---
@@ -141,21 +143,22 @@ Para saber qué carpetas y audios existen, usá `/help audio` y `/help audio [ca
 
 ---
 
-## `/imagen [nombre]` (`/i`)
+## `/imagen [carpeta] [nombre]` (`/i`)
 
 Manda una imagen guardada.
 
-- **`/imagen`** (sin nada) → una imagen al azar.
-- **`/imagen [nombre]`** → esa imagen puntual.
+- **`/imagen`** (sin nada) → una imagen al azar, de cualquier carpeta.
+- **`/imagen [carpeta]`** → una imagen al azar, pero solo de esa carpeta.
+- **`/imagen [carpeta] [nombre]`** → esa imagen puntual.
 
 Ejemplos:
 ```
 /imagen
-/imagen imagen1
-/i imagen1
+/imagen chacho
+/i chacho chacho2
 ```
 
-Para ver qué imágenes existen, usá `/help imagen`.
+Para saber qué carpetas e imágenes existen, usá `/help imagen` y `/help imagen [carpeta]`.
 
 ---
 
@@ -183,9 +186,9 @@ La carpeta tiene que existir de antes (creála primero con `/crear audio [carpet
 
 **Para una imagen**, respondé una imagen con:
 ```
-/guardar [nombre]
+/guardar [carpeta] [nombre]
 ```
-El nombre es opcional — si no ponés nada, se guarda como `imagen1`, `imagen2`, etc. (numeración automática).
+La carpeta tiene que existir de antes (creála primero con `/crear imagen [carpeta]`). El nombre es opcional — si no ponés nada, se guarda como `imagen1`, `imagen2`, etc. (numeración automática).
 
 **Para un chiste**, no hace falta responder nada:
 ```
@@ -196,8 +199,8 @@ Ejemplos:
 ```
 /guardar choco risa_final
 /g choco risa_final
-/guardar meme_del_grupo
-/g
+/guardar chacho durmiendo
+/g chacho
 /guardar chiste ¿Por qué el libro de matemáticas está triste? Porque tiene muchos problemas.
 ```
 
@@ -216,15 +219,15 @@ Renombra un audio o una imagen que ya está guardado (no crea ni borra nada, sol
 
 **Para una imagen**:
 ```
-/editar imagen [nombre_viejo] [nombre_nuevo]
+/editar imagen [carpeta] [nombre_viejo] [nombre_nuevo]
 ```
 
 Ejemplos:
 ```
 /editar audio choco en_10 en_10_bis
 /e audio choco en_10 en_10_bis
-/editar imagen imagen1 gato_gracioso
-/e imagen imagen1 gato_gracioso
+/editar imagen varios imagen1 gato_gracioso
+/e imagen varios imagen1 gato_gracioso
 ```
 
 Falla si el nombre viejo no existe, o si el nombre nuevo ya está ocupado por otro archivo.
@@ -233,11 +236,16 @@ Falla si el nombre viejo no existe, o si el nombre nuevo ya está ocupado por ot
 
 ## `/crear` (`/c`) — Admin
 
-Crea una carpeta de audios nueva, o un topero nuevo.
+Crea una carpeta de audios o de imágenes, o un topero nuevo.
 
 **Carpeta de audios**, para poder empezar a guardar audios ahí con `/guardar`:
 ```
 /crear audio [nombre_carpeta]
+```
+
+**Carpeta de imágenes**, igual:
+```
+/crear imagen [nombre_carpeta]
 ```
 
 **Topero nuevo**, opcionalmente vinculado a un número desde el inicio:
@@ -250,6 +258,7 @@ Ejemplos:
 ```
 /crear audio memes_2026
 /c audio memes_2026
+/crear imagen chacho
 /crear topero Choco
 /crear topero Choco @contacto
 ```

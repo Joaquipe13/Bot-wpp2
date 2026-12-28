@@ -50,7 +50,7 @@ export class Commands {
 	// Se usa tanto para los errores de "uso incorrecto" como para /help [comando],
 	// así el texto vive en un solo lugar y no se desincroniza entre los dos.
 	private static readonly usage: Record<string, string> = {
-		help: "/help [comando] — muestra cómo usar ese comando.\n/help audio [carpeta] — lista las carpetas o los audios disponibles.\n/help imagen — lista las imágenes disponibles.",
+		help: "/help [comando] — muestra cómo usar ese comando.\n/help audio [carpeta] — lista las carpetas o los audios disponibles.\n/help imagen [carpeta] — lo mismo con las imágenes.",
 		login: "/login [código] — entra a la web con el código que te muestra, sin contraseña.",
 		register: "/register — te manda el link para crear tu usuario en la web.\n/register [código] — confirma tu número con el código que muestra la web.",
 		ping: "/ping — revisa si el bot está vivo.",
@@ -62,17 +62,18 @@ export class Commands {
 		audio: "/audio [carpeta] [nombre] — manda un audio.\nSin nada: uno al azar. Con carpeta: al azar de esa carpeta. Con carpeta y nombre: ese audio puntual.\nUsá /help audio para ver las carpetas.",
 		guardar:
 			"/guardar [carpeta] [nombre] — (admin) respondiendo un audio, lo guarda.\n" +
-			"/guardar [nombre] — (admin) respondiendo una imagen, la guarda (nombre opcional).\n" +
+			"/guardar [carpeta] [nombre] — (admin) respondiendo una imagen, la guarda (nombre opcional).\n" +
 			"/guardar chiste [texto] — (admin) guarda un chiste nuevo.",
-		imagen: "/imagen [nombre] — manda una imagen.\nSin nada: una al azar.\nUsá /help imagen para ver los nombres disponibles.",
+		imagen: "/imagen [carpeta] [nombre] — manda una imagen.\nSin nada: una al azar. Con carpeta: al azar de esa carpeta. Con carpeta y nombre: esa imagen puntual.\nUsá /help imagen para ver las carpetas.",
 		sticker:
 			"/s — respondiendo una foto o un video (o como texto al mandarlo), lo convierte en sticker.\n" +
 			"Los videos se cortan a los 6 segundos y conservan el sonido.",
 		editar:
 			"/editar audio [carpeta] [nombre_viejo] [nombre_nuevo] — (admin) renombra un audio.\n" +
-			"/editar imagen [nombre_viejo] [nombre_nuevo] — (admin) renombra una imagen.",
+			"/editar imagen [carpeta] [nombre_viejo] [nombre_nuevo] — (admin) renombra una imagen.",
 		crear:
 			"/crear audio [nombre_carpeta] — (admin) crea una carpeta de audios.\n" +
+			"/crear imagen [nombre_carpeta] — (admin) crea una carpeta de imágenes.\n" +
 			"/crear topero [nombre] [@contacto opcional] — (admin) crea un topero, opcionalmente vinculado a un número.",
 		final: "/final [nombre] materia:[texto] nota:[número] fecha:dd/mm/aaaa — (admin) carga un final rendido.",
 		top: "/top [AAAA-C] — muestra el ranking del Top Antipala.\nSin nada: el período actual. Ejemplo: /top 2026-1",

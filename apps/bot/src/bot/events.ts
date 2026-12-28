@@ -191,7 +191,7 @@ export async function registerSocketEvents(
 								}
 							} else if (commandArgs[1] === "imagen") {
 								try {
-									helpMessage = await helpImagenCommand();
+									helpMessage = await helpImagenCommand(commandArgs[2]);
 								} catch (error: any) {
 									helpMessage = error.message || "❌ Error al obtener la ayuda de /imagen.";
 								}

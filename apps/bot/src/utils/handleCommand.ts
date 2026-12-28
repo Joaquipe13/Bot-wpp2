@@ -1,5 +1,5 @@
 import { proto } from '@whiskeysockets/baileys';
-import { audioCommand, pingCommand, repoCommand, sugerirCommand, sugerenciasCommand, chisteCommand, guardarChisteCommand, banCommand, unbanCommand, adminCommand, adminRemoveCommand, setToperoCommand, crearToperoCommand, showAllTopsCommand, uploadFinalCommand, uploadAbsencesCommand, guardarAudioCommand, guardarImagenCommand, imagenCommand, editarAudioCommand, editarImagenCommand, crearAudioCommand, TopAntipalaCommand, stickerCommand } from '../commands';
+import { audioCommand, pingCommand, repoCommand, sugerirCommand, sugerenciasCommand, chisteCommand, guardarChisteCommand, banCommand, unbanCommand, adminCommand, adminRemoveCommand, setToperoCommand, crearToperoCommand, showAllTopsCommand, uploadFinalCommand, uploadAbsencesCommand, guardarAudioCommand, guardarImagenCommand, imagenCommand, editarAudioCommand, editarImagenCommand, crearAudioCommand, crearImagenCommand, TopAntipalaCommand, stickerCommand } from '../commands';
 import { TopAntipala, Commands } from '../classes';
 import type { Sticker } from './ffmpeg';
 
@@ -155,10 +155,10 @@ export async function handleCommand(
 						);
 					}
 					if (imageMessage) {
-						const nombreImagen = body.trim().split(" ")[1];
+						const [, carpetaImagen, nombreImagen] = body.trim().split(" ");
 						return {
 							type: 'text',
-							payload: await guardarImagenCommand(nombreImagen, imageMessage),
+							payload: await guardarImagenCommand(carpetaImagen, nombreImagen, imageMessage),
 						};
 					}
 					const [, nombreCarpeta, nombreAudio] = body.trim().split(" ");
@@ -172,8 +172,8 @@ export async function handleCommand(
 
 			case "imagen":
 				try {
-					const nombreImagen = body.trim().split(" ")[1];
-					return { type: 'image', payload: await imagenCommand(nombreImagen) };
+					const [, carpetaImagen, nombreImagen] = body.trim().split(" ");
+					return { type: 'image', payload: await imagenCommand(carpetaImagen, nombreImagen) };
 				} catch (err: any) {
 					throw new Error(err.message || "❌ Error al obtener la imagen.");
 				}
@@ -193,10 +193,10 @@ export async function handleCommand(
 						};
 					}
 					if (tipo === "imagen") {
-						const [, , nombreViejo, nombreNuevo] = args;
+						const [, , carpeta, nombreViejo, nombreNuevo] = args;
 						return {
 							type: 'text',
-							payload: await editarImagenCommand(nombreViejo, nombreNuevo),
+							payload: await editarImagenCommand(carpeta, nombreViejo, nombreNuevo),
 						};
 					}
 					throw new Error(`❌ Uso:\n${Commands.getUsage("editar")}`);
@@ -210,6 +210,9 @@ export async function handleCommand(
 					const tipo = args[1];
 					if (tipo === "audio") {
 						return { type: 'text', payload: await crearAudioCommand(args[2]) };
+					}
+					if (tipo === "imagen") {
+						return { type: 'text', payload: await crearImagenCommand(args[2]) };
 					}
 					if (tipo === "topero") {
 						return { type: 'text', payload: await crearToperoCommand(args[2], mentionedJid) };
