@@ -8,8 +8,9 @@ export async function banCommand(actorJid: string, targetJid: string): Promise<s
 	const nombre = Commands.nombreDe(objetivo);
 	if (estaBaneado(objetivo)) throw new Error(`❌ ${nombre} ya está baneado.`);
 
-	const { rol } = modificarUsuario(db, Commands.actor(actorJid), objetivo.id, { baneado: true });
-	return `🚫 ${nombre} fue baneado.${rol.id !== objetivo.rol.id ? ` Perdió su rol de ${objetivo.rol.nombre.toLowerCase()}.` : ''}`;
+	const { roles } = modificarUsuario(db, Commands.actor(actorJid), objetivo.id, { baneado: true });
+	const perdidos = objetivo.roles.filter((r) => !roles.some((q) => q.id === r.id)).map((r) => r.nombre.toLowerCase());
+	return `🚫 ${nombre} fue baneado.${perdidos.length ? ` Ya no es ${perdidos.join(' ni ')}.` : ''}`;
 }
 
 export async function unbanCommand(actorJid: string, targetJid: string): Promise<string> {

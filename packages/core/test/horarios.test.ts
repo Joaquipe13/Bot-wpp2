@@ -1,15 +1,13 @@
 import assert from 'assert/strict';
 import { test } from 'node:test';
 import {
-	abrirBase, asignarTopero, borrarEvento, buscarUsuario, cicloACargar, cicloDe, ciclosConHorario, clasesDelDia, crearEvento, crearTopero, crearUsuario, dejarMateria,
-	diaDeSemana, esFecha, guardarConfig, guardarHorario, leerConfig, listarEventos, listarMaterias, miHorario, leerModulos,
-	motivoSinTop, sumarDias, toperosConHorario, versionesDelCiclo,
+	abrirBase, asignarTopero, borrarClase, borrarEvento, buscarUsuario, cicloACargar, cicloDe, ciclosConHorario, clasesDelDia, crearEvento, crearTopero,
+	crearUsuario, cuatrimestreDe, dejarMateria, diaDeSemana, esFecha, guardarClase, guardarConfig, horarioDelCuatrimestre, leerConfig, leerModulos,
+	listarEventos, miHorario, motivoSinTop, sumarDias, toperosConHorario, type Clase,
 } from '../src';
 
 // 2027-03-15 es lunes.
 const LUNES = '2027-03-15';
-const fisica = { materia: 'Física', dia: 1, inicio: '08:00', modulos: 3 };
-const algebra = { materia: 'Álgebra', dia: 2, inicio: '08:45', modulos: 2 };
 
 function preparar() {
 	const db = abrirBase(':memory:');
@@ -17,7 +15,12 @@ function preparar() {
 	const sinTopero = crearUsuario(db, { nombre: 'ana', jid: 'b', estado: 'activo' });
 	const topero = crearTopero(db, 'Ana');
 	asignarTopero(db, sinTopero.id, topero.id);
-	return { db, admin, sinTopero, ana: buscarUsuario(db, { id: sinTopero.id })!, toperoId: topero.id };
+	const id = (nombre: string) => db.prepare('SELECT id FROM materias WHERE nombre = ?').pluck().get(nombre) as number;
+	const fisica: Clase = { materiaId: id('Física I'), dia: 1, inicio: '08:00', modulos: 3, periodo: 'anual' };
+	const algebra: Clase = { materiaId: id('Álgebra y Geometría Analítica'), dia: 2, inicio: '08:45', modulos: 2, periodo: 'anual' };
+	const ana = buscarUsuario(db, { id: sinTopero.id })!;
+	const cuatri = (desde: string, hasta: string) => crearEvento(db, admin, { tipo: 'cuatrimestre', desde, hasta, descripcion: '' });
+	return { db, admin, sinTopero, ana, toperoId: topero.id, fisica, algebra, id, cuatri };
 }
 const materias = (clases: Array<{ materia: string }>) => clases.map((c) => c.materia);
 
@@ -38,43 +41,81 @@ test('horas cátedra: en orden, y solo la última pasa la medianoche', () => {
 });
 
 test('cambiar el horario no toca los días anteriores', () => {
-	const { db, ana, toperoId } = preparar();
-	guardarHorario(db, ana, [fisica, algebra], LUNES);
-	guardarHorario(db, ana, [algebra], sumarDias(LUNES, 7));
-	assert.deepEqual(materias(clasesDelDia(db, toperoId, LUNES)), ['Física']);
-	assert.deepEqual(clasesDelDia(db, toperoId, sumarDias(LUNES, 7)), []);
+	const { db, ana, toperoId, fisica, algebra } = preparar();
+	const despues = sumarDias(LUNES, 7);
+	guardarClase(db, ana, null, fisica, LUNES);
+	guardarClase(db, ana, null, algebra, LUNES);
+	borrarClase(db, ana, miHorario(db, ana, despues)[0]!.id, despues);
+	assert.deepEqual(materias(clasesDelDia(db, toperoId, LUNES)), ['Física I']);
+	assert.deepEqual(clasesDelDia(db, toperoId, despues), []);
 	assert.deepEqual(clasesDelDia(db, toperoId, sumarDias(LUNES, -7)), []);
-	// Guardar dos veces el mismo día reemplaza.
-	guardarHorario(db, ana, [fisica], sumarDias(LUNES, 7));
-	assert.deepEqual(materias(miHorario(db, ana, sumarDias(LUNES, 7))), ['Física']);
+	assert.deepEqual(materias(miHorario(db, ana, despues)), ['Álgebra y Geometría Analítica']);
+	// Reemplazar una clase: la que había deja de estar, y su id ya no sirve.
+	const { id } = miHorario(db, ana, despues)[0]!;
+	guardarClase(db, ana, id, { ...algebra, inicio: '10:30' }, despues);
+	assert.deepEqual(miHorario(db, ana, despues).map((c) => c.inicio), ['10:30']);
+	assert.throws(() => guardarClase(db, ana, id, algebra, despues), /Recargá/);
+	assert.throws(() => borrarClase(db, ana, id, despues), /Recargá/);
 });
 
-test('las materias se comparten aunque se escriban distinto', () => {
-	const { db, ana } = preparar();
-	guardarHorario(db, ana, [fisica, { ...fisica, dia: 3, materia: ' FISICA ' }], LUNES);
-	assert.deepEqual(listarMaterias(db), ['Física']);
-});
-
-test('rechaza horarios imposibles sin perder el anterior', () => {
-	const { db, ana, sinTopero } = preparar();
-	guardarHorario(db, ana, [fisica], LUNES);
-	const malos = [
-		[fisica, { ...algebra, dia: 1 }], // se pisan
-		[{ ...fisica, inicio: '08:10' }],
-		[{ ...fisica, dia: 0 }],
-		[{ ...fisica, modulos: 99 }],
-		[{ ...fisica, modulos: 0 }],
-		[{ ...fisica, materia: ' ' }],
+test('rechaza clases imposibles sin perder el horario', () => {
+	const { db, ana, sinTopero, fisica, algebra } = preparar();
+	guardarClase(db, ana, null, fisica, LUNES);
+	const malas: Array<[Partial<Clase>, RegExp]> = [
+		[{ dia: 1 }, /ya tenés Física I, de 08:00 a 10:30/], // 08:45 cae adentro
+		[{ dia: 1, inicio: '07:15' }, /ya tenés Física I/],
+		[{ inicio: '08:10' }, /facultad/],
+		[{ dia: 0 }, /facultad/],
+		[{ modulos: 99 }, /facultad/],
+		[{ modulos: 0 }, /facultad/],
+		[{ materiaId: 999 }, /de la lista/],
+		[{ periodo: '3C' as never }, /cuatrimestre/],
 	];
-	for (const clases of malos) assert.throws(() => guardarHorario(db, ana, clases, LUNES));
-	assert.deepEqual(materias(miHorario(db, ana, LUNES)), ['Física']);
-	assert.throws(() => guardarHorario(db, sinTopero, [fisica], LUNES), /topero asignado/);
+	for (const [mal, motivo] of malas) assert.throws(() => guardarClase(db, ana, null, { ...algebra, ...mal }, LUNES), motivo);
+	assert.deepEqual(materias(miHorario(db, ana, LUNES)), ['Física I']);
+	guardarClase(db, ana, null, { ...algebra, dia: 1, inicio: '10:30' }, LUNES); // justo cuando termina
+	assert.throws(() => guardarClase(db, sinTopero, null, fisica, LUNES), /topero asignado/);
+});
+
+test('cada clase es de un cuatrimestre o de todo el año', () => {
+	const { db, ana, toperoId, fisica, algebra, id, cuatri } = preparar();
+	assert.deepEqual([cuatrimestreDe(db, '2027-07-14'), cuatrimestreDe(db, '2027-07-15'), cuatrimestreDe(db, '2028-02-01')], ['1C', '2C', '2C']);
+	cuatri('2027-03-15', '2027-07-03');
+	cuatri('2027-08-02', '2027-11-20');
+	assert.deepEqual([cuatrimestreDe(db, '2027-08-01'), cuatrimestreDe(db, '2027-08-02')], ['1C', '2C']);
+
+	const so = id('Sistemas Operativos');
+	guardarClase(db, ana, null, { ...fisica, periodo: '1C' }, LUNES);
+	guardarClase(db, ana, null, { ...fisica, materiaId: so, periodo: '2C' }, LUNES); // misma hora, otro cuatrimestre
+	assert.throws(() => guardarClase(db, ana, null, { ...fisica, periodo: 'anual' }, LUNES), /ya tenés/);
+	guardarClase(db, ana, null, algebra, LUNES);
+	const ver = (c: '1C' | '2C', hoy: string) => horarioDelCuatrimestre(db, toperoId, 2027, c, hoy).map((x) => `${x.materia.split(' ')[0]} ${x.periodo}`);
+	assert.deepEqual([ver('1C', LUNES), ver('2C', LUNES)], [['Física 1C', 'Álgebra anual'], ['Sistemas 2C', 'Álgebra anual']]);
+	assert.deepEqual(materias(clasesDelDia(db, toperoId, '2027-07-26')), ['Física I']);
+	assert.deepEqual(materias(clasesDelDia(db, toperoId, '2027-08-02')), ['Sistemas Operativos']);
+
+	// Ya en el segundo, el primero queda como terminó aunque se borre una anual.
+	const anual = miHorario(db, ana, '2027-09-06').find((c) => c.periodo === 'anual')!;
+	borrarClase(db, ana, anual.id, '2027-09-06');
+	assert.deepEqual([ver('1C', '2027-09-06'), ver('2C', '2027-09-06')], [['Física 1C', 'Álgebra anual'], ['Sistemas 2C']]);
+	assert.throws(() => guardarClase(db, ana, null, { ...algebra, periodo: '1C' }, '2027-09-06'), /ya terminó/);
+});
+
+test('si la facultad cambia sus horas, se puede corregir una clase por vez', () => {
+	const { db, admin, ana, fisica, algebra } = preparar();
+	guardarClase(db, ana, null, fisica, LUNES);
+	guardarClase(db, ana, null, algebra, LUNES);
+	guardarConfig(db, admin, { modulos: '09:00-09:45, 09:45-10:30, 10:30-11:15' });
+	const [una] = miHorario(db, ana, LUNES);
+	guardarClase(db, ana, una!.id, { ...fisica, inicio: '09:00' }, LUNES);
+	assert.deepEqual(miHorario(db, ana, LUNES).map((c) => c.inicio), ['09:00', '08:45']);
 });
 
 test('dejar una materia: figura ese día y después desaparece', () => {
-	const { db, ana, toperoId } = preparar();
+	const { db, ana, toperoId, fisica, algebra } = preparar();
 	const proximo = sumarDias(LUNES, 7);
-	const { materiaId } = guardarHorario(db, ana, [fisica, algebra], LUNES)[0]!;
+	guardarClase(db, ana, null, fisica, LUNES);
+	const { materiaId } = fisica;
 	assert.throws(() => dejarMateria(db, ana, materiaId, sumarDias(LUNES, 1), LUNES), /no tenés esa materia/);
 	assert.throws(() => dejarMateria(db, ana, materiaId, sumarDias(LUNES, -7), LUNES), /desde ayer/);
 
@@ -83,20 +124,23 @@ test('dejar una materia: figura ese día y después desaparece', () => {
 	assert.equal(clasesDelDia(db, toperoId, proximo)[0]!.dejadaEl, proximo);
 	assert.deepEqual(clasesDelDia(db, toperoId, sumarDias(proximo, 7)), []);
 
-	// Guardar el horario antes de esa fecha no deshace la baja.
-	guardarHorario(db, ana, [fisica, algebra], sumarDias(LUNES, 2));
+	// Cambiar el horario antes de esa fecha no deshace la baja, y después no la trae de vuelta.
+	guardarClase(db, ana, null, algebra, sumarDias(LUNES, 2));
+	assert.equal(clasesDelDia(db, toperoId, proximo).length, 1);
 	assert.deepEqual(clasesDelDia(db, toperoId, sumarDias(proximo, 7)), []);
-	// Recursarla más adelante sí la trae de vuelta, sin cambiar lo anterior.
-	guardarHorario(db, ana, [fisica], sumarDias(proximo, 100));
+	guardarClase(db, ana, null, { ...algebra, dia: 4 }, sumarDias(proximo, 2));
+	assert.deepEqual(clasesDelDia(db, toperoId, sumarDias(proximo, 7)), []);
+	// Recursarla más adelante sí, sin cambiar lo anterior.
+	guardarClase(db, ana, null, fisica, sumarDias(proximo, 100));
 	assert.equal(clasesDelDia(db, toperoId, sumarDias(proximo, 105)).length, 1);
 	assert.deepEqual(clasesDelDia(db, toperoId, sumarDias(proximo, 7)), []);
 });
 
 test('dejar una materia se puede deshacer', () => {
-	const { db, ana, toperoId } = preparar();
-	const { materiaId } = guardarHorario(db, ana, [fisica], LUNES)[0]!;
-	dejarMateria(db, ana, materiaId, LUNES, LUNES);
-	dejarMateria(db, ana, materiaId, null, sumarDias(LUNES, 1));
+	const { db, ana, toperoId, fisica } = preparar();
+	guardarClase(db, ana, null, fisica, LUNES);
+	dejarMateria(db, ana, fisica.materiaId, LUNES, LUNES);
+	dejarMateria(db, ana, fisica.materiaId, null, sumarDias(LUNES, 1));
 	assert.equal(clasesDelDia(db, toperoId, sumarDias(LUNES, 7))[0]!.dejadaEl, null);
 });
 
@@ -118,25 +162,22 @@ test('calendario: solo hay top en cursada y sin feriado, paro, mesa ni receso', 
 
 test('cada ciclo, de marzo a febrero, tiene su horario', () => {
 	assert.deepEqual(['2027-02-28', '2027-03-01', '2027-12-31', '2028-01-10'].map(cicloDe), [2026, 2027, 2027, 2027]);
-	const { db, admin, ana, toperoId } = preparar();
-	guardarHorario(db, ana, [fisica], LUNES);
-	guardarHorario(db, ana, [algebra], '2027-08-02');
-	assert.deepEqual(versionesDelCiclo(db, toperoId, 2027), [LUNES, '2027-08-02']);
-	assert.deepEqual(materias(miHorario(db, ana, '2028-02-29')), ['Álgebra']);
+	const { db, ana, toperoId, fisica, algebra, cuatri } = preparar();
+	guardarClase(db, ana, null, fisica, LUNES);
+	assert.deepEqual(materias(miHorario(db, ana, '2028-02-29')), ['Física I']);
 	assert.deepEqual(miHorario(db, ana, '2028-03-01'), []); // en marzo se arranca de cero
-	assert.deepEqual([toperosConHorario(db, 2027).length, toperosConHorario(db, 2028).length, toperosConHorario(db, 2026).length], [1, 0, 0]);
+	assert.deepEqual([2026, 2027, 2028].map((a) => toperosConHorario(db, a).length), [0, 1, 0]);
 
 	// Terminado el segundo cuatrimestre, lo que se carga es el del ciclo que viene.
-	const cuatri = (desde: string, hasta: string) => crearEvento(db, admin, { tipo: 'cuatrimestre', desde, hasta, descripcion: '' });
 	cuatri('2027-03-15', '2027-07-03');
 	assert.equal(cicloACargar(db, '2027-07-10'), 2027);
 	cuatri('2027-08-02', '2027-11-20');
 	assert.deepEqual([cicloACargar(db, '2027-11-20'), cicloACargar(db, '2027-11-21')], [2027, 2028]);
-	assert.deepEqual(materias(guardarHorario(db, ana, [fisica], '2028-01-10')), ['Física']);
-	assert.deepEqual(versionesDelCiclo(db, toperoId, 2028), ['2028-03-01']);
-	assert.deepEqual(materias(miHorario(db, ana, '2028-01-10')), ['Álgebra']);
+	guardarClase(db, ana, null, { ...algebra, periodo: '1C' }, '2028-01-10');
+	assert.deepEqual(materias(horarioDelCuatrimestre(db, toperoId, 2028, '1C', '2028-01-10')), ['Álgebra y Geometría Analítica']);
+	assert.deepEqual(materias(miHorario(db, ana, '2028-01-10')), ['Física I']);
 	assert.deepEqual(ciclosConHorario(db), [2027, 2028]);
-	// Guardar un horario vacío no alcanza para participar.
-	guardarHorario(db, ana, [], '2028-01-11');
+	// Un horario vacío no alcanza para participar.
+	borrarClase(db, ana, horarioDelCuatrimestre(db, toperoId, 2028, '1C', '2028-01-11')[0]!.id, '2028-01-11');
 	assert.equal(toperosConHorario(db, 2028).length, 0);
 });

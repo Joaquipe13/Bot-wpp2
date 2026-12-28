@@ -13,8 +13,8 @@ const nuevoTopero = ref('');
 const guardando = ref(false);
 
 type Fila = NonNullable<typeof usuarios.value>[number];
-/** Solo se toca a quien tiene un rol de menor jerarquía. */
-const debajo = (u: Fila) => yo.value!.rol.orden < u.rol.orden;
+/** Solo se toca a quien tiene menor jerarquía. Los roles vienen del más alto al más bajo. */
+const debajo = (u: Fila) => yo.value!.roles[0]!.orden < u.roles[0]!.orden;
 const toperosPara = (u: Fila) => toperos.value?.filter((t) => t.usuarioId === null || t.usuarioId === u.id) ?? [];
 
 async function ejecutar(accion: () => Promise<unknown>) {
@@ -40,6 +40,8 @@ const crearTopero = () =>
 		nuevoTopero.value = '';
 	});
 
+const modalRoles = useTemplateRef('modalRoles');
+const nombresDe = (u: Fila) => u.roles.map((r) => r.nombre).join(', ');
 const valor = (e: Event) => (e.target as HTMLSelectElement).value;
 </script>
 
@@ -53,27 +55,22 @@ const valor = (e: Event) => (e.target as HTMLSelectElement).value;
 					<tr>
 						<th>Nombre</th>
 						<th>Teléfono</th>
-						<th>Rol</th>
+						<th>Roles</th>
 						<th>Topero</th>
 						<th>Estado</th>
 						<th><span class="oculto">Acciones</span></th>
 					</tr>
 				</thead>
 				<tbody>
-					<tr v-for="u in usuarios" :key="`${u.id}-${u.rol.id}-${u.topero?.id}`">
+					<tr v-for="u in usuarios" :key="`${u.id}-${u.topero?.id}`">
 						<td>{{ u.nombre }}<span v-if="u.id === yo?.id" class="ayuda"> (vos)</span></td>
 						<td>{{ u.telefono ?? '—' }}</td>
 						<td>
-							<select
-								v-if="debajo(u) && puede('web:usuarios.roles')"
-								:value="u.rol.id"
-								:disabled="guardando"
-								:aria-label="`Rol de ${u.nombre}`"
-								@change="cambiar(u, { rolId: Number(valor($event)) })"
-							>
-								<option v-for="r in roles" :key="r.id" :value="r.id">{{ r.nombre }}</option>
-							</select>
-							<template v-else>{{ u.rol.nombre }}</template>
+							<button
+								v-if="debajo(u) && puede('web:usuarios.roles')" type="button" class="discreto" :disabled="guardando"
+								aria-haspopup="dialog" :aria-label="`Roles de ${u.nombre}: ${nombresDe(u)}. Cambiar`" @click="modalRoles?.abrir(u)"
+							>{{ nombresDe(u) }}</button>
+							<template v-else>{{ nombresDe(u) }}</template>
 						</td>
 						<td>
 							<select
@@ -113,6 +110,8 @@ const valor = (e: Event) => (e.target as HTMLSelectElement).value;
 				</tbody>
 			</table>
 		</div>
+
+		<ModalRoles v-if="puede('web:usuarios.roles')" ref="modalRoles" :roles="roles ?? []" @guardados="recargarUsuarios" />
 
 		<h2>Toperos</h2>
 		<p class="ayuda">Son los que compiten en el top. Cada uno se asigna a un usuario en la tabla de arriba.</p>

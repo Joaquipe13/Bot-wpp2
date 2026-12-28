@@ -9,6 +9,7 @@ export * from './db';
 export * from './fechas';
 export * from './horarios';
 export * from './limite';
+export * from './materias';
 export * from './permisos';
 export * from './roles';
 export * from './sesiones';

@@ -189,8 +189,8 @@ export function finalesDelAnio(db: Db, anio: number, hoy: Fecha): FinalRendido[]
 	if (!tramo) return [];
 	const filas = db
 		.prepare(
-			`SELECT f.date_top AS fecha, f.fecha_estimada AS fechaEstimada, t.name AS nombre, f.materia, f.nota, f.points AS puntos
-			FROM finales f JOIN toperos t ON t.id = f.topero_id
+			`SELECT f.date_top AS fecha, f.fecha_estimada AS fechaEstimada, t.name AS nombre, m.nombre AS materia, f.nota, f.points AS puntos
+			FROM finales f JOIN toperos t ON t.id = f.topero_id LEFT JOIN materias m ON m.id = f.materia_id
 			WHERE f.date_top BETWEEN ? AND ? ORDER BY f.date_top, f.id`
 		)
 		.all(tramo.desde, tramo.cierre ?? SIN_LIMITE) as Array<Omit<FinalRendido, 'fechaEstimada'> & { fechaEstimada: number }>;

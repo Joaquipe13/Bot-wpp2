@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import { sincronizarPermisos } from './permisos';
+import { cargarPlan } from './planDeEstudios';
 
 export type Db = Database.Database;
 
@@ -228,6 +229,30 @@ const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 	UPDATE usuarios SET rol_id = (SELECT r.id FROM roles r WHERE r.clave = usuarios.rol);
 	ALTER TABLE usuarios DROP COLUMN rol;
 	CREATE INDEX idx_usuarios_rol ON usuarios(rol_id);
+	`,
+	// 11: materias del plan de estudios, con su año. Cada clase dice si es de un cuatrimestre o
+	// anual, y los finales apuntan a la materia en vez de tener el nombre escrito.
+	(db) => {
+		db.exec(`
+			ALTER TABLE materias ADD COLUMN anio INTEGER;
+			ALTER TABLE materias ADD COLUMN tipo TEXT NOT NULL DEFAULT 'obligatoria' CHECK (tipo IN ('obligatoria', 'electiva', 'analista'));
+			ALTER TABLE clases ADD COLUMN periodo TEXT NOT NULL DEFAULT 'anual' CHECK (periodo IN ('1C', '2C', 'anual'));
+			ALTER TABLE finales ADD COLUMN materia_id INTEGER REFERENCES materias(id);
+		`);
+		cargarPlan(db);
+		db.exec('ALTER TABLE finales DROP COLUMN materia');
+	},
+	// 12: una persona puede tener varios roles.
+	`
+	CREATE TABLE usuario_roles (
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+		rol_id INTEGER NOT NULL REFERENCES roles(id),
+		PRIMARY KEY (usuario_id, rol_id)
+	) WITHOUT ROWID;
+	CREATE INDEX idx_usuario_roles_rol ON usuario_roles(rol_id);
+	INSERT INTO usuario_roles (usuario_id, rol_id) SELECT id, rol_id FROM usuarios;
+	DROP INDEX idx_usuarios_rol;
+	ALTER TABLE usuarios DROP COLUMN rol_id;
 	`,
 ];
 

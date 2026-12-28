@@ -6,6 +6,7 @@ import {
 	crearUsuario,
 	ErrorDeNegocio,
 	PermisoChat,
+	ponerRoles,
 	puedeEnChat,
 	rolBase,
 	Usuario,
@@ -82,7 +83,7 @@ export class Commands {
 		top: "/top [AAAA-C] — muestra el ranking del Top Antipala.\nSin nada: el período actual. Ejemplo: /top 2026-1",
 		ban: "/ban @contacto — banea a un contacto; no puede usar el bot hasta que lo desbaneen.",
 		unban: "/unban @contacto — desbanea a un contacto.",
-		admin: "/admin @contacto — da rol de admin a un contacto.\n/admin remove @contacto — le quita el rol de admin.",
+		admin: "/admin @contacto — le suma el rol de admin a un contacto.\n/admin remove @contacto — le quita el rol de admin.",
 		set: "/set [nombre_topero] @contacto — vincula un número de teléfono a un topero que ya existe.",
 	};
 	// Dueños fijos del bot, definidos en código para que siempre haya alguien capaz
@@ -141,10 +142,8 @@ export class Commands {
 		const db = Commands.db();
 		for (const [jid, nombre] of Object.entries(Commands.owners)) {
 			const usuario = Commands.usuario(jid) ?? crearUsuario(db, { jid, nombre, rol: "owner", estado: "activo" });
-			db.prepare("UPDATE usuarios SET rol_id = ?, estado = 'activo', baneado_hasta = NULL WHERE id = ?").run(
-				rolBase(db, "owner").id,
-				usuario.id
-			);
+			ponerRoles(db, usuario.id, [rolBase(db, "owner").id]);
+			db.prepare("UPDATE usuarios SET estado = 'activo', baneado_hasta = NULL WHERE id = ?").run(usuario.id);
 			if (usuario.topero) continue;
 			const topero = buscarToperoPorNombre(db, nombre) ?? crearTopero(db, nombre);
 			if (topero.usuarioId === null) asignarTopero(db, usuario.id, topero.id);

@@ -4,7 +4,7 @@ import { z } from 'zod';
 const Id = z.coerce.number().int().positive();
 const Cambios = z.strictObject({
 	nombre: z.string().optional(),
-	rolId: z.number().int().positive().optional(),
+	roles: z.array(z.number().int().positive()).max(50).optional(),
 	estado: z.enum(ESTADOS).optional(),
 	baneado: z.boolean().optional(),
 	toperoId: z.number().int().positive().nullable().optional(),
@@ -14,7 +14,7 @@ const Cambios = z.strictObject({
 const PERMISO: Record<keyof CambiosUsuario, PermisoWeb> = {
 	nombre: 'web:usuarios.editar',
 	toperoId: 'web:usuarios.editar',
-	rolId: 'web:usuarios.roles',
+	roles: 'web:usuarios.roles',
 	estado: 'web:usuarios.estado',
 	baneado: 'web:usuarios.banear',
 };

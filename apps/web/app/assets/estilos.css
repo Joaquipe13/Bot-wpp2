@@ -82,11 +82,16 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .grilla th { padding: 0.35rem 0.1rem; font-variant-numeric: tabular-nums; }
 .grilla th:first-child { width: 3.4rem; }
 .grilla td { border-left: 1px solid var(--borde); }
-.grilla td button { display: block; width: 100%; height: 2.4rem; padding: 0 0.2rem; border: 0; border-radius: 0; color: var(--texto); font-size: 0.75rem; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.grilla td button:not(.materia) { background: transparent; }
-.grilla td button:focus-visible { outline-offset: -2px; }
+.grilla td { height: 2.4rem; position: relative; }
+.grilla td > * { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 0; color: var(--texto); font-weight: 400; }
+.bloque { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.1rem; padding: 0.15rem 0.25rem; overflow: hidden; font-size: 0.78rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; hyphens: auto; }
+.bloque small { color: var(--suave); }
+button.bloque:hover { filter: brightness(0.96); }
+.libre { background: transparent; padding: 0; }
+.libre:hover, .libre:focus-visible { background: light-dark(#eef2ef, #262b27); }
+.libre:hover::before, .libre:focus-visible::before { content: '+'; color: var(--suave); }
+.grilla td button:focus-visible { outline-offset: -2px; z-index: 1; }
 .grilla .recreo { border-top: 4px double var(--borde); }
-.guardar { margin-top: 1rem; align-items: center; }
 
 .columna { display: grid; gap: 1rem; max-width: 26rem; justify-items: start; }
 .columna label:not(.tilde) { display: grid; gap: 0.25rem; width: 100%; }
@@ -181,7 +186,6 @@ summary { cursor: pointer; }
 .dia.mesa strong { color: var(--aviso); }
 .dia.feriado strong { color: var(--acento); }
 .dia.paro, .dia.mesa, .dia.feriado, .dia.receso { background: var(--fondo); }
-.grilla td button:disabled { opacity: 1; }
 
 .nota-rol { margin: 0; padding-bottom: 0.45rem; }
 .permisos { margin-top: 1.25rem; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); }
@@ -196,4 +200,31 @@ summary { cursor: pointer; }
 @media (max-width: 40rem) {
 	.permiso { grid-template-columns: 1fr auto; }
 	.tildes { grid-row: 2; grid-column: 1 / -1; }
+}
+
+.modal { width: min(38rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 1.25rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--fondo); color: var(--texto); }
+.modal::backdrop { background: rgb(0 0 0 / 0.45); }
+.modal h2 { margin: 0 0 1rem; }
+.modal .pie { margin-top: 1.25rem; }
+.horas { padding-bottom: 0.5rem; }
+.materia-y-periodo { display: grid; grid-template-columns: 1fr auto; gap: 1rem; align-items: start; margin-top: 1rem; }
+.materia-y-periodo legend { padding: 0; margin-bottom: 0.25rem; }
+.elegir-materia { min-width: 0; }
+.elegir-materia > input { display: block; width: 100%; margin-top: 0.25rem; }
+.elegir-materia .segmentos { margin: 0.5rem 0; }
+.segmentos { display: inline-flex; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); overflow: hidden; }
+.segmentos label { position: relative; padding: 0.4rem 0.7rem; cursor: pointer; }
+.segmentos label + label { border-left: 1px solid var(--borde); }
+.segmentos input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.segmentos label:has(:checked) { background: var(--acento); color: var(--sobre-acento); }
+.segmentos label:has(:focus-visible) { outline: 2px solid var(--acento); outline-offset: -4px; }
+.segmentos label:has(:checked:focus-visible) { outline-color: var(--sobre-acento); }
+.opciones-materia { height: 14rem; overflow-y: auto; margin: 0; padding: 0; list-style: none; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); }
+.opciones-materia li { display: grid; grid-template-columns: 1rem 1fr auto; gap: 0.6rem; align-items: baseline; padding: 0.45rem 0.6rem; cursor: pointer; }
+.opciones-materia li + li { border-top: 1px solid var(--borde); }
+.opciones-materia li.activa { background: light-dark(#e6f2ec, #22342b); }
+@media (max-width: 34rem) {
+	.materia-y-periodo { grid-template-columns: 1fr; }
+	.elegir-materia .segmentos label { padding: 0.4rem 0.55rem; }
+	.bloque { padding: 0.1rem; font-size: 0.66rem; }
 }

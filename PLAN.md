@@ -7,8 +7,10 @@ Para empezar a usarla en marzo de 2027.
 Lo carga cada persona para sí misma.
 
 - Grilla de lunes a sábado con las horas cátedra de la facultad, de 07:15 a 00:10. Se cambian en la configuración.
-- Se puede ver el horario de los demás.
-- Cada persona marca los módulos de cada materia. Una clase son módulos seguidos de la misma materia, y sus horas salen de la cantidad de módulos.
+- Dos pestañas: Mi horario, para cargarlo, y Horarios, para ver el de los demás.
+- Al tocar una hora se elige hasta qué hora es, la materia y si es del primer cuatrimestre, del segundo o anual. Las horas salen de las de la facultad.
+- Las materias son las del plan de estudios, con su año y si son electivas. Se buscan por nombre, sigla o año. Al elegir una se propone cómo se viene cursando.
+- Cuando empieza el segundo cuatrimestre, el horario del primero queda como estaba. Si el calendario todavía no lo tiene, se toma el 15 de julio.
 - Es anual, por ciclo lectivo: de marzo a febrero. En marzo se arranca sin horario y los de años anteriores quedan guardados para mirarlos.
 - Se carga el del ciclo actual; cuando termina el segundo cuatrimestre, el del que viene.
 - Quien no cargó su horario en un año no participa del top: no figura en las tablas de ese año ni se le puede cargar un top o un final. Mientras nadie lo haya cargado, no se controla.
@@ -29,7 +31,7 @@ Se ve por semanas, con el top de cada día. El primer cuatrimestre del año es e
 
 ## Roles y permisos (hecho)
 
-El owner crea roles y elige qué puede hacer cada uno en cada pantalla de la web y con cada comando del chat. La asistencia y las encuestas van a sumar los suyos cuando se hagan.
+El owner crea roles y elige qué puede hacer cada uno en cada pantalla de la web y con cada comando del chat. Una persona puede tener varios: le valen los permisos de todos, y en la jerarquía cuenta el más alto. La asistencia y las encuestas van a sumar los suyos cuando se hagan.
 
 ## 3. Asistencia
 

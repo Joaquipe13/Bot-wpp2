@@ -1,4 +1,4 @@
-import { ErrorDeNegocio, exigir, usuarioDeSesion, type Db, type PermisoWeb, type Usuario } from '@top/core';
+import { ErrorDeNegocio, esOwner, exigir, usuarioDeSesion, type Db, type PermisoWeb, type Usuario } from '@top/core';
 import type { EventHandlerRequest, H3Event } from 'h3';
 import { ZodError } from 'zod';
 
@@ -29,7 +29,7 @@ export function endpoint<A extends Acceso, R>(
 			if (acceso !== 'publico') {
 				if (!usuario) throw new ErrorDeNegocio('Iniciá sesión para continuar.', 401);
 				if (acceso === 'owner') {
-					if (usuario.rol.clave !== 'owner') throw new ErrorDeNegocio('Eso solo lo puede hacer el owner.', 403);
+					if (!esOwner(usuario)) throw new ErrorDeNegocio('Eso solo lo puede hacer el owner.', 403);
 				} else if (acceso !== 'sesion') exigir(db, usuario, acceso as PermisoWeb);
 			}
 			return await manejar(event, { db, usuario } as Contexto<A>);

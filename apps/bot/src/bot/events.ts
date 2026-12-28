@@ -3,7 +3,7 @@ import qrcode from "qrcode-terminal";
 import QRCode from "qrcode";
 import fs from "fs/promises";
 import path from "path";
-import { banearHasta, estaBaneado, leerConfig, LimiteComandos } from "@top/core";
+import { banearHasta, esOwner, estaBaneado, leerConfig, LimiteComandos } from "@top/core";
 import { topDiarioCommand, helpAudioCommand, helpImagenCommand, statsToperoCommand, cuentaCommand } from "../commands";
 import { TopAntipala, Commands, ComandoUso } from "../classes";
 import { handleCommand, normalizeJid, removeAccents } from "../utils";
@@ -48,7 +48,8 @@ function getSenderPhone(msg: proto.IWebMessageInfo): string | null {
 function controlarAbuso(userId: string): string | null {
 	const db = DatabaseManager.getInstance().getDB();
 	const { limiteComandos, ventanaMinutos, baneoMinutos } = leerConfig(db);
-	if (Commands.usuario(userId)?.rol.clave === "owner") return null;
+	const usuario = Commands.usuario(userId);
+	if (usuario && esOwner(usuario)) return null;
 	if (!limite.registrar(userId, limiteComandos, ventanaMinutos * 60_000)) return null;
 
 	banearHasta(db, Commands.usuarioOCrear(userId).id, new Date(Date.now() + baneoMinutos * 60_000));

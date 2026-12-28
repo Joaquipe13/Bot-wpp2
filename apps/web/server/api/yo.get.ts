@@ -5,7 +5,7 @@ export default endpoint('publico', (_event, { db, usuario }) =>
 		? {
 				id: usuario.id,
 				nombre: usuario.nombre,
-				rol: usuario.rol,
+				roles: usuario.roles,
 				estado: usuario.estado,
 				topero: usuario.topero,
 				permisos: permisosWeb(db, usuario),

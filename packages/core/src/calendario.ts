@@ -1,5 +1,5 @@
 import { auditar, type Db } from './db';
-import { exigirFecha, type Fecha } from './fechas';
+import { exigirFecha, inicioDelCiclo, type Fecha } from './fechas';
 import { ErrorDeNegocio } from './permisos';
 import type { Usuario } from './usuarios';
 
@@ -48,6 +48,18 @@ export function borrarEvento(db: Db, actor: Usuario, id: number): void {
 		db.prepare('DELETE FROM calendario WHERE id = ?').run(id);
 		auditar(db, actor.id, 'calendario.borrar', evento);
 	})();
+}
+
+/** Los del ciclo lectivo, en orden. */
+export function cuatrimestresDe(db: Db, anio: number): Array<Pick<Evento, 'desde' | 'hasta'>> {
+	return db
+		.prepare("SELECT desde, hasta FROM calendario WHERE tipo = 'cuatrimestre' AND desde >= ? AND desde < ? ORDER BY desde")
+		.all(inicioDelCiclo(anio), inicioDelCiclo(anio + 1)) as Array<Pick<Evento, 'desde' | 'hasta'>>;
+}
+
+/** Mientras no esté cargado en el calendario, el 15 de julio. */
+export function inicioDelSegundo(db: Db, anio: number): Fecha {
+	return cuatrimestresDe(db, anio)[1]?.desde ?? `${anio}-07-15`;
 }
 
 /** Por qué ese día no hay top, o null si es un día normal de cursada. */

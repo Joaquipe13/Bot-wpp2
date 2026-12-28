@@ -36,7 +36,7 @@ function buscarEditable(db: Db, id: number): Rol {
 export function listarRoles(db: Db): RolConPermisos[] {
 	const roles = db
 		.prepare(
-			`SELECT r.id, r.clave, r.nombre, r.orden, (SELECT COUNT(*) FROM usuarios u WHERE u.rol_id = r.id) AS usuarios
+			`SELECT r.id, r.clave, r.nombre, r.orden, (SELECT COUNT(*) FROM usuario_roles u WHERE u.rol_id = r.id) AS usuarios
 			FROM roles r ORDER BY r.orden`
 		)
 		.all() as Array<Omit<RolConPermisos, 'permisos'>>;
@@ -48,15 +48,27 @@ export function listarRoles(db: Db): RolConPermisos[] {
 	});
 }
 
+/** La de su rol más alto. */
+export const jerarquiaDe = (usuario: Pick<Usuario, 'roles'>): number => Math.min(...usuario.roles.map((r) => r.orden));
+
+/** Reemplaza los roles de esa persona, sin controlar quién lo hace. */
+export function ponerRoles(db: Db, usuarioId: number, rolIds: number[]): void {
+	db.transaction(() => {
+		db.prepare('DELETE FROM usuario_roles WHERE usuario_id = ?').run(usuarioId);
+		const poner = db.prepare('INSERT INTO usuario_roles (usuario_id, rol_id) VALUES (?, ?)');
+		for (const id of new Set(rolIds)) poner.run(usuarioId, id);
+	})();
+}
+
 /** Los que esa persona le puede dar a otra: los de menor jerarquía que el suyo. */
 export function rolesAsignables(db: Db, actor: Usuario): Rol[] {
-	return db.prepare('SELECT id, clave, nombre, orden FROM roles WHERE orden > ? ORDER BY orden').all(actor.rol.orden) as Rol[];
+	return db.prepare('SELECT id, clave, nombre, orden FROM roles WHERE orden > ? ORDER BY orden').all(jerarquiaDe(actor)) as Rol[];
 }
 
 export function rolAsignable(db: Db, actor: Usuario, id: number): Rol {
 	const rol = buscarRol(db, id);
 	if (rol.clave === 'owner') throw new ErrorDeNegocio('El rol owner no se puede asignar.', 403);
-	if (rol.orden <= actor.rol.orden) throw new ErrorDeNegocio('Solo podés dar un rol de menor jerarquía que el tuyo.', 403);
+	if (rol.orden <= jerarquiaDe(actor)) throw new ErrorDeNegocio('Solo podés dar un rol de menor jerarquía que el tuyo.', 403);
 	return rol;
 }
 
@@ -111,7 +123,7 @@ export function borrarRol(db: Db, actor: Usuario, id: number): void {
 		const rol = buscarEditable(db, id);
 		if (rol.clave) throw new ErrorDeNegocio(`El rol ${rol.nombre} no se puede borrar: lo usa el sistema.`, 403);
 		const { usuarios, permisos } = listarRoles(db).find((r) => r.id === id)!;
-		if (usuarios > 0) throw new ErrorDeNegocio('Hay gente con ese rol. Cambiáselo desde Usuarios antes de borrarlo.', 409);
+		if (usuarios > 0) throw new ErrorDeNegocio('Hay gente con ese rol. Sacáselo desde Usuarios antes de borrarlo.', 409);
 		db.prepare('DELETE FROM roles WHERE id = ?').run(id);
 		auditar(db, actor.id, 'roles.borrar', { id, nombre: rol.nombre, permisos });
 	}).immediate();

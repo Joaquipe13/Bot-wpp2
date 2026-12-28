@@ -1,36 +1,37 @@
-import { leerConfig, leerModulos, type Modulo } from './config';
+import { cuatrimestresDe, inicioDelSegundo } from './calendario';
+import { leerConfig, leerModulos } from './config';
 import { auditar, type Db } from './db';
 import { cicloDe, diaDeSemana, exigirFecha, fechaDe, inicioDelCiclo, sumarDias, type Fecha } from './fechas';
+import { PERIODOS, type Periodo } from './materias';
 import { ErrorDeNegocio } from './permisos';
-import { normalizar } from './texto';
 import type { Usuario } from './usuarios';
 
 /**
  * Horario semanal de cada topero, uno por ciclo lectivo: en marzo todos arrancan sin horario y
- * los anteriores quedan guardados. Dentro del ciclo, cada cambio guarda una versión nueva que
- * vale desde hoy, así los días anteriores conservan el horario que tenían.
+ * los anteriores quedan guardados. Cada clase es de un cuatrimestre o de todo el año. Dentro del
+ * ciclo, cada cambio guarda una versión nueva que vale desde hoy, así los días anteriores
+ * conservan el horario que tenían.
  *
  * Quien no cargó horario en un ciclo no participa del top de ese año.
  */
 
+export type Cuatrimestre = Exclude<Periodo, 'anual'>;
+
 export interface Clase {
-	materia: string;
+	materiaId: number;
 	/** 1 lunes … 6 sábado. */
 	dia: number;
 	inicio: string;
 	/** Horas cátedra seguidas. */
 	modulos: number;
+	periodo: Periodo;
 }
 
 export interface ClaseGuardada extends Clase {
 	id: number;
-	materiaId: number;
+	materia: string;
 	/** Día de la primera clase que falta por haber dejado la materia. Después ya no aparece. */
 	dejadaEl: Fecha | null;
-}
-
-export function listarMaterias(db: Db): string[] {
-	return db.prepare('SELECT nombre FROM materias ORDER BY nombre COLLATE NOCASE').pluck().all() as string[];
 }
 
 function toperoDe(usuario: Usuario): number {
@@ -38,29 +39,43 @@ function toperoDe(usuario: Usuario): number {
 	return usuario.topero.id;
 }
 
-/** Las clases de la semana según el horario que valía ese día, sin las materias ya dejadas. */
-export function horarioVigente(db: Db, toperoId: number, fecha: Fecha): ClaseGuardada[] {
+export function cuatrimestreDe(db: Db, fecha: Fecha): Cuatrimestre {
+	return fecha < inicioDelSegundo(db, cicloDe(fecha)) ? '1C' : '2C';
+}
+
+/**
+ * Las clases de la semana en la última versión que hubo hasta `version`, sin las materias dejadas
+ * antes de `fecha`. Sin cuatrimestre, las de todo el año.
+ */
+function leerClases(db: Db, toperoId: number, version: Fecha, cuatrimestre: Cuatrimestre | null, fecha: Fecha): ClaseGuardada[] {
 	return db
 		.prepare(
-			`SELECT c.id, c.materia_id AS materiaId, m.nombre AS materia, c.dia, c.inicio, c.modulos, d.fecha AS dejadaEl
+			`SELECT c.id, c.materia_id AS materiaId, m.nombre AS materia, c.dia, c.inicio, c.modulos, c.periodo, d.fecha AS dejadaEl
 			FROM clases c
 			JOIN horarios h ON h.id = c.horario_id
 			JOIN materias m ON m.id = c.materia_id
 			LEFT JOIN materias_dejadas d
 				ON d.topero_id = h.topero_id AND d.materia_id = c.materia_id AND d.fecha >= h.desde
-			WHERE h.id = (SELECT id FROM horarios WHERE topero_id = @toperoId AND desde BETWEEN @inicio AND @fecha ORDER BY desde DESC LIMIT 1)
+			WHERE h.id = (SELECT id FROM horarios WHERE topero_id = @toperoId AND desde BETWEEN @inicio AND @version ORDER BY desde DESC LIMIT 1)
 				AND (d.fecha IS NULL OR d.fecha >= @fecha)
+				AND (@cuatrimestre IS NULL OR c.periodo IN ('anual', @cuatrimestre))
 			ORDER BY c.dia, c.inicio`
 		)
-		.all({ toperoId, fecha, inicio: inicioDelCiclo(cicloDe(fecha)) }) as ClaseGuardada[];
+		.all({ toperoId, version, fecha, cuatrimestre, inicio: inicioDelCiclo(cicloDe(version)) }) as ClaseGuardada[];
 }
 
-/** Desde qué días valen los horarios que tuvo en ese ciclo, del primero al último. */
-export function versionesDelCiclo(db: Db, toperoId: number, anio: number): Fecha[] {
-	return db
-		.prepare('SELECT desde FROM horarios WHERE topero_id = ? AND desde >= ? AND desde < ? ORDER BY desde')
-		.pluck()
-		.all(toperoId, inicioDelCiclo(anio), inicioDelCiclo(anio + 1)) as Fecha[];
+/** Las clases de la semana según el horario que valía ese día, sin las materias ya dejadas. */
+export function horarioVigente(db: Db, toperoId: number, fecha: Fecha): ClaseGuardada[] {
+	return leerClases(db, toperoId, fecha, cuatrimestreDe(db, fecha), fecha);
+}
+
+/** El horario de un cuatrimestre: como está hoy, o como terminó si ya pasó. */
+export function horarioDelCuatrimestre(db: Db, toperoId: number, anio: number, cuatrimestre: Cuatrimestre, hoy: Fecha): ClaseGuardada[] {
+	const segundo = inicioDelSegundo(db, anio);
+	const desde = cuatrimestre === '1C' ? inicioDelCiclo(anio) : segundo;
+	const hasta = sumarDias(cuatrimestre === '1C' ? segundo : inicioDelCiclo(anio + 1), -1);
+	const fecha = hoy < desde ? desde : hoy > hasta ? hasta : hoy;
+	return leerClases(db, toperoId, hasta, cuatrimestre, fecha);
 }
 
 export function ciclosConHorario(db: Db): number[] {
@@ -82,11 +97,14 @@ export function toperosConHorario(db: Db, anio: number): Array<{ id: number; nom
 /** El ciclo que se puede cargar: el actual o, cuando terminó su segundo cuatrimestre, el siguiente. */
 export function cicloACargar(db: Db, hoy: Fecha): number {
 	const actual = cicloDe(hoy);
-	const finales = db
-		.prepare("SELECT hasta FROM calendario WHERE tipo = 'cuatrimestre' AND desde >= ? AND desde < ?")
-		.pluck()
-		.all(inicioDelCiclo(actual), inicioDelCiclo(actual + 1)) as Fecha[];
-	return finales.length >= 2 && finales.every((hasta) => hasta < hoy) ? actual + 1 : actual;
+	const cuatrimestres = cuatrimestresDe(db, actual);
+	return cuatrimestres.length >= 2 && cuatrimestres.every((c) => c.hasta < hoy) ? actual + 1 : actual;
+}
+
+/** Desde qué día vale lo que se cambie hoy: desde hoy, o desde marzo si es el ciclo que viene. */
+function desdeCuando(db: Db, hoy: Fecha): Fecha {
+	const anio = cicloACargar(db, hoy);
+	return anio === cicloDe(hoy) ? hoy : inicioDelCiclo(anio);
 }
 
 export function clasesDelDia(db: Db, toperoId: number, fecha: Fecha): ClaseGuardada[] {
@@ -99,47 +117,60 @@ export function miHorario(db: Db, usuario: Usuario, hoy = fechaDe(new Date())): 
 	return horarioVigente(db, toperoDe(usuario), hoy);
 }
 
-function validar(clases: Clase[], modulos: Modulo[]): void {
-	const ocupados = new Set<string>();
-	for (const c of clases) {
-		const desde = modulos.findIndex((m) => m.inicio === c.inicio);
-		const entra = Number.isInteger(c.modulos) && c.modulos >= 1 && desde + c.modulos <= modulos.length;
-		if (!Number.isInteger(c.dia) || c.dia < 1 || c.dia > 6 || desde < 0 || !entra) {
-			throw new ErrorDeNegocio('Hay una clase fuera del horario de la facultad. Recargá la página.');
-		}
-		for (let i = desde; i < desde + c.modulos; i++) {
-			const lugar = `${c.dia}-${i}`;
-			if (ocupados.has(lugar)) throw new ErrorDeNegocio('Hay dos clases a la misma hora.');
-			ocupados.add(lugar);
-		}
+function validar(db: Db, clase: Clase, otras: ClaseGuardada[], desde: Fecha): void {
+	const modulos = leerModulos(leerConfig(db).modulos);
+	const lugar = (c: Clase) => modulos.findIndex((m) => m.inicio === c.inicio);
+	const primero = lugar(clase);
+	const entra = Number.isInteger(clase.modulos) && clase.modulos >= 1 && primero + clase.modulos <= modulos.length;
+	if (!Number.isInteger(clase.dia) || clase.dia < 1 || clase.dia > 6 || primero < 0 || !entra) {
+		throw new ErrorDeNegocio('Ese horario no es de la facultad. Recargá la página.');
+	}
+	if (!PERIODOS.includes(clase.periodo)) throw new ErrorDeNegocio('Elegí si es del primer cuatrimestre, del segundo o anual.');
+	if (clase.periodo === '1C' && cuatrimestreDe(db, desde) === '2C') throw new ErrorDeNegocio('El primer cuatrimestre ya terminó.');
+	if (!db.prepare('SELECT 1 FROM materias WHERE id = ?').get(clase.materiaId)) throw new ErrorDeNegocio('Elegí una materia de la lista.');
+
+	const pisada = otras.find((o) => {
+		const inicio = lugar(o);
+		const mismoPeriodo = o.periodo === clase.periodo || o.periodo === 'anual' || clase.periodo === 'anual';
+		return inicio >= 0 && o.dia === clase.dia && mismoPeriodo && inicio < primero + clase.modulos && primero < inicio + o.modulos;
+	});
+	if (pisada) {
+		const fin = modulos[Math.min(lugar(pisada) + pisada.modulos, modulos.length) - 1]!.fin;
+		throw new ErrorDeNegocio(`A esa hora ya tenés ${pisada.materia}, de ${pisada.inicio} a ${fin}.`);
 	}
 }
 
-function idDeMateria(db: Db, nombre: string): number {
-	const limpio = nombre.trim().replace(/\s+/g, ' ');
-	if (!limpio || limpio.length > 60) throw new ErrorDeNegocio('La materia tiene que tener entre 1 y 60 letras.');
-	// SQLite solo ignora mayúsculas en letras sin tilde, por eso se compara acá.
-	const materias = db.prepare('SELECT id, nombre FROM materias').all() as Array<{ id: number; nombre: string }>;
-	const existente = materias.find((m) => normalizar(m.nombre) === normalizar(limpio));
-	return existente?.id ?? Number(db.prepare('INSERT INTO materias (nombre) VALUES (?)').run(limpio).lastInsertRowid);
+/** Cambia el horario que se está cargando (ver cicloACargar) y guarda el resultado como versión nueva. */
+function editar(db: Db, usuario: Usuario, hoy: Fecha, accion: string, cambio: (clases: ClaseGuardada[], desde: Fecha) => Clase[]): void {
+	const toperoId = toperoDe(usuario);
+	db.transaction(() => {
+		const desde = desdeCuando(db, hoy);
+		const clases = cambio(leerClases(db, toperoId, desde, null, desde), desde);
+		db.prepare('DELETE FROM horarios WHERE topero_id = ? AND desde = ?').run(toperoId, desde);
+		const { lastInsertRowid } = db.prepare('INSERT INTO horarios (topero_id, desde) VALUES (?, ?)').run(toperoId, desde);
+		const insertar = db.prepare('INSERT INTO clases (horario_id, materia_id, dia, inicio, modulos, periodo) VALUES (?, ?, ?, ?, ?, ?)');
+		for (const c of clases) insertar.run(lastInsertRowid, c.materiaId, c.dia, c.inicio, c.modulos, c.periodo);
+		auditar(db, usuario.id, accion, { toperoId, desde, clases: clases.length });
+	}).immediate();
 }
 
-/** Guarda el horario del ciclo que se está cargando (ver cicloACargar). Vale desde hoy, o desde marzo si es el que viene. */
-export function guardarHorario(db: Db, usuario: Usuario, clases: Clase[], hoy = fechaDe(new Date())): ClaseGuardada[] {
-	const toperoId = toperoDe(usuario);
-	const anio = cicloACargar(db, hoy);
-	const desde = anio === cicloDe(hoy) ? hoy : inicioDelCiclo(anio);
-	validar(clases, leerModulos(leerConfig(db).modulos));
-	return db
-		.transaction(() => {
-			db.prepare('DELETE FROM horarios WHERE topero_id = ? AND desde = ?').run(toperoId, desde);
-			const { lastInsertRowid } = db.prepare('INSERT INTO horarios (topero_id, desde) VALUES (?, ?)').run(toperoId, desde);
-			const insertar = db.prepare('INSERT INTO clases (horario_id, materia_id, dia, inicio, modulos) VALUES (?, ?, ?, ?, ?)');
-			for (const c of clases) insertar.run(lastInsertRowid, idDeMateria(db, c.materia), c.dia, c.inicio, c.modulos);
-			auditar(db, usuario.id, 'horario.guardar', { toperoId, desde, clases: clases.length });
-			return horarioVigente(db, toperoId, desde);
-		})
-		.immediate();
+function sinLaClase(clases: ClaseGuardada[], id: number): ClaseGuardada[] {
+	const otras = clases.filter((c) => c.id !== id);
+	if (otras.length === clases.length) throw new ErrorDeNegocio('Tu horario cambió mientras tanto. Recargá la página.', 404);
+	return otras;
+}
+
+/** Agrega una clase o, con `id`, reemplaza esa. */
+export function guardarClase(db: Db, usuario: Usuario, id: number | null, clase: Clase, hoy = fechaDe(new Date())): void {
+	editar(db, usuario, hoy, 'horario.guardar', (clases, desde) => {
+		const otras = id === null ? clases : sinLaClase(clases, id);
+		validar(db, clase, otras, desde);
+		return [...otras, clase];
+	});
+}
+
+export function borrarClase(db: Db, usuario: Usuario, id: number, hoy = fechaDe(new Date())): void {
+	editar(db, usuario, hoy, 'horario.borrar-clase', (clases) => sinLaClase(clases, id));
 }
 
 /** `fecha`: día de la primera clase que falta por haberla dejado; null deshace. */

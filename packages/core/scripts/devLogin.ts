@@ -1,4 +1,4 @@
-import { abrirBase, buscarUsuario, crearUsuario, hashearClave } from '../src';
+import { abrirBase, buscarUsuario, crearUsuario, hashearClave, ponerRoles, rolBase } from '../src';
 
 // Solo para desarrollo: crea un owner con contraseña, para entrar a la web sin el bot.
 const ruta = process.env.DB_PATH;
@@ -9,7 +9,8 @@ const db = abrirBase(ruta);
 const CLAVE = 'desarrollo';
 hashearClave(CLAVE).then((hash) => {
 	const usuario = buscarUsuario(db, { jid: 'dev' }) ?? crearUsuario(db, { jid: 'dev', nombre: 'Desarrollo' });
-	db.prepare("UPDATE usuarios SET rol_id = (SELECT id FROM roles WHERE clave = 'owner'), estado = 'activo', clave_hash = ? WHERE id = ?").run(hash, usuario.id);
+	ponerRoles(db, usuario.id, [rolBase(db, 'owner').id]);
+	db.prepare("UPDATE usuarios SET estado = 'activo', clave_hash = ? WHERE id = ?").run(hash, usuario.id);
 	db.close();
 	console.log(`Listo. Nombre: ${usuario.nombre}, contraseña: ${CLAVE}`);
 });

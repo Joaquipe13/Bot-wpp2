@@ -12,7 +12,7 @@ export function useYo() {
 		yo,
 		cargar: async () => (yo.value = await traer()),
 		puede: (acceso: AccesoPagina) =>
-			acceso === 'owner' ? yo.value?.rol.clave === 'owner' : (yo.value?.permisos.includes(acceso) ?? false),
+			acceso === 'owner' ? (yo.value?.roles.some((r) => r.clave === 'owner') ?? false) : (yo.value?.permisos.includes(acceso) ?? false),
 	};
 }
 

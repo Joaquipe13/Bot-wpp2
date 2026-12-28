@@ -33,14 +33,14 @@ Para saber cómo se usa cualquier comando sin salir del chat, mandá **`/help [c
 
 ## Roles y permisos
 
-Cada persona tiene un rol, y qué puede usar cada rol lo elige el owner en la web, en **Permisos**. En `/guardar`, `/editar` y `/crear` se elige por separado cada cosa que hacen. Las tablas de este documento muestran los permisos con los que arranca el bot.
+Cada persona tiene uno o más roles, y qué puede usar cada rol lo elige el owner en la web, en **Permisos**. Con varios roles valen los permisos de todos. En `/guardar`, `/editar` y `/crear` se elige por separado cada cosa que hacen. Las tablas de este documento muestran los permisos con los que arranca el bot.
 
 - **Owner** — fijo en el código del bot, no se otorga ni se quita. Puede usar todo.
 - **Admin** — se da con `/admin @contacto` o desde la web.
 - **Miembro** — quien se registró en la web y fue aprobado.
 - **Invitado** — cualquiera que le escriba al bot sin tener usuario, o mientras espera la aprobación.
 
-El owner puede crear más roles desde la web y ordenarlos por jerarquía. Nadie puede banear, cambiarle el rol ni desactivar a alguien de su mismo rol o de uno más alto. Quien es baneado pierde el rol y queda como miembro, aunque después lo desbaneen.
+El owner puede crear más roles desde la web y ordenarlos por jerarquía. Nadie puede banear, cambiarle el rol ni desactivar a alguien de su mismo rol o de uno más alto; con varios, cuenta el más alto. Quien es baneado pierde los roles más altos que miembro y, si no le queda otro, queda como miembro, aunque después lo desbaneen.
 
 `/help`, `/login` y `/register` los puede usar cualquiera.
 
@@ -311,6 +311,8 @@ Ejemplo:
 /final Choco materia:Álgebra nota:8 fecha:15/08/2026
 ```
 
+La materia tiene que ser del plan de estudios. Alcanza con el comienzo del nombre o la sigla (`redes`, `AM2`, `SO`); si puede ser más de una, el bot muestra cuáles y no guarda nada.
+
 Después de cargarlo, el bot responde con un mensaje según si aprobó o no, y muestra el Top Antipala actualizado. Si la persona no cargó su horario de ese año, no participa y el bot no lo acepta.
 
 ---
@@ -325,7 +327,7 @@ Banea a un contacto: no va a poder usar ningún comando del bot (ni `/help`) has
 
 Reglas:
 - Nadie puede banear al owner, ni a alguien de su mismo rol o de uno más alto.
-- Si el baneado tenía un rol más alto que miembro, lo pierde.
+- Si el baneado tenía roles más altos que miembro, los pierde.
 - No podés banearte a vos mismo.
 
 ---
@@ -342,7 +344,7 @@ Desbanea a un contacto. Si era admin antes de ser baneado, **no** recupera el ro
 
 ## `/admin @contacto` — Owner
 
-Le da el rol de admin a un contacto, o se lo quita.
+Le suma el rol de admin a un contacto, o se lo quita. Los otros roles que tenga no cambian.
 
 ```
 /admin @contacto

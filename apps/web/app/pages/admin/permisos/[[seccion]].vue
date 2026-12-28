@@ -193,7 +193,7 @@ onBeforeRouteUpdate((to) => (rolDe(to.query.rol).id === rol.value.id ? true : se
 		</template>
 
 		<template v-else>
-			<p class="ayuda">De mayor a menor jerarquía. Cada persona solo puede gestionar a quienes tienen un rol de más abajo.</p>
+			<p class="ayuda">De mayor a menor jerarquía. Cada persona solo puede gestionar a quienes están más abajo. En Usuarios se le puede dar más de uno a la misma persona: tiene los permisos de todos y cuenta el más alto.</p>
 			<ol class="lista">
 				<li v-for="(r, i) in roles" :key="r.id">
 					<form v-if="editando?.id === r.id" class="linea" @submit.prevent="renombrar">

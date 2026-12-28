@@ -1,6 +1,6 @@
 import { auditar, type Db } from './db';
 import { ErrorDeNegocio, type RolBase } from './permisos';
-import { type Rol, rolAsignable, rolBase } from './roles';
+import { jerarquiaDe, ponerRoles, type Rol, rolAsignable, rolBase } from './roles';
 import { normalizar } from './texto';
 
 export const ESTADOS = ['pendiente', 'activo', 'inactivo'] as const;
@@ -12,7 +12,8 @@ export interface Usuario {
 	nombre: string;
 	jid: string | null;
 	telefono: string | null;
-	rol: Rol;
+	/** Al menos uno, del más alto al más bajo. Tiene los permisos de todos. */
+	roles: Rol[];
 	estado: Estado;
 	baneadoHasta: string | null;
 	topero: { id: number; nombre: string } | null;
@@ -28,8 +29,9 @@ export interface Topero {
 const SELECT = `
 	SELECT u.id, u.nombre, u.jid, u.telefono, u.estado, u.baneado_hasta,
 		u.clave_hash IS NOT NULL AS tiene_clave, t.id AS topero_id, t.name AS topero,
-		r.id AS rol_id, r.clave AS rol_clave, r.nombre AS rol, r.orden AS rol_orden
-	FROM usuarios u JOIN roles r ON r.id = u.rol_id LEFT JOIN toperos t ON t.usuario_id = u.id`;
+		(SELECT json_group_array(json_object('id', r.id, 'clave', r.clave, 'nombre', r.nombre, 'orden', r.orden))
+			FROM usuario_roles ur JOIN roles r ON r.id = ur.rol_id WHERE ur.usuario_id = u.id) AS roles
+	FROM usuarios u LEFT JOIN toperos t ON t.usuario_id = u.id`;
 
 function desdeFila(fila: any): Usuario {
 	return {
@@ -37,7 +39,7 @@ function desdeFila(fila: any): Usuario {
 		nombre: fila.nombre,
 		jid: fila.jid,
 		telefono: fila.telefono,
-		rol: { id: fila.rol_id, clave: fila.rol_clave, nombre: fila.rol, orden: fila.rol_orden },
+		roles: (JSON.parse(fila.roles) as Rol[]).sort((a, b) => a.orden - b.orden),
 		estado: fila.estado,
 		baneadoHasta: fila.baneado_hasta,
 		topero: fila.topero_id ? { id: fila.topero_id, nombre: fila.topero } : null,
@@ -83,10 +85,13 @@ export function crearUsuario(
 	db: Db,
 	datos: { nombre: string; jid: string; telefono?: string | null; rol?: RolBase; estado?: Estado }
 ): Usuario {
-	const { lastInsertRowid } = db
-		.prepare('INSERT INTO usuarios (nombre, jid, telefono, rol_id, estado) VALUES (?, ?, ?, ?, ?)')
-		.run(datos.nombre, datos.jid, datos.telefono ?? null, rolBase(db, datos.rol ?? 'miembro').id, datos.estado ?? 'pendiente');
-	return buscarOFallar(db, Number(lastInsertRowid));
+	return db.transaction(() => {
+		const { lastInsertRowid } = db
+			.prepare('INSERT INTO usuarios (nombre, jid, telefono, estado) VALUES (?, ?, ?, ?)')
+			.run(datos.nombre, datos.jid, datos.telefono ?? null, datos.estado ?? 'pendiente');
+		ponerRoles(db, Number(lastInsertRowid), [rolBase(db, datos.rol ?? 'miembro').id]);
+		return buscarOFallar(db, Number(lastInsertRowid));
+	})();
 }
 
 export function estaBaneado(usuario: Usuario, ahora = new Date()): boolean {
@@ -97,14 +102,15 @@ export function estaBaneado(usuario: Usuario, ahora = new Date()): boolean {
 /** Nadie se modifica a sí mismo ni a alguien de su nivel o más. El owner no se toca. */
 function exigirJerarquia(actor: Usuario, objetivo: Usuario): void {
 	if (actor.id === objetivo.id) throw new ErrorDeNegocio('No podés hacer eso con tu propio usuario.', 403);
-	if (actor.rol.orden >= objetivo.rol.orden) {
+	if (jerarquiaDe(actor) >= jerarquiaDe(objetivo)) {
 		throw new ErrorDeNegocio('No podés modificar a alguien con tu mismo rol o superior.', 403);
 	}
 }
 
 export interface CambiosUsuario {
 	nombre?: string;
-	rolId?: number;
+	/** Los ids de todos los que va a tener. */
+	roles?: number[];
 	estado?: Estado;
 	baneado?: boolean;
 	/** null desasigna el topero. */
@@ -115,18 +121,19 @@ export interface CambiosUsuario {
 export function modificarUsuario(db: Db, actor: Usuario, id: number, cambios: CambiosUsuario): Usuario {
 	return db.transaction(() => {
 		const objetivo = buscarOFallar(db, id);
-		const { nombre, rolId, estado, baneado, toperoId } = cambios;
+		const { nombre, roles, estado, baneado, toperoId } = cambios;
 
 		// El nombre y el topero propios sí se pueden cambiar.
-		const sensible = rolId !== undefined || estado !== undefined || baneado !== undefined;
+		const sensible = roles !== undefined || estado !== undefined || baneado !== undefined;
 		if (sensible || actor.id !== objetivo.id) exigirJerarquia(actor, objetivo);
 
 		if (nombre !== undefined) {
 			const limpio = exigirNombreLibre(db, nombre, id);
 			db.prepare('UPDATE usuarios SET nombre = ? WHERE id = ?').run(limpio, id);
 		}
-		if (rolId !== undefined && rolId !== objetivo.rol.id) {
-			db.prepare('UPDATE usuarios SET rol_id = ? WHERE id = ?').run(rolAsignable(db, actor, rolId).id, id);
+		if (roles !== undefined) {
+			if (!roles.length) throw new ErrorDeNegocio('Tiene que tener al menos un rol.');
+			ponerRoles(db, id, roles.map((r) => rolAsignable(db, actor, r).id));
 		}
 		if (estado !== undefined) {
 			db.prepare('UPDATE usuarios SET estado = ? WHERE id = ?').run(estado, id);
@@ -134,9 +141,12 @@ export function modificarUsuario(db: Db, actor: Usuario, id: number, cambios: Ca
 		}
 		if (baneado !== undefined) {
 			db.prepare('UPDATE usuarios SET baneado_hasta = ? WHERE id = ?').run(baneado ? BANEO_PERMANENTE : null, id);
-			// Un baneado pierde el rol, si tenía uno más alto que miembro.
-			const miembro = rolBase(db, 'miembro');
-			if (baneado && objetivo.rol.orden < miembro.orden) db.prepare('UPDATE usuarios SET rol_id = ? WHERE id = ?').run(miembro.id, id);
+			// Un baneado pierde los roles más altos que miembro.
+			if (baneado) {
+				const miembro = rolBase(db, 'miembro');
+				const quedan = buscarOFallar(db, id).roles.filter((r) => r.orden >= miembro.orden);
+				ponerRoles(db, id, quedan.length ? quedan.map((r) => r.id) : [miembro.id]);
+			}
 		}
 		if (toperoId !== undefined) asignarTopero(db, id, toperoId);
 

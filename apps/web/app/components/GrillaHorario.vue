@@ -1,0 +1,60 @@
+<script setup lang="ts">
+import type { ClaseGuardada, Modulo } from '@top/core';
+
+const props = defineProps<{ modulos: Modulo[]; clases: ClaseGuardada[]; editable?: boolean }>();
+const emit = defineEmits<{ agregar: [dia: number, inicio: string]; cambiar: [clase: ClaseGuardada] }>();
+
+interface Bloque {
+	clase: ClaseGuardada;
+	alto: number;
+	fin: string;
+}
+/** Por hora y día: la clase que empieza ahí, null si está libre, o undefined si la ocupa una que empezó antes. */
+const filas = computed(() => {
+	const filas = props.modulos.map(() => DIAS.map((): Bloque | null | undefined => null));
+	for (const clase of props.clases) {
+		const desde = props.modulos.findIndex((m) => m.inicio === clase.inicio);
+		if (desde < 0) continue;
+		const alto = Math.min(clase.modulos, props.modulos.length - desde);
+		for (let i = 1; i < alto; i++) filas[desde + i]![clase.dia - 1] = undefined;
+		filas[desde]![clase.dia - 1] = { clase, alto, fin: props.modulos[desde + alto - 1]!.fin };
+	}
+	return filas;
+});
+const color = (c: ClaseGuardada) => ({ '--tono': `${(c.materiaId * 137 + 150) % 360}` });
+const detalle = (b: Bloque, i: number) =>
+	`${b.clase.materia}, ${DIAS[b.clase.dia - 1]} de ${props.modulos[i]!.inicio} a ${b.fin}, ${PERIODO[b.clase.periodo].toLowerCase()}`;
+</script>
+
+<template>
+	<div class="tabla grilla">
+		<table>
+			<thead>
+				<tr>
+					<th scope="col">Hora</th>
+					<th v-for="d in DIAS" :key="d" scope="col">{{ d.slice(0, 3) }}</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr v-for="(m, i) in modulos" :key="m.inicio" :class="{ recreo: i > 0 && modulos[i - 1]!.fin !== m.inicio }">
+					<th scope="row" :title="`${m.inicio} a ${m.fin}`">{{ m.inicio }}</th>
+					<template v-for="(b, j) in filas[i]" :key="j">
+						<td v-if="b" :rowspan="b.alto">
+							<component
+								:is="editable ? 'button' : 'div'" :type="editable ? 'button' : undefined"
+								class="bloque materia" :style="color(b.clase)" :title="detalle(b, i)"
+								:aria-label="editable ? `Cambiar ${detalle(b, i)}` : undefined" @click="editable && emit('cambiar', b.clase)"
+							>
+								<span>{{ b.clase.materia }}</span>
+								<small v-if="b.alto > 1 && b.clase.periodo !== 'anual'">{{ b.clase.periodo }}</small>
+							</component>
+						</td>
+						<td v-else-if="b === null">
+							<button v-if="editable" type="button" class="libre" :aria-label="`Agregar una clase el ${DIAS[j]} a las ${m.inicio}`" @click="emit('agregar', j + 1, m.inicio)" />
+						</td>
+					</template>
+				</tr>
+			</tbody>
+		</table>
+	</div>
+</template>

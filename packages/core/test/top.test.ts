@@ -2,7 +2,7 @@ import assert from 'assert/strict';
 import { test } from 'node:test';
 import {
 	abrirBase, asignarTopero, buscarUsuario, campeones, crearEvento, crearTopero, crearUsuario, diasDelTorneo, estadisticas, evolucion,
-	exigirParticipantes, finalesDelAnio, guardarHorario, listarTorneos,
+	exigirParticipantes, finalesDelAnio, guardarClase, listarTorneos,
 	puntosPala, tablasAntipala, tablasPala, torneoActual, type Db, type TipoEvento,
 } from '../src';
 
@@ -27,7 +27,7 @@ function top(db: Db, ids: Record<string, number>, fecha: string, nombres: string
 	);
 }
 const final = (db: Db, id: number, fecha: string, nota: number | null) =>
-	db.prepare('INSERT INTO finales (topero_id, date_top, nota, materia, points) VALUES (?, ?, ?, ?, ?)').run(id, fecha, nota, 'X', puntosPala(nota));
+	db.prepare('INSERT INTO finales (topero_id, date_top, nota, points) VALUES (?, ?, ?, ?)').run(id, fecha, nota, puntosPala(nota));
 const resumen = (filas: Array<{ puesto: number; nombre: string; puntos: number }>) => filas.map((f) => `${f.puesto} ${f.nombre} ${f.puntos}`);
 
 test('puntos pala según la nota', () => {
@@ -88,7 +88,7 @@ test('participan los que cargaron su horario ese año', () => {
 	for (const nombre of ['Ana', 'Caro']) {
 		const { id } = crearUsuario(db, { nombre, jid: nombre, estado: 'activo' });
 		asignarTopero(db, id, ids[nombre]!);
-		guardarHorario(db, buscarUsuario(db, { id })!, [{ materia: 'X', dia: 1, inicio: '08:00', modulos: 1 }], '2027-03-10');
+		guardarClase(db, buscarUsuario(db, { id })!, null, { materiaId: 1, dia: 1, inicio: '08:00', modulos: 1, periodo: '2C' }, '2027-03-10');
 	}
 	assert.deepEqual(resumen(tablasAntipala(db, 2027, HOY).Apertura), ['1 Ana 2', '2 Caro 0']);
 	assert.deepEqual(resumen(tablasPala(db, 2027, HOY).Anual), ['1 Ana 0', '1 Caro 0']);

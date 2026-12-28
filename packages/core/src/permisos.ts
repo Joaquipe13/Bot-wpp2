@@ -1,9 +1,10 @@
 import type { Db } from './db';
 
 /**
- * Permisos por rol (RBAC). Cada persona tiene un rol y cada rol, permisos sueltos: una acción
- * sobre una pantalla de la web o sobre un comando del chat. Los endpoints y comandos piden un
- * permiso, nunca un rol. Lo que no está otorgado, está prohibido.
+ * Permisos por rol (RBAC). Cada persona tiene uno o más roles y cada rol, permisos sueltos: una
+ * acción sobre una pantalla de la web o sobre un comando del chat. Con varios roles valen los
+ * permisos de todos. Los endpoints y comandos piden un permiso, nunca un rol. Lo que no está
+ * otorgado, está prohibido.
  *
  * Acá se declara qué permisos existen, porque es el código el que los controla. Qué rol tiene
  * cada uno está en la base (rol_permisos) y lo cambia el owner desde la web.
@@ -175,30 +176,33 @@ export function sincronizarPermisos(db: Db): void {
 	}
 }
 
-interface ConRol {
-	rol: { id: number; clave: RolBase | null };
+interface ConRoles {
+	roles: Array<{ id: number; clave: RolBase | null }>;
 	estado: string;
 }
 
+export const esOwner = (usuario: Pick<ConRoles, 'roles'>): boolean => usuario.roles.some((r) => r.clave === 'owner');
+
 /** Se consulta en la base cada vez: un cambio vale enseguida en la web y en el bot. */
-function rolTiene(db: Db, rol: ConRol['rol'], permiso: Permiso): boolean {
-	if (rol.clave === 'owner') return true;
-	return db.prepare('SELECT 1 FROM rol_permisos WHERE rol_id = ? AND permiso = ?').get(rol.id, permiso) !== undefined;
+function algunoTiene(db: Db, roles: ConRoles['roles'], permiso: Permiso): boolean {
+	if (esOwner({ roles })) return true;
+	const consulta = db.prepare('SELECT 1 FROM rol_permisos WHERE rol_id = ? AND permiso = ?');
+	return roles.some((rol) => consulta.get(rol.id, permiso) !== undefined);
 }
 
-export function puede(db: Db, usuario: ConRol, permiso: Permiso): boolean {
-	return usuario.estado === 'activo' && rolTiene(db, usuario.rol, permiso);
+export function puede(db: Db, usuario: ConRoles, permiso: Permiso): boolean {
+	return usuario.estado === 'activo' && algunoTiene(db, usuario.roles, permiso);
 }
 
 /** Al bot le puede escribir cualquiera: quien no tiene usuario, o espera aprobación, cuenta como invitado. */
-export function puedeEnChat(db: Db, usuario: ConRol | null, permiso: PermisoChat): boolean {
-	if (usuario?.estado === 'activo') return rolTiene(db, usuario.rol, permiso);
+export function puedeEnChat(db: Db, usuario: ConRoles | null, permiso: PermisoChat): boolean {
+	if (usuario?.estado === 'activo') return algunoTiene(db, usuario.roles, permiso);
 	const id = db.prepare("SELECT id FROM roles WHERE clave = 'invitado'").pluck().get() as number;
-	return rolTiene(db, { id, clave: 'invitado' }, permiso);
+	return algunoTiene(db, [{ id, clave: 'invitado' }], permiso);
 }
 
 /** Todos los que tiene esa persona en la web, para que la página sepa qué mostrar. */
-export function permisosWeb(db: Db, usuario: ConRol): PermisoWeb[] {
+export function permisosWeb(db: Db, usuario: ConRoles): PermisoWeb[] {
 	return PERMISOS.filter((p) => p.ambito === 'web' && puede(db, usuario, p.clave)).map((p) => p.clave as PermisoWeb);
 }
 
@@ -212,6 +216,6 @@ export class ErrorDeNegocio extends Error {
 	}
 }
 
-export function exigir(db: Db, usuario: ConRol, permiso: Permiso): void {
+export function exigir(db: Db, usuario: ConRoles, permiso: Permiso): void {
 	if (!puede(db, usuario, permiso)) throw new ErrorDeNegocio('No tenés permiso para hacer eso.', 403);
 }
