@@ -8,6 +8,6 @@ const Datos = z.strictObject({
 	descripcion: z.string(),
 });
 
-export default endpoint('calendario.gestionar', async (event, { db, usuario }) =>
+export default endpoint('web:calendario.crear', async (event, { db, usuario }) =>
 	crearEvento(db, usuario, Datos.parse(await readBody(event)))
 );

@@ -1,4 +1,6 @@
+import { exigirParticipantes } from '@top/core';
 import {Final, Topero} from '../classes';
+import DatabaseManager from '../db/database';
 import { parseDate } from '../utils/parseDate';
 export async function uploadFinalCommand(body:string): Promise<string> {
 	try {
@@ -13,6 +15,11 @@ export async function uploadFinalCommand(body:string): Promise<string> {
 		if (!topero) {
 			throw new Error(`❌ No se encontró el topero ${nombre.trim()}.`);
 		}
+		exigirParticipantes(
+			DatabaseManager.getInstance().getDB(),
+			[{ id: topero.id, nombre: topero.name }],
+			dateParsed.toISOString().slice(0, 10)
+		);
 		const final = new Final(dateParsed, topero, materia, nota);
 		await final.save();
 		let reply: string;

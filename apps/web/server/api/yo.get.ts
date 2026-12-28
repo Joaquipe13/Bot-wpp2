@@ -1,6 +1,6 @@
-import { permisosDe } from '@top/core';
+import { permisosWeb } from '@top/core';
 
-export default endpoint('publico', (_event, { usuario }) =>
+export default endpoint('publico', (_event, { db, usuario }) =>
 	usuario
 		? {
 				id: usuario.id,
@@ -8,7 +8,7 @@ export default endpoint('publico', (_event, { usuario }) =>
 				rol: usuario.rol,
 				estado: usuario.estado,
 				topero: usuario.topero,
-				permisos: usuario.estado === 'activo' ? permisosDe(usuario.rol) : [],
+				permisos: permisosWeb(db, usuario),
 			}
 		: null
 );

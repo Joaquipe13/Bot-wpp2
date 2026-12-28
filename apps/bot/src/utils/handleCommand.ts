@@ -39,7 +39,7 @@ export async function handleCommand(
 
 			case "sugerencias":
 				try {
-					return { type: 'text', payload: sugerenciasCommand(userId || "") };
+					return { type: 'text', payload: sugerenciasCommand() };
 				} catch (err: any) {
 					throw new Error(err.message || "❌ Error al obtener las sugerencias.");
 				}
@@ -139,6 +139,7 @@ export async function handleCommand(
 			case "guardar":
 				try {
 					if (body.trim().split(" ")[1] === "chiste") {
+						Commands.exigir(userId || "", "chat:guardar.chiste");
 						const texto = (rawBody || body).trim().replace(/^\S+\s+\S+\s*/, "");
 						return { type: 'text', payload: await guardarChisteCommand(texto) };
 					}
@@ -155,6 +156,7 @@ export async function handleCommand(
 							"❌ Solo se pueden guardar audios/imágenes que mandó alguien del grupo, no los que mandó el bot."
 						);
 					}
+					Commands.exigir(userId || "", imageMessage ? "chat:guardar.imagen" : "chat:guardar.audio");
 					if (imageMessage) {
 						const [, carpetaImagen, nombreImagen] = body.trim().split(" ");
 						return {
@@ -187,6 +189,7 @@ export async function handleCommand(
 					const args = body.trim().split(" ");
 					const tipo = args[1];
 					if (tipo === "audio") {
+						Commands.exigir(userId || "", "chat:editar.audio");
 						const [, , carpeta, nombreViejo, nombreNuevo] = args;
 						return {
 							type: 'text',
@@ -194,6 +197,7 @@ export async function handleCommand(
 						};
 					}
 					if (tipo === "imagen") {
+						Commands.exigir(userId || "", "chat:editar.imagen");
 						const [, , carpeta, nombreViejo, nombreNuevo] = args;
 						return {
 							type: 'text',
@@ -210,12 +214,15 @@ export async function handleCommand(
 					const args = body.trim().split(" ");
 					const tipo = args[1];
 					if (tipo === "audio") {
+						Commands.exigir(userId || "", "chat:crear.audio");
 						return { type: 'text', payload: await crearAudioCommand(args[2]) };
 					}
 					if (tipo === "imagen") {
+						Commands.exigir(userId || "", "chat:crear.imagen");
 						return { type: 'text', payload: await crearImagenCommand(args[2]) };
 					}
 					if (tipo === "topero") {
+						Commands.exigir(userId || "", "chat:crear.topero");
 						return { type: 'text', payload: await crearToperoCommand(args[2], mentionedJid) };
 					}
 					throw new Error(`❌ Uso:\n${Commands.getUsage("crear")}`);

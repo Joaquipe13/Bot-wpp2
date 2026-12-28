@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ permiso: 'top.ver' });
+definePageMeta({ permiso: 'web:campeones.ver' });
 const { data } = await useFetch('/api/top/campeones');
 </script>
 

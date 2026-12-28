@@ -1,7 +1,8 @@
 import assert from 'assert/strict';
 import { test } from 'node:test';
 import {
-	abrirBase, campeones, crearEvento, crearTopero, crearUsuario, diasDelTorneo, estadisticas, evolucion, finalesDelAnio, listarTorneos,
+	abrirBase, asignarTopero, buscarUsuario, campeones, crearEvento, crearTopero, crearUsuario, diasDelTorneo, estadisticas, evolucion,
+	exigirParticipantes, finalesDelAnio, guardarHorario, listarTorneos,
 	puntosPala, tablasAntipala, tablasPala, torneoActual, type Db, type TipoEvento,
 } from '../src';
 
@@ -76,4 +77,24 @@ test('campeones: solo de torneos terminados', () => {
 	assert.deepEqual(campeones(db, '2028-03-13').historica[0], { puesto: 1, nombre: 'Ana', titulos: 2 });
 	assert.equal(torneoActual(db, '2028-03-12')?.nombre, 'Clausura');
 	assert.equal(torneoActual(db, '2027-01-01'), null);
+});
+
+test('participan los que cargaron su horario ese año', () => {
+	const { db, ids } = preparar();
+	const quienes = (...nombres: string[]) => nombres.map((nombre) => ({ id: ids[nombre]!, nombre }));
+	top(db, ids, '2027-03-15', ['Ana', 'Beto']);
+	final(db, ids.Beto!, '2027-03-18', 8);
+	exigirParticipantes(db, quienes('Ana', 'Caro'), '2027-03-17'); // nadie cargó: vale cualquiera
+	for (const nombre of ['Ana', 'Caro']) {
+		const { id } = crearUsuario(db, { nombre, jid: nombre, estado: 'activo' });
+		asignarTopero(db, id, ids[nombre]!);
+		guardarHorario(db, buscarUsuario(db, { id })!, [{ materia: 'X', dia: 1, inicio: '08:00', modulos: 1 }], '2027-03-10');
+	}
+	assert.deepEqual(resumen(tablasAntipala(db, 2027, HOY).Apertura), ['1 Ana 2', '2 Caro 0']);
+	assert.deepEqual(resumen(tablasPala(db, 2027, HOY).Anual), ['1 Ana 0', '1 Caro 0']);
+	assert.deepEqual(finalesDelAnio(db, 2027, HOY), []);
+	assert.deepEqual(evolucion(db, listarTorneos(db, HOY), HOY).series.map((s) => s.nombre), ['Ana', 'Caro']);
+	exigirParticipantes(db, quienes('Ana', 'Caro'), '2027-03-17');
+	assert.throws(() => exigirParticipantes(db, quienes('Ana', 'Beto'), '2027-03-17'), /Beto no participa del top 2027/);
+	exigirParticipantes(db, quienes('Beto'), '2027-01-01'); // antes del torneo no hay nada que controlar
 });

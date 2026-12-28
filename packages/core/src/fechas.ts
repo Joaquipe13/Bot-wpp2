@@ -26,6 +26,13 @@ export function sumarDias(fecha: Fecha, dias: number): Fecha {
 	return d.toISOString().slice(0, 10);
 }
 
+/** El ciclo lectivo va de marzo a febrero y se llama como el año en que empieza. */
+export function cicloDe(fecha: Fecha): number {
+	return Number(fecha.slice(0, 4)) - (fecha.slice(5, 7) < '03' ? 1 : 0);
+}
+
+export const inicioDelCiclo = (anio: number): Fecha => `${anio}-03-01`;
+
 /** 0 domingo, 1 lunes … 6 sábado. */
 export function diaDeSemana(fecha: Fecha): number {
 	return aUtc(fecha).getUTCDay();

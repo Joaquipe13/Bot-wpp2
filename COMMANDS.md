@@ -4,7 +4,7 @@ Todos los comandos empiezan con `/`. La mayoría tiene una abreviatura de una le
 
 Para saber cómo se usa cualquier comando sin salir del chat, mandá **`/help [comando]`** (o `/h [comando]`) — te devuelve la sintaxis exacta. `/help audio` y `/help imagen` son especiales: en vez de la sintaxis, listan las carpetas/nombres realmente guardados.
 
-| Comando | Abreviatura | Permiso | Qué hace |
+| Comando | Abreviatura | Por defecto | Qué hace |
 |---|---|---|---|
 | `/help [comando]` | `/h` | Todos | Lista los comandos disponibles, o cómo usar uno puntual |
 | `/register` | — | Todos | Manda por privado el link para crear el usuario de la web |
@@ -33,11 +33,16 @@ Para saber cómo se usa cualquier comando sin salir del chat, mandá **`/help [c
 
 ## Roles y permisos
 
-El bot tiene tres niveles, de mayor a menor:
+Cada persona tiene un rol, y qué puede usar cada rol lo elige el owner en la web, en **Permisos**. En `/guardar`, `/editar` y `/crear` se elige por separado cada cosa que hacen. Las tablas de este documento muestran los permisos con los que arranca el bot.
 
-- **Owner** — fijo en el código del bot (no se puede otorgar ni quitar por comando). Es el único que puede usar `/admin`. Puede banear incluso a admins.
-- **Admin** — se lo otorga un owner con `/admin @contacto`. Puede hacer todo lo que hace un admin hoy (`/guardar`, `/editar`, `/crear`, `/final`, `/sugerencias`) y además banear/desbanear a usuarios **no admin**. Si un admin es baneado, pierde el rol de admin automáticamente (aunque después lo desbaneen).
-- **Común** — cualquiera que le escriba al bot. Puede usar los comandos marcados como "Todos".
+- **Owner** — fijo en el código del bot, no se otorga ni se quita. Puede usar todo.
+- **Admin** — se da con `/admin @contacto` o desde la web.
+- **Miembro** — quien se registró en la web y fue aprobado.
+- **Invitado** — cualquiera que le escriba al bot sin tener usuario, o mientras espera la aprobación.
+
+El owner puede crear más roles desde la web y ordenarlos por jerarquía. Nadie puede banear, cambiarle el rol ni desactivar a alguien de su mismo rol o de uno más alto. Quien es baneado pierde el rol y queda como miembro, aunque después lo desbaneen.
+
+`/help`, `/login` y `/register` los puede usar cualquiera.
 
 A un usuario **baneado** el bot no le responde nada hasta que un admin u owner lo desbanee con `/unban` o desde la web.
 
@@ -279,7 +284,7 @@ Sin argumentos. Muestra los últimos 10 tops diarios, con la posición de cada t
 
 ## `/top [AAAA-C]`
 
-Muestra el ranking del Top Antipala (puntos por posición en los tops diarios, menos los puntos de finales rendidos). Los cuatrimestres salen del calendario de la web; los finales cuentan hasta que empieza el siguiente.
+Muestra el ranking del Top Antipala (puntos por posición en los tops diarios, menos los puntos de finales rendidos). Los cuatrimestres salen del calendario de la web; los finales cuentan hasta que empieza el siguiente. Aparecen los que cargaron su horario de ese año en la web.
 
 - **`/top`** (sin nada) → el período actual (o el último que terminó, si estás entre cuatrimestres).
 - **`/top AAAA-C`** → un período puntual, donde `C` es `1` o `2` (primer o segundo cuatrimestre). Ejemplo: `2026-1`.
@@ -306,7 +311,7 @@ Ejemplo:
 /final Choco materia:Álgebra nota:8 fecha:15/08/2026
 ```
 
-Después de cargarlo, el bot responde con un mensaje según si aprobó o no, y muestra el Top Antipala actualizado.
+Después de cargarlo, el bot responde con un mensaje según si aprobó o no, y muestra el Top Antipala actualizado. Si la persona no cargó su horario de ese año, no participa y el bot no lo acepta.
 
 ---
 
@@ -319,9 +324,8 @@ Banea a un contacto: no va a poder usar ningún comando del bot (ni `/help`) has
 ```
 
 Reglas:
-- Nadie puede banear al owner.
-- Solo el owner puede banear a un admin.
-- Si el baneado era admin, pierde el rol automáticamente.
+- Nadie puede banear al owner, ni a alguien de su mismo rol o de uno más alto.
+- Si el baneado tenía un rol más alto que miembro, lo pierde.
 - No podés banearte a vos mismo.
 
 ---
@@ -345,7 +349,7 @@ Le da el rol de admin a un contacto, o se lo quita.
 /admin remove @contacto
 ```
 
-Solo lo puede usar el owner (fijo en el código, no se otorga por comando). Falla si el contacto está baneado (hay que desbanearlo primero) o ya es admin.
+Por defecto lo usa solo el owner. Falla si el contacto está baneado (hay que desbanearlo primero) o ya es admin.
 
 ---
 
@@ -431,13 +435,13 @@ Top antipala del día 17/08
 3 Maxi
 ```
 
-No hace falta que sea un top 3 — puede tener tantas posiciones como se necesite. El bot lo detecta automáticamente, registra las posiciones de ese día y responde con el Top Antipala actualizado. Los nombres tienen que coincidir con toperos que ya existen en la base (no distingue mayúsculas de minúsculas). Solo lo puede registrar un admin u owner.
+No hace falta que sea un top 3 — puede tener tantas posiciones como se necesite. El bot lo detecta automáticamente, registra las posiciones de ese día y responde con el Top Antipala actualizado. Los nombres tienen que coincidir con toperos que ya existen en la base (no distingue mayúsculas de minúsculas). Por defecto lo registran los admins y el owner. Todos tienen que haber cargado su horario de ese año en la web; si falta alguno, el bot dice quién y no guarda nada.
 
 ---
 
 ## Notas generales
 
-- Las abreviaturas (`/a`, `/i`, `/e`, `/g`, `/h`, `/c`) funcionan exactamente igual que el comando completo, incluidos los permisos — `/g` requiere ser admin igual que `/guardar`.
+- Las abreviaturas (`/a`, `/i`, `/e`, `/g`, `/h`, `/c`) funcionan exactamente igual que el comando completo, incluidos los permisos: `/g` pide los mismos que `/guardar`.
 - Los nombres de carpetas, audios e imágenes se guardan siempre en minúsculas y sin caracteres raros (solo letras, números, `_` y `-`) aunque los escribas distinto.
 - Los nombres de topero no distinguen mayúsculas de minúsculas al buscarlos (`choco`, `Choco` y `CHOCO` son el mismo topero), y el bot siempre los muestra con la inicial de cada palabra en mayúscula (`Juan Caballo`), sin importar cómo estén guardados internamente. Los toperos ya cargados no se tocan; esto solo aplica a los nuevos.
 - Si un comando falla, el bot responde con el motivo del error (carpeta inexistente, formato inválido, sin permisos, etc.) citando tu mensaje.

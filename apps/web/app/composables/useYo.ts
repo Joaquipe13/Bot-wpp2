@@ -1,4 +1,7 @@
-import type { Permiso } from '@top/core';
+import type { PermisoWeb } from '@top/core';
+
+/** 'owner': solo para el owner, sin importar los permisos. */
+export type AccesoPagina = PermisoWeb | 'owner';
 
 /** El usuario de la sesión. `puede` solo decide qué mostrar: el servidor vuelve a controlar todo. */
 export function useYo() {
@@ -8,7 +11,8 @@ export function useYo() {
 	return {
 		yo,
 		cargar: async () => (yo.value = await traer()),
-		puede: (permiso: Permiso) => yo.value?.permisos.includes(permiso) ?? false,
+		puede: (acceso: AccesoPagina) =>
+			acceso === 'owner' ? yo.value?.rol.clave === 'owner' : (yo.value?.permisos.includes(acceso) ?? false),
 	};
 }
 

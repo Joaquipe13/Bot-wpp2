@@ -48,7 +48,7 @@ function getSenderPhone(msg: proto.IWebMessageInfo): string | null {
 function controlarAbuso(userId: string): string | null {
 	const db = DatabaseManager.getInstance().getDB();
 	const { limiteComandos, ventanaMinutos, baneoMinutos } = leerConfig(db);
-	if (Commands.usuario(userId)?.rol === "owner") return null;
+	if (Commands.usuario(userId)?.rol.clave === "owner") return null;
 	if (!limite.registrar(userId, limiteComandos, ventanaMinutos * 60_000)) return null;
 
 	banearHasta(db, Commands.usuarioOCrear(userId).id, new Date(Date.now() + baneoMinutos * 60_000));
@@ -155,7 +155,7 @@ export async function registerSocketEvents(
 
 				if (esTop) {
 					try {
-						Commands.exigirCargarTop(userId);
+						Commands.exigir(userId, "chat:topdiario.cargar");
 						await topDiarioCommand(bodyLower, topAntipala);
 						const reply = await topAntipala.getTopAntipala();
 						console.log("📊 Top Antipala del día registrado.");
@@ -185,12 +185,14 @@ export async function registerSocketEvents(
 							let helpMessage: string;
 							if (commandArgs[1] === "audio") {
 								try {
+									Commands.exigir(userId, "chat:audio.usar");
 									helpMessage = await helpAudioCommand(commandArgs[2]);
 								} catch (error: any) {
 									helpMessage = error.message || "❌ Error al obtener la ayuda de /audio.";
 								}
 							} else if (commandArgs[1] === "imagen") {
 								try {
+									Commands.exigir(userId, "chat:imagen.usar");
 									helpMessage = await helpImagenCommand(commandArgs[2]);
 								} catch (error: any) {
 									helpMessage = error.message || "❌ Error al obtener la ayuda de /imagen.";
@@ -210,7 +212,7 @@ export async function registerSocketEvents(
 							continue;
 						}
 						if (Commands.isRegistered(command)) {
-							Commands.exigirPermiso(userId, command);
+							Commands.exigirComando(userId, command);
 							const contextInfo = msg.message?.extendedTextMessage?.contextInfo;
 							const quotedMessage = contextInfo?.quotedMessage;
 							const quotedFromBot = normalizeJid(contextInfo?.participant) === normalizeJid(sock.user?.id);
@@ -274,6 +276,7 @@ export async function registerSocketEvents(
 							if (stats === null) {
 								Commands.exists(command);
 							} else {
+								Commands.exigir(userId, "chat:estadisticas.usar");
 								await enviarMensaje(sock, replyJid, { text: stats }, { quoted: msg });
 							}
 						}

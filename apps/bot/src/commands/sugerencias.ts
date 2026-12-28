@@ -1,12 +1,9 @@
 import { listarSugerencias } from '@top/core';
-import { Commands } from '../classes';
 import DatabaseManager from '../db/database';
 
 /** Solo las abiertas: las aceptadas y rechazadas quedan en la web. */
-export function sugerenciasCommand(userId: string): string {
-	const abiertas = listarSugerencias(DatabaseManager.getInstance().getDB(), Commands.actor(userId)).filter(
-		(s) => s.estado === 'pendiente'
-	);
+export function sugerenciasCommand(): string {
+	const abiertas = listarSugerencias(DatabaseManager.getInstance().getDB()).filter((s) => s.estado === 'pendiente');
 	if (abiertas.length === 0) {
 		return '📭 No hay sugerencias abiertas.';
 	}

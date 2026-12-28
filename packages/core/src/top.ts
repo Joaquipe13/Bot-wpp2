@@ -1,6 +1,8 @@
 import type { TipoEvento } from './calendario';
 import type { Db } from './db';
 import { diaDeSemana, sumarDias, type Fecha } from './fechas';
+import { toperosConHorario } from './horarios';
+import { ErrorDeNegocio } from './permisos';
 
 /**
  * Lo que se calcula a partir de los tops diarios, los finales y el calendario: tablas,
@@ -86,15 +88,20 @@ export interface Tablas<F> {
 }
 
 const SIN_LIMITE = '9999-12-31';
-type Tramo = Pick<Torneo, 'desde' | 'cierre'>;
+type Tramo = Pick<Torneo, 'anio' | 'desde' | 'cierre'>;
 
 function ordenar<F extends { nombre: string; puntos: number }>(filas: F[]): Array<F & { puesto: number }> {
 	const orden = [...filas].sort((a, b) => b.puntos - a.puntos || a.nombre.localeCompare(b.nombre, 'es'));
 	return orden.map((f) => ({ ...f, puesto: orden.findIndex((o) => o.puntos === f.puntos) + 1 }));
 }
 
-/** Los que compiten: quienes entraron a algún top o rindieron en ese tramo. */
-function participantes(db: Db, { desde, cierre }: Tramo): Array<{ id: number; nombre: string }> {
+/**
+ * Los que compiten: quienes cargaron su horario ese año. Si nadie lo cargó, los que entraron a
+ * algún top o rindieron en ese tramo.
+ */
+function participantes(db: Db, { anio, desde, cierre }: Tramo): Array<{ id: number; nombre: string }> {
+	const conHorario = toperosConHorario(db, anio);
+	if (conHorario.length) return conHorario;
 	return db
 		.prepare(
 			`SELECT id, name AS nombre FROM toperos WHERE
@@ -105,7 +112,8 @@ function participantes(db: Db, { desde, cierre }: Tramo): Array<{ id: number; no
 		.all({ desde, hasta: cierre ?? SIN_LIMITE }) as Array<{ id: number; nombre: string }>;
 }
 
-function filasAntipala(db: Db, { desde, cierre }: Tramo, quienes = participantes(db, { desde, cierre })) {
+function filasAntipala(db: Db, tramo: Tramo, quienes = participantes(db, tramo)) {
+	const { desde, cierre } = tramo;
 	const tops = db.prepare(
 		`SELECT COALESCE(SUM(p.points), 0) AS puntosTop, COUNT(DISTINCT d.id) AS diasEnTop,
 			COUNT(CASE WHEN p.posicion = 1 THEN 1 END) AS vecesPrimero
@@ -117,15 +125,16 @@ function filasAntipala(db: Db, { desde, cierre }: Tramo, quienes = participantes
 		.pluck();
 	return ordenar(
 		quienes.map(({ id, nombre }) => {
-			const tramo = { id, desde, hasta: cierre ?? SIN_LIMITE };
-			const t = tops.get(tramo) as Pick<FilaAntipala, 'puntosTop' | 'diasEnTop' | 'vecesPrimero'>;
-			const puntosPala = pala.get(tramo) as number;
+			const datos = { id, desde, hasta: cierre ?? SIN_LIMITE };
+			const t = tops.get(datos) as Pick<FilaAntipala, 'puntosTop' | 'diasEnTop' | 'vecesPrimero'>;
+			const puntosPala = pala.get(datos) as number;
 			return { nombre, ...t, puntosPala, puntos: t.puntosTop - puntosPala };
 		})
 	);
 }
 
-function filasPala(db: Db, { desde, cierre }: Tramo, quienes = participantes(db, { desde, cierre })): FilaPala[] {
+function filasPala(db: Db, tramo: Tramo, quienes = participantes(db, tramo)): FilaPala[] {
+	const { desde, cierre } = tramo;
 	const consulta = db.prepare(
 		`SELECT COUNT(*) AS rendidos, COALESCE(SUM(points), 0) AS puntos, COUNT(CASE points WHEN 3 THEN 1 END) AS seisSiete,
 			COUNT(CASE points WHEN 4 THEN 1 END) AS ochoNueve, COUNT(CASE points WHEN 5 THEN 1 END) AS diez
@@ -141,7 +150,7 @@ function filasPala(db: Db, { desde, cierre }: Tramo, quienes = participantes(db,
 
 /** Desde el principio del primer torneo del año hasta el cierre del último. */
 function tramoAnual(torneos: Torneo[]): Tramo | null {
-	return torneos.length ? { desde: torneos[0]!.desde, cierre: torneos.at(-1)!.cierre } : null;
+	return torneos.length ? { anio: torneos[0]!.anio, desde: torneos[0]!.desde, cierre: torneos.at(-1)!.cierre } : null;
 }
 
 function porTorneo<F>(db: Db, anio: number, hoy: Fecha, armar: (tramo: Tramo, quienes: ReturnType<typeof participantes>) => F[]): Tablas<F> {
@@ -185,7 +194,19 @@ export function finalesDelAnio(db: Db, anio: number, hoy: Fecha): FinalRendido[]
 			WHERE f.date_top BETWEEN ? AND ? ORDER BY f.date_top, f.id`
 		)
 		.all(tramo.desde, tramo.cierre ?? SIN_LIMITE) as Array<Omit<FinalRendido, 'fechaEstimada'> & { fechaEstimada: number }>;
-	return filas.map((f) => ({ ...f, fechaEstimada: f.fechaEstimada === 1 }));
+	const compiten = new Set(participantes(db, tramo).map((p) => p.nombre));
+	return filas.filter((f) => compiten.has(f.nombre)).map((f) => ({ ...f, fechaEstimada: f.fechaEstimada === 1 }));
+}
+
+/** Para no cargarle un top o un final a alguien que no va a figurar en la tabla. */
+export function exigirParticipantes(db: Db, quienes: Array<{ id: number; nombre: string }>, fecha: Fecha): void {
+	const torneo = listarTorneos(db, fecha).filter((t) => t.desde <= fecha).pop();
+	const conHorario = torneo ? toperosConHorario(db, torneo.anio) : [];
+	const afuera = quienes.filter((q) => !conHorario.some((c) => c.id === q.id)).map((q) => q.nombre);
+	if (!conHorario.length || !afuera.length) return;
+	throw new ErrorDeNegocio(
+		`${afuera.join(', ')} no ${afuera.length === 1 ? 'participa' : 'participan'} del top ${torneo!.anio}: falta cargar el horario en la web.`
+	);
 }
 
 export interface DiaCalendario {

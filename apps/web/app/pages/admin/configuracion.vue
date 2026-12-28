@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ permiso: 'config.ver' });
+definePageMeta({ permiso: 'web:configuracion.ver' });
 
 const { puede } = useYo();
 const { data } = await useFetch('/api/config');
@@ -24,7 +24,7 @@ async function guardar() {
 	<section>
 		<h1>Configuración</h1>
 		<form v-if="data" class="opciones" @submit.prevent="guardar" @input="estado = ''">
-			<fieldset :disabled="!puede('config.editar') || estado === 'guardando'">
+			<fieldset :disabled="!puede('web:configuracion.editar') || estado === 'guardando'">
 				<div v-for="(o, clave) in data.opciones" :key="clave" class="opcion">
 					<label :for="clave">{{ o.titulo }}</label>
 					<input v-if="o.tipo === 'booleano'" :id="clave" v-model="valores[clave]" type="checkbox" :aria-describedby="`${clave}-ayuda`" />
@@ -48,7 +48,7 @@ async function guardar() {
 					/>
 					<p :id="`${clave}-ayuda`" class="ayuda">{{ o.ayuda }}</p>
 				</div>
-				<button v-if="puede('config.editar')">Guardar</button>
+				<button v-if="puede('web:configuracion.editar')">Guardar</button>
 			</fieldset>
 			<p role="status">{{ estado === 'guardado' ? 'Cambios guardados.' : '' }}</p>
 			<p v-if="error" class="error" role="alert">{{ error }}</p>

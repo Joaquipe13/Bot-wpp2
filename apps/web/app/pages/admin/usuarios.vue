@@ -1,19 +1,20 @@
 <script setup lang="ts">
-import type { CambiosUsuario, Rol } from '@top/core';
+import type { CambiosUsuario } from '@top/core';
 
-definePageMeta({ permiso: 'usuarios.ver' });
+definePageMeta({ permiso: 'web:usuarios.ver' });
 
 const { yo, puede } = useYo();
 const { data: usuarios, refresh: recargarUsuarios } = await useFetch('/api/usuarios');
 const { data: toperos, refresh: recargarToperos } = await useFetch('/api/toperos');
+/** Solo los que esta persona puede dar. */
+const { data: roles } = await useFetch('/api/roles', { immediate: puede('web:usuarios.roles') });
 const error = ref('');
 const nuevoTopero = ref('');
 const guardando = ref(false);
 
-const orden: Rol[] = ['owner', 'admin', 'miembro', 'invitado'];
-const nivel = (rol: Rol) => orden.indexOf(rol);
 type Fila = NonNullable<typeof usuarios.value>[number];
-const editable = (u: Fila) => puede('usuarios.gestionar') && nivel(yo.value!.rol) < nivel(u.rol);
+/** Solo se toca a quien tiene un rol de menor jerarquía. */
+const debajo = (u: Fila) => yo.value!.rol.orden < u.rol.orden;
 const toperosPara = (u: Fila) => toperos.value?.filter((t) => t.usuarioId === null || t.usuarioId === u.id) ?? [];
 
 async function ejecutar(accion: () => Promise<unknown>) {
@@ -59,24 +60,24 @@ const valor = (e: Event) => (e.target as HTMLSelectElement).value;
 					</tr>
 				</thead>
 				<tbody>
-					<tr v-for="u in usuarios" :key="`${u.id}-${u.rol}-${u.topero?.id}`">
+					<tr v-for="u in usuarios" :key="`${u.id}-${u.rol.id}-${u.topero?.id}`">
 						<td>{{ u.nombre }}<span v-if="u.id === yo?.id" class="ayuda"> (vos)</span></td>
 						<td>{{ u.telefono ?? '—' }}</td>
 						<td>
 							<select
-								v-if="editable(u) && puede('usuarios.roles')"
-								:value="u.rol"
+								v-if="debajo(u) && puede('web:usuarios.roles')"
+								:value="u.rol.id"
 								:disabled="guardando"
 								:aria-label="`Rol de ${u.nombre}`"
-								@change="cambiar(u, { rol: valor($event) as Rol })"
+								@change="cambiar(u, { rolId: Number(valor($event)) })"
 							>
-								<option v-for="r in orden.slice(1)" :key="r">{{ r }}</option>
+								<option v-for="r in roles" :key="r.id" :value="r.id">{{ r.nombre }}</option>
 							</select>
-							<template v-else>{{ u.rol }}</template>
+							<template v-else>{{ u.rol.nombre }}</template>
 						</td>
 						<td>
 							<select
-								v-if="editable(u) || (u.id === yo?.id && puede('usuarios.gestionar'))"
+								v-if="puede('web:usuarios.editar') && (debajo(u) || u.id === yo?.id)"
 								:value="u.topero?.id ?? ''"
 								:disabled="guardando"
 								:aria-label="`Topero de ${u.nombre}`"
@@ -91,17 +92,22 @@ const valor = (e: Event) => (e.target as HTMLSelectElement).value;
 							<span class="etiqueta" :class="u.baneado ? 'mal' : u.estado">{{ u.baneado ? 'baneado' : u.estado }}</span>
 						</td>
 						<td class="acciones">
-							<template v-if="editable(u)">
+							<template v-if="debajo(u) && puede('web:usuarios.estado')">
 								<button v-if="u.estado !== 'activo'" :disabled="guardando" @click="cambiar(u, { estado: 'activo' })">
 									{{ u.estado === 'pendiente' ? 'Aprobar' : 'Activar' }}
 								</button>
 								<button v-else class="discreto" :disabled="guardando" @click="cambiar(u, { estado: 'inactivo' })">
 									Desactivar
 								</button>
-								<button class="discreto" :disabled="guardando" @click="cambiar(u, { baneado: !u.baneado })">
-									{{ u.baneado ? 'Desbanear' : 'Banear' }}
-								</button>
 							</template>
+							<button
+								v-if="debajo(u) && puede('web:usuarios.banear')"
+								class="discreto"
+								:disabled="guardando"
+								@click="cambiar(u, { baneado: !u.baneado })"
+							>
+								{{ u.baneado ? 'Desbanear' : 'Banear' }}
+							</button>
 						</td>
 					</tr>
 				</tbody>
@@ -113,7 +119,7 @@ const valor = (e: Event) => (e.target as HTMLSelectElement).value;
 		<ul class="fichas">
 			<li v-for="t in toperos" :key="t.id">{{ t.nombre }}<span v-if="!t.usuarioId" class="ayuda"> sin usuario</span></li>
 		</ul>
-		<form v-if="puede('usuarios.gestionar')" class="linea" @submit.prevent="crearTopero">
+		<form v-if="puede('web:usuarios.toperos')" class="linea" @submit.prevent="crearTopero">
 			<label>Nuevo topero <input v-model="nuevoTopero" required maxlength="60" /></label>
 			<button :disabled="guardando">Crear</button>
 		</form>

@@ -5,8 +5,9 @@ import {
 	crearTopero,
 	crearUsuario,
 	ErrorDeNegocio,
-	Permiso,
-	puede,
+	PermisoChat,
+	puedeEnChat,
+	rolBase,
 	Usuario,
 } from "@top/core";
 import DatabaseManager from "../db/database";
@@ -14,29 +15,31 @@ import { toTitleCase } from "../utils/toTitleCase";
 
 export class Commands {
 	private static instance: Commands;
-	// Qué permiso pide cada comando. Los roles que lo tienen están en @top/core.
-	private static readonly commands: Record<string, Permiso> = {
-		help: "bot.usar",
-		login: "bot.usar",
-		register: "bot.usar",
-		ping: "bot.usar",
-		repo: "bot.usar",
-		sugerir: "bot.usar",
-		sugerencias: "sugerencias.gestionar",
-		chiste: "bot.usar",
-		topdiario: "bot.usar",
-		audio: "bot.usar",
-		guardar: "bot.administrar",
-		imagen: "bot.usar",
-		sticker: "bot.usar",
-		editar: "bot.administrar",
-		crear: "bot.administrar",
-		final: "bot.administrar",
-		top: "bot.usar",
-		ban: "usuarios.gestionar",
-		unban: "usuarios.gestionar",
-		admin: "usuarios.roles",
-		set: "usuarios.gestionar",
+	// Qué permisos usa cada comando; alcanza con tener uno para poder llamarlo. Los que hacen
+	// varias cosas (/guardar, /editar, /crear) controlan el de cada una en handleCommand. Vacío:
+	// lo puede usar cualquiera. Qué rol tiene cada permiso se elige en la web.
+	private static readonly commands: Record<string, PermisoChat[]> = {
+		help: [],
+		login: [],
+		register: [],
+		ping: ["chat:ping.usar"],
+		repo: ["chat:repo.usar"],
+		sugerir: ["chat:sugerir.usar"],
+		sugerencias: ["chat:sugerencias.usar"],
+		chiste: ["chat:chiste.usar"],
+		topdiario: ["chat:topdiario.ver"],
+		audio: ["chat:audio.usar"],
+		guardar: ["chat:guardar.audio", "chat:guardar.imagen", "chat:guardar.chiste"],
+		imagen: ["chat:imagen.usar"],
+		sticker: ["chat:sticker.usar"],
+		editar: ["chat:editar.audio", "chat:editar.imagen"],
+		crear: ["chat:crear.audio", "chat:crear.imagen", "chat:crear.topero"],
+		final: ["chat:final.usar"],
+		top: ["chat:top.usar"],
+		ban: ["chat:ban.usar"],
+		unban: ["chat:unban.usar"],
+		admin: ["chat:admin.usar"],
+		set: ["chat:set.usar"],
 	};
 	private static readonly aliases: Record<string, string> = {
 		a: "audio",
@@ -56,31 +59,31 @@ export class Commands {
 		ping: "/ping — revisa si el bot está vivo.",
 		repo: "/repo — muestra el link al repositorio del bot y cómo contribuir.",
 		sugerir: "/sugerir [sugerencia] — mandá una idea o sugerencia. La respuesta se ve en la web, en Sugerencias.",
-		sugerencias: "/sugerencias — (admin) lista las sugerencias abiertas, de WhatsApp y de la web. Se responden desde la web.",
-		chiste: "/chiste — manda un chiste al azar.\n/guardar chiste [texto] — (admin) agrega un chiste nuevo.",
+		sugerencias: "/sugerencias — lista las sugerencias abiertas, de WhatsApp y de la web. Se responden desde la web.",
+		chiste: "/chiste — manda un chiste al azar.\n/guardar chiste [texto] — agrega un chiste nuevo.",
 		topdiario: "/topdiario — muestra los últimos 10 tops diarios.",
 		audio: "/audio [carpeta] [nombre] — manda un audio.\nSin nada: uno al azar. Con carpeta: al azar de esa carpeta. Con carpeta y nombre: ese audio puntual.\nUsá /help audio para ver las carpetas.",
 		guardar:
-			"/guardar [carpeta] [nombre] — (admin) respondiendo un audio, lo guarda.\n" +
-			"/guardar [carpeta] [nombre] — (admin) respondiendo una imagen, la guarda (nombre opcional).\n" +
-			"/guardar chiste [texto] — (admin) guarda un chiste nuevo.",
+			"/guardar [carpeta] [nombre] — respondiendo un audio, lo guarda.\n" +
+			"/guardar [carpeta] [nombre] — respondiendo una imagen, la guarda (nombre opcional).\n" +
+			"/guardar chiste [texto] — guarda un chiste nuevo.",
 		imagen: "/imagen [carpeta] [nombre] — manda una imagen.\nSin nada: una al azar. Con carpeta: al azar de esa carpeta. Con carpeta y nombre: esa imagen puntual.\nUsá /help imagen para ver las carpetas.",
 		sticker:
 			"/s — respondiendo una foto o un video (o como texto al mandarlo), lo convierte en sticker.\n" +
 			"Los videos se cortan a los 6 segundos y conservan el sonido.",
 		editar:
-			"/editar audio [carpeta] [nombre_viejo] [nombre_nuevo] — (admin) renombra un audio.\n" +
-			"/editar imagen [carpeta] [nombre_viejo] [nombre_nuevo] — (admin) renombra una imagen.",
+			"/editar audio [carpeta] [nombre_viejo] [nombre_nuevo] — renombra un audio.\n" +
+			"/editar imagen [carpeta] [nombre_viejo] [nombre_nuevo] — renombra una imagen.",
 		crear:
-			"/crear audio [nombre_carpeta] — (admin) crea una carpeta de audios.\n" +
-			"/crear imagen [nombre_carpeta] — (admin) crea una carpeta de imágenes.\n" +
-			"/crear topero [nombre] [@contacto opcional] — (admin) crea un topero, opcionalmente vinculado a un número.",
-		final: "/final [nombre] materia:[texto] nota:[número] fecha:dd/mm/aaaa — (admin) carga un final rendido.",
+			"/crear audio [nombre_carpeta] — crea una carpeta de audios.\n" +
+			"/crear imagen [nombre_carpeta] — crea una carpeta de imágenes.\n" +
+			"/crear topero [nombre] [@contacto opcional] — crea un topero, opcionalmente vinculado a un número.",
+		final: "/final [nombre] materia:[texto] nota:[número] fecha:dd/mm/aaaa — carga un final rendido.",
 		top: "/top [AAAA-C] — muestra el ranking del Top Antipala.\nSin nada: el período actual. Ejemplo: /top 2026-1",
-		ban: "/ban @contacto — (admin) banea a un contacto; no puede usar el bot hasta que lo desbaneen.",
-		unban: "/unban @contacto — (admin) desbanea a un contacto.",
-		admin: "/admin @contacto — (owner) da rol de admin a un contacto.\n/admin remove @contacto — (owner) le quita el rol de admin.",
-		set: "/set [nombre_topero] @contacto — (admin) vincula un número de teléfono a un topero que ya existe.",
+		ban: "/ban @contacto — banea a un contacto; no puede usar el bot hasta que lo desbaneen.",
+		unban: "/unban @contacto — desbanea a un contacto.",
+		admin: "/admin @contacto — da rol de admin a un contacto.\n/admin remove @contacto — le quita el rol de admin.",
+		set: "/set [nombre_topero] @contacto — vincula un número de teléfono a un topero que ya existe.",
 	};
 	// Dueños fijos del bot, definidos en código para que siempre haya alguien capaz
 	// de otorgar el primer admin aunque la base esté vacía.
@@ -97,7 +100,7 @@ export class Commands {
 	}
 
 	public static resolveAlias(cmd: string): string {
-		return Commands.aliases[cmd] || cmd;
+		return Object.entries(Commands.aliases).find(([corto]) => corto === cmd)?.[1] ?? cmd;
 	}
 
 	private static db() {
@@ -138,7 +141,10 @@ export class Commands {
 		const db = Commands.db();
 		for (const [jid, nombre] of Object.entries(Commands.owners)) {
 			const usuario = Commands.usuario(jid) ?? crearUsuario(db, { jid, nombre, rol: "owner", estado: "activo" });
-			db.prepare("UPDATE usuarios SET rol = 'owner', estado = 'activo', baneado_hasta = NULL WHERE id = ?").run(usuario.id);
+			db.prepare("UPDATE usuarios SET rol_id = ?, estado = 'activo', baneado_hasta = NULL WHERE id = ?").run(
+				rolBase(db, "owner").id,
+				usuario.id
+			);
 			if (usuario.topero) continue;
 			const topero = buscarToperoPorNombre(db, nombre) ?? crearTopero(db, nombre);
 			if (topero.usuarioId === null) asignarTopero(db, usuario.id, topero.id);
@@ -150,7 +156,7 @@ export class Commands {
 	}
 
 	public static isRegistered(cmd: string): boolean {
-		return cmd in Commands.commands;
+		return Object.keys(Commands.commands).includes(cmd);
 	}
 
 	public static exists(cmd: string): boolean {
@@ -158,31 +164,32 @@ export class Commands {
 		throw new Error(`El comando '/${cmd}' no existe.\n\nUse '/help' para ver la lista de comandos disponibles.`);
 	}
 
-	// Quien no está registrado (o espera aprobación) solo tiene lo básico; si ni
-	// siquiera eso, events.ts no le responde.
-	private static tienePermiso(userId: string, permiso: Permiso): boolean {
-		const usuario = Commands.usuario(userId);
-		return permiso === "bot.usar" || (usuario !== null && puede(usuario, permiso));
+	public static tienePermiso(userId: string, permiso: PermisoChat): boolean {
+		return puedeEnChat(Commands.db(), Commands.usuario(userId), permiso);
 	}
 
-	public static exigirPermiso(userId: string, cmd: string): void {
-		if (!Commands.tienePermiso(userId, Commands.commands[cmd])) {
-			throw new Error(`No tienes permisos para ejecutar el comando ${cmd}.\n\nUse '/help' para ver la lista de comandos disponibles.`);
-		}
+	/** Para lo que no es un comando entero: una parte de /guardar, cargar el top del día… */
+	public static exigir(userId: string, permiso: PermisoChat): void {
+		if (!Commands.tienePermiso(userId, permiso)) throw new Error("❌ No tenés permiso para hacer eso.");
 	}
 
-	public static exigirCargarTop(userId: string): void {
-		if (!Commands.tienePermiso(userId, "bot.administrar")) {
-			throw new Error("No tenés permisos para cargar el top del día.");
+	private static puedeUsar(userId: string, cmd: string): boolean {
+		const permisos = Commands.commands[cmd];
+		return permisos.length === 0 || permisos.some((permiso) => Commands.tienePermiso(userId, permiso));
+	}
+
+	public static exigirComando(userId: string, cmd: string): void {
+		if (!Commands.puedeUsar(userId, cmd)) {
+			throw new Error(`No tenés permiso para usar /${cmd}.\n\nUsá /help para ver los comandos que tenés disponibles.`);
 		}
 	}
 
 	public help(userId: string): string {
 		return (
 			"Comandos disponibles:\n\n" +
-			Object.entries(Commands.commands)
-				.filter(([, permiso]) => Commands.tienePermiso(userId, permiso))
-				.map(([cmd]) => `/${cmd}`)
+			Object.keys(Commands.commands)
+				.filter((cmd) => Commands.puedeUsar(userId, cmd))
+				.map((cmd) => `/${cmd}`)
 				.join(", ")
 		);
 	}

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TipoEvento } from '@top/core';
 
-definePageMeta({ permiso: 'top.ver' });
+definePageMeta({ permiso: 'web:calendario.ver' });
 
 const TIPOS: Record<TipoEvento, string> = {
 	cuatrimestre: 'Cuatrimestre',
@@ -103,13 +103,13 @@ function borrar(e: { id: number; tipo: TipoEvento; desde: string }) {
 					<strong>{{ TIPOS[e.tipo] }}</strong><template v-if="e.descripcion"> · {{ e.descripcion }}</template><br />
 					<span class="ayuda">{{ fechaCorta(e.desde) }}<template v-if="e.hasta !== e.desde"> al {{ fechaCorta(e.hasta) }}</template></span>
 				</span>
-				<button v-if="puede('calendario.gestionar')" class="discreto" :disabled="guardando" @click="borrar(e)">Borrar</button>
+				<button v-if="puede('web:calendario.borrar')" class="discreto" :disabled="guardando" @click="borrar(e)">Borrar</button>
 			</li>
 		</ul>
 		</details>
 		<p v-else>Todavía no hay nada cargado en {{ anio }}.</p>
 
-		<template v-if="puede('calendario.gestionar')">
+		<template v-if="puede('web:calendario.crear')">
 			<h2>Agregar</h2>
 			<form class="linea" @submit.prevent="crear">
 				<label>Tipo

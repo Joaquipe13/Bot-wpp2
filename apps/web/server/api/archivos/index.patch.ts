@@ -10,7 +10,7 @@ const Datos = z.strictObject({
 	carpeta: z.string().max(200).optional(),
 });
 
-export default endpoint('archivos.gestionar', async (event, { db, usuario }) => {
+export default endpoint('web:archivos.editar', async (event, { db, usuario }) => {
 	const { ruta, nombre, carpeta } = Datos.parse(await readBody(event));
 	const esCarpeta = ruta.split('/').length === 2;
 	const extension = esCarpeta ? '' : path.posix.extname(ruta);

@@ -13,7 +13,8 @@ El bot y la web son dos contenedores que usan la misma base SQLite (`data/data.d
 ## Dónde va cada cosa
 
 - **Cambios en la base:** agregar una migración al final de `packages/core/src/db.ts`. Nunca editar una ya desplegada.
-- **Permisos:** roles y permisos en `packages/core/src/permisos.ts`. Cada endpoint declara el suyo con `endpoint('usuarios.ver', ...)` y cada comando en `apps/bot/src/classes/commands.ts`.
+- **Permisos:** cada uno es una acción sobre una pantalla (`web:usuarios.banear`) o sobre un comando (`chat:guardar.audio`). Los que existen se declaran en `CATALOGO`, en `packages/core/src/permisos.ts`. Los pide cada endpoint con `endpoint('web:usuarios.ver', ...)` y cada comando en `apps/bot/src/classes/commands.ts`. Qué rol tiene cada uno está en la base (`roles`, `permisos` y `rol_permisos`) y se elige en la web.
+- **Permiso nuevo:** agregarlo a `CATALOGO` con los roles que lo tienen de entrada (`para`). Aparece solo en la base y en la pantalla, sin tocar lo ya elegido. Los roles creados por el owner arrancan sin él. Para sacar uno, quitarlo de ahí y borrarlo de la tabla `permisos` con una migración.
 - **Reglas del top:** `packages/core/src/calcularTop.ts`.
 - **Audios, imágenes y stickers (Drive y disco):** `packages/core/src/archivos/`.
 - **Opciones de configuración:** `packages/core/src/config.ts`. La pantalla se arma sola a partir de ahí.

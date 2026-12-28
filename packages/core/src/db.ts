@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { sincronizarPermisos } from './permisos';
 
 export type Db = Database.Database;
 
@@ -200,6 +201,34 @@ const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 		topero_id INTEGER NOT NULL REFERENCES toperos(id)
 	);
 	`,
+	// 10: roles y permisos en la base. `clave` identifica a los roles que usa el código, así se
+	// pueden renombrar. La tabla permisos la completa sincronizarPermisos().
+	`
+	CREATE TABLE roles (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		clave TEXT UNIQUE,
+		nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
+		orden INTEGER NOT NULL
+	);
+	INSERT INTO roles (clave, nombre, orden)
+		VALUES ('owner', 'Owner', 0), ('admin', 'Admin', 1), ('miembro', 'Miembro', 2), ('invitado', 'Invitado', 3);
+	CREATE TABLE permisos (
+		clave TEXT PRIMARY KEY,
+		ambito TEXT NOT NULL CHECK (ambito IN ('web', 'chat')),
+		recurso TEXT NOT NULL,
+		accion TEXT NOT NULL,
+		UNIQUE (ambito, recurso, accion)
+	);
+	CREATE TABLE rol_permisos (
+		rol_id INTEGER NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+		permiso TEXT NOT NULL REFERENCES permisos(clave) ON DELETE CASCADE,
+		PRIMARY KEY (rol_id, permiso)
+	) WITHOUT ROWID;
+	ALTER TABLE usuarios ADD COLUMN rol_id INTEGER REFERENCES roles(id);
+	UPDATE usuarios SET rol_id = (SELECT r.id FROM roles r WHERE r.clave = usuarios.rol);
+	ALTER TABLE usuarios DROP COLUMN rol;
+	CREATE INDEX idx_usuarios_rol ON usuarios(rol_id);
+	`,
 ];
 
 export function migrar(db: Db): void {
@@ -215,6 +244,7 @@ export function migrar(db: Db): void {
 			else migracion(db);
 			db.pragma(`user_version = ${i + 1}`);
 		});
+		sincronizarPermisos(db);
 	}).immediate();
 }
 

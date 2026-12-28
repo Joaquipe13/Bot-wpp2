@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomInt } from 'crypto';
 import { hashearClave, verificarClave } from './claves';
 import { auditar, type Db } from './db';
 import { ErrorDeNegocio } from './permisos';
+import { rolBase } from './roles';
 import { normalizar } from './texto';
 import { buscarUsuario, crearUsuario, exigirNombreLibre, tieneNombre, type Usuario } from './usuarios';
 
@@ -170,10 +171,10 @@ export async function registrar(db: Db, secreto: string, datos: { nombre: string
 		if (existente?.tieneClave) throw new ErrorDeNegocio('Ese número ya tiene un usuario. Iniciá sesión.', 409);
 
 		const nombre = exigirNombreLibre(db, datos.nombre, existente?.id ?? null);
-		const { id } = existente ?? crearUsuario(db, { jid: fila.jid, nombre });
+		const { id, rol, estado } = existente ?? crearUsuario(db, { jid: fila.jid, nombre });
 		// El bot deja como invitado a quien no conoce; al registrarse pasa a ser uno más.
-		const rol = existente?.rol === 'invitado' && existente.estado === 'pendiente' ? 'miembro' : (existente?.rol ?? 'miembro');
-		db.prepare('UPDATE usuarios SET nombre = ?, rol = ?, clave_hash = ? WHERE id = ?').run(nombre, rol, claveHash, id);
+		const rolId = rol.clave === 'invitado' && estado === 'pendiente' ? rolBase(db, 'miembro').id : rol.id;
+		db.prepare('UPDATE usuarios SET nombre = ?, rol_id = ?, clave_hash = ? WHERE id = ?').run(nombre, rolId, claveHash, id);
 		guardarTelefono(db, id, fila.telefono);
 		db.prepare('DELETE FROM codigos_login WHERE jid = ?').run(fila.jid);
 		auditar(db, id, 'usuarios.registrar', { nombre });

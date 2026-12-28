@@ -9,7 +9,7 @@ const db = abrirBase(ruta);
 const CLAVE = 'desarrollo';
 hashearClave(CLAVE).then((hash) => {
 	const usuario = buscarUsuario(db, { jid: 'dev' }) ?? crearUsuario(db, { jid: 'dev', nombre: 'Desarrollo' });
-	db.prepare("UPDATE usuarios SET rol = 'owner', estado = 'activo', clave_hash = ? WHERE id = ?").run(hash, usuario.id);
+	db.prepare("UPDATE usuarios SET rol_id = (SELECT id FROM roles WHERE clave = 'owner'), estado = 'activo', clave_hash = ? WHERE id = ?").run(hash, usuario.id);
 	db.close();
 	console.log(`Listo. Nombre: ${usuario.nombre}, contraseña: ${CLAVE}`);
 });

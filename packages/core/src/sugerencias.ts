@@ -1,5 +1,5 @@
 import { auditar, type Db } from './db';
-import { ErrorDeNegocio, exigir } from './permisos';
+import { ErrorDeNegocio } from './permisos';
 import type { Usuario } from './usuarios';
 
 export const ESTADOS_SUGERENCIA = ['pendiente', 'aceptada', 'rechazada'] as const;
@@ -51,8 +51,7 @@ export function misSugerencias(db: Db, usuario: Usuario): Sugerencia[] {
 	return db.prepare(`${SELECT} WHERE s.user_id = ? ORDER BY s.id DESC`).all(usuario.jid).map(desdeFila);
 }
 
-export function listarSugerencias(db: Db, actor: Usuario): Sugerencia[] {
-	exigir(actor, 'sugerencias.gestionar');
+export function listarSugerencias(db: Db): Sugerencia[] {
 	return db.prepare(`${SELECT} ORDER BY s.id DESC`).all().map(desdeFila);
 }
 
@@ -63,7 +62,6 @@ export function responderSugerencia(
 	id: number,
 	datos: { estado?: EstadoSugerencia; respuesta: string }
 ): void {
-	exigir(actor, 'sugerencias.gestionar');
 	const respuesta = limpiar(datos.respuesta) || null;
 	if (!datos.estado && !respuesta) throw new ErrorDeNegocio('Escribí la respuesta.');
 	db.transaction(() => {

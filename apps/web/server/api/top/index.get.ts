@@ -6,7 +6,7 @@ import { z } from 'zod';
 const Anio = z.coerce.number().int().min(2000).max(2100).optional();
 
 /** Todo lo de un año: tablas, finales, evolución y estadísticas. Sin año, el actual. */
-export default endpoint('top.ver', (event, { db }) => {
+export default endpoint('web:top.ver', (event, { db }) => {
 	const hoy = fechaDe(new Date());
 	const torneos = listarTorneos(db, hoy).filter((t) => t.desde <= hoy);
 	const anios = [...new Set(torneos.map((t) => t.anio))];

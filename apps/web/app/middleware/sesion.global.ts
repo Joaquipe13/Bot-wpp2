@@ -1,8 +1,6 @@
-import type { Permiso } from '@top/core';
-
 declare module '#app' {
 	interface PageMeta {
-		permiso?: Permiso;
+		permiso?: AccesoPagina;
 	}
 }
 
@@ -11,5 +9,5 @@ export default defineNuxtRouteMiddleware(async (to) => {
 	if (yo.value === undefined) await cargar();
 	if (to.path === '/login' || to.path === '/registro') return yo.value ? navigateTo('/') : undefined;
 	if (!yo.value) return navigateTo('/login');
-	if (to.meta.permiso && !puede(to.meta.permiso as Permiso)) return navigateTo('/');
+	if (to.meta.permiso && !puede(to.meta.permiso as AccesoPagina)) return navigateTo('/');
 });

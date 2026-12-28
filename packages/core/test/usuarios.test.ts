@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import Database from 'better-sqlite3';
 import {
 	abrirBase, asignarTopero, banearHasta, buscarUsuario, crearTopero, crearUsuario,
-	estaBaneado, guardarConfig, leerConfig, LimiteComandos, listarToperos, listarUsuarios, modificarUsuario, puede,
+	estaBaneado, guardarConfig, leerConfig, LimiteComandos, listarToperos, modificarUsuario, rolBase,
 } from '../src';
 
 function preparar() {
@@ -30,7 +30,7 @@ test('migra una base vieja del bot sin perder datos', () => {
 
 	const db = abrirBase(ruta);
 	const ana = buscarUsuario(db, { jid: '111' })!;
-	assert.deepEqual([ana.rol, ana.estado, ana.topero?.nombre], ['admin', 'activo', 'Ana']);
+	assert.deepEqual([ana.rol.clave, ana.estado, ana.topero?.nombre], ['admin', 'activo', 'Ana']);
 	assert.ok(estaBaneado(buscarUsuario(db, { jid: '222' })!));
 	assert.deepEqual(listarToperos(db).map((t) => t.nombre), ['Ana', 'Beto']);
 	assert.equal(db.prepare('SELECT COUNT(*) FROM finales').pluck().get(), 1);
@@ -51,28 +51,17 @@ test('migra una base de las primeras, con toperos sin número ni rol', () => {
 	fs.rmSync(dir, { recursive: true });
 });
 
-test('permisos: según el rol, y ninguno si no está activo', () => {
-	const { crear, admin, miembro } = preparar();
-	assert.ok(puede(admin, 'usuarios.gestionar') && !puede(admin, 'usuarios.roles'));
-	assert.ok(puede(miembro, 'encuestas.votar') && !puede(miembro, 'usuarios.ver'));
-	assert.ok(!puede(crear('nuevo', 'admin', 'pendiente'), 'bot.usar'));
-});
-
-test('un miembro no gestiona usuarios ni configuración', () => {
-	const { db, miembro, admin } = preparar();
-	assert.throws(() => listarUsuarios(db, miembro), /permiso/);
-	assert.throws(() => modificarUsuario(db, miembro, admin.id, { baneado: true }), /permiso/);
-	assert.throws(() => guardarConfig(db, miembro, { soloRegistrados: true }), /permiso/);
-});
-
-test('un admin no escala privilegios ni toca a pares o al owner', () => {
+test('nadie escala privilegios ni toca a pares o al owner', () => {
 	const { db, crear, owner, admin, miembro } = preparar();
-	assert.throws(() => modificarUsuario(db, admin, miembro.id, { rol: 'admin' }), /permiso/);
-	assert.throws(() => modificarUsuario(db, admin, admin.id, { rol: 'owner' }), /propio/);
+	const [rolOwner, rolAdmin] = [rolBase(db, 'owner').id, rolBase(db, 'admin').id];
+	assert.throws(() => modificarUsuario(db, admin, miembro.id, { rolId: rolAdmin }), /menor jerarquía/);
+	assert.throws(() => modificarUsuario(db, admin, admin.id, { rolId: rolOwner }), /propio/);
 	assert.throws(() => modificarUsuario(db, admin, owner.id, { baneado: true }), /superior/);
 	assert.throws(() => modificarUsuario(db, admin, crear('otro', 'admin').id, { estado: 'inactivo' }), /superior/);
-	assert.throws(() => modificarUsuario(db, owner, miembro.id, { rol: 'owner' }), /owner/);
-	assert.equal(modificarUsuario(db, owner, miembro.id, { rol: 'admin' }).rol, 'admin');
+	assert.throws(() => modificarUsuario(db, owner, miembro.id, { rolId: rolOwner }), /owner/);
+	assert.throws(() => modificarUsuario(db, owner, miembro.id, { rolId: 999 }), /no existe/);
+	assert.equal(modificarUsuario(db, owner, miembro.id, { rolId: rolAdmin }).rol.clave, 'admin');
+	assert.equal(modificarUsuario(db, owner, miembro.id, { baneado: true }).rol.clave, 'miembro');
 });
 
 test('un cambio que falla no deja nada a medias', () => {

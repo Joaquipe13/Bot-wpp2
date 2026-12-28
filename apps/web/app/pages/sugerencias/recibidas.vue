@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { EstadoSugerencia } from '@top/core';
 
-definePageMeta({ permiso: 'sugerencias.gestionar' });
+definePageMeta({ permiso: 'web:recibidas.ver' });
 
 const FILTROS = { pendiente: 'Pendientes', aceptada: 'Aceptadas', rechazada: 'Rechazadas', todas: 'Todas' };
 
+const { puede } = useYo();
 const { data: sugerencias, refresh } = await useFetch('/api/sugerencias/recibidas');
 const route = useRoute();
 // En la dirección, para que recargar no lo pierda.
@@ -69,7 +70,7 @@ async function responder(estado?: EstadoSugerencia) {
 				</form>
 				<template v-else>
 					<p v-if="s.respuesta" class="texto respuesta"><strong>{{ s.respondidaPor }}:</strong> {{ s.respuesta }}</p>
-					<button class="discreto" @click="respondiendo = { id: s.id, texto: s.respuesta ?? '' }; error = ''">
+					<button v-if="puede('web:recibidas.responder')" class="discreto" @click="respondiendo = { id: s.id, texto: s.respuesta ?? '' }; error = ''">
 						{{ s.respondidaPor ? 'Cambiar respuesta' : 'Responder' }}
 					</button>
 				</template>

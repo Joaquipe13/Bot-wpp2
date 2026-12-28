@@ -9,7 +9,10 @@ Lo carga cada persona para sí misma.
 - Grilla de lunes a sábado con las horas cátedra de la facultad, de 07:15 a 00:10. Se cambian en la configuración.
 - Se puede ver el horario de los demás.
 - Cada persona marca los módulos de cada materia. Una clase son módulos seguidos de la misma materia, y sus horas salen de la cantidad de módulos.
-- Al cambiar un horario, el anterior queda guardado con sus fechas: los tops viejos no cambian.
+- Es anual, por ciclo lectivo: de marzo a febrero. En marzo se arranca sin horario y los de años anteriores quedan guardados para mirarlos.
+- Se carga el del ciclo actual; cuando termina el segundo cuatrimestre, el del que viene.
+- Quien no cargó su horario en un año no participa del top: no figura en las tablas de ese año ni se le puede cargar un top o un final. Mientras nadie lo haya cargado, no se controla.
+- Dentro del año, al cambiar un horario el anterior queda guardado con sus fechas: los tops viejos no cambian.
 - Dejar una materia la saca del horario desde esa fecha.
 
 ## 2. Calendario anual (hecho)
@@ -23,6 +26,10 @@ Se ve por semanas, con el top de cada día. El primer cuatrimestre del año es e
 - Tablas Antipala y Pala por torneo y del año, gráficos de puntos y de puestos, y conteo de paros, mesas y días sin top.
 - Un torneo termina cuando empieza el cuatrimestre siguiente: hasta ahí cuentan los finales. Los campeones se calculan solos.
 - Los tops de 2024 a 2026 se importaron de los Excel. Sus datos están solo en la base.
+
+## Roles y permisos (hecho)
+
+El owner crea roles y elige qué puede hacer cada uno en cada pantalla de la web y con cada comando del chat. La asistencia y las encuestas van a sumar los suyos cuando se hagan.
 
 ## 3. Asistencia
 
@@ -54,5 +61,5 @@ Se publica con el dominio que trae el VPS (`dattaweb.com`). Lo comparten todos l
 ## Decidido por defecto
 
 - Si la encuesta empata, define un admin en la página.
-- El horario de la facultad, los recreos y el grupo donde se publica se eligen en la configuración.
+- El horario de la facultad y el grupo donde se publica se eligen en la configuración.
 - Los mails salen de una cuenta de Gmail del bot.

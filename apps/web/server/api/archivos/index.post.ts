@@ -5,7 +5,7 @@ const MAXIMO = 25 * 1024 * 1024;
 const Destino = z.object({ carpeta: z.string().max(200), nombre: z.string().max(300) });
 
 /** Sube un archivo, que viaja tal cual en el cuerpo. `carpeta`: "audios/<nombre>" o "memes/<nombre>". */
-export default endpoint('archivos.gestionar', async (event, { db, usuario }) => {
+export default endpoint('web:archivos.subir', async (event, { db, usuario }) => {
 	const { carpeta, nombre } = Destino.parse(getQuery(event));
 	const largo = Number(getHeader(event, 'content-length'));
 	if (!largo) throw new ErrorDeNegocio('El archivo está vacío.');

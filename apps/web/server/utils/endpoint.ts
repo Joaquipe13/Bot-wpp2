@@ -1,8 +1,8 @@
-import { ErrorDeNegocio, exigir, usuarioDeSesion, type Db, type Permiso, type Usuario } from '@top/core';
+import { ErrorDeNegocio, exigir, usuarioDeSesion, type Db, type PermisoWeb, type Usuario } from '@top/core';
 import type { EventHandlerRequest, H3Event } from 'h3';
 import { ZodError } from 'zod';
 
-type Acceso = Permiso | 'publico' | 'sesion';
+type Acceso = PermisoWeb | 'publico' | 'sesion' | 'owner';
 interface Contexto<A extends Acceso> {
 	db: Db;
 	usuario: A extends 'publico' ? Usuario | null : Usuario;
@@ -11,10 +11,11 @@ interface Contexto<A extends Acceso> {
 /**
  * Envuelve cada endpoint y declara quién puede usarlo, como un decorador:
  *
- *   export default endpoint('usuarios.ver', (event, { db, usuario }) => ...)
+ *   export default endpoint('web:usuarios.ver', (event, { db, usuario }) => ...)
  *
  * 'publico' no pide nada, 'sesion' pide haber iniciado sesión (aunque el usuario siga
- * pendiente) y cualquier otro valor es un permiso de @top/core.
+ * pendiente), 'owner' es solo para el owner y cualquier otro valor es un permiso de la web.
+ * El control se hace acá: las funciones de @top/core las usa también el bot, que tiene los suyos.
  */
 export function endpoint<A extends Acceso, R>(
 	acceso: A,
@@ -27,7 +28,9 @@ export function endpoint<A extends Acceso, R>(
 			const usuario = token ? usuarioDeSesion(db, token) : null;
 			if (acceso !== 'publico') {
 				if (!usuario) throw new ErrorDeNegocio('Iniciá sesión para continuar.', 401);
-				if (acceso !== 'sesion') exigir(usuario, acceso as Permiso);
+				if (acceso === 'owner') {
+					if (usuario.rol.clave !== 'owner') throw new ErrorDeNegocio('Eso solo lo puede hacer el owner.', 403);
+				} else if (acceso !== 'sesion') exigir(db, usuario, acceso as PermisoWeb);
 			}
 			return await manejar(event, { db, usuario } as Contexto<A>);
 		} catch (error) {

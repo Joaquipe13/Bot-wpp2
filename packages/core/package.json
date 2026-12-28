@@ -6,7 +6,7 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc",
-    "test": "node -r ts-node/register --test test/calcularTop.test.ts test/usuarios.test.ts test/horarios.test.ts test/sesiones.test.ts test/archivos.test.ts test/sugerencias.test.ts test/top.test.ts",
+    "test": "node -r ts-node/register --test test/calcularTop.test.ts test/usuarios.test.ts test/horarios.test.ts test/sesiones.test.ts test/archivos.test.ts test/sugerencias.test.ts test/top.test.ts test/roles.test.ts",
     "dev:login": "node -r ts-node/register scripts/devLogin.ts"
   },
   "dependencies": {

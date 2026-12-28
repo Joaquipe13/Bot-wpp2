@@ -10,6 +10,7 @@ export * from './fechas';
 export * from './horarios';
 export * from './limite';
 export * from './permisos';
+export * from './roles';
 export * from './sesiones';
 export * from './sugerencias';
 export * from './texto';

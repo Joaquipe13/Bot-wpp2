@@ -1,5 +1,5 @@
 import { auditar, type Db } from './db';
-import { ErrorDeNegocio, exigir } from './permisos';
+import { ErrorDeNegocio } from './permisos';
 import type { Usuario } from './usuarios';
 
 type Opcion =
@@ -117,7 +117,6 @@ export function leerConfig(db: Db): Config {
 }
 
 export function guardarConfig(db: Db, actor: Usuario, cambios: Record<string, unknown>): Config {
-	exigir(actor, 'config.editar');
 	for (const [clave, valor] of Object.entries(cambios)) {
 		if (!Object.hasOwn(OPCIONES, clave)) throw new ErrorDeNegocio(`La opción "${clave}" no existe.`);
 		const opcion = OPCIONES[clave as ClaveConfig];

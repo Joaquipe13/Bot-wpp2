@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ permiso: 'sugerencias.enviar' });
+definePageMeta({ permiso: 'web:sugerencias.enviar' });
 
 const { yo } = useYo();
 const { data: sugerencias, refresh } = await useFetch('/api/sugerencias');

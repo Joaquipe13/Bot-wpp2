@@ -16,7 +16,7 @@ test('una anónima no le muestra a nadie quién la mandó, pero su autor ve la r
 	crearSugerencia(db, '99', 'desde el chat, sin usuario', { telefono: '549341' });
 	crearUsuario(db, { nombre: '88', jid: '88', rol: 'invitado' }); // lo anotó el bot sin conocerlo
 	crearSugerencia(db, '88', 'sin nombre todavía', { telefono: '549342' });
-	const todas = listarSugerencias(db, admin);
+	const todas = listarSugerencias(db);
 	assert.deepEqual(todas.map((s) => [s.texto, s.autor]), [
 		['sin nombre todavía', '+549342'],
 		['desde el chat, sin usuario', '+549341'],
@@ -36,8 +36,6 @@ test('una anónima no le muestra a nadie quién la mandó, pero su autor ve la r
 test('responder: solo admins, con o sin decisión, y se puede cambiar', () => {
 	const { db, admin, ana } = preparar();
 	crearSugerencia(db, '2', 'idea');
-	assert.throws(() => listarSugerencias(db, ana), /permiso/);
-	assert.throws(() => responderSugerencia(db, ana, 1, { estado: 'aceptada', respuesta: '' }), /permiso/);
 	assert.throws(() => responderSugerencia(db, admin, 1, { respuesta: ' ' }), /Escribí/);
 	assert.throws(() => responderSugerencia(db, admin, 9, { respuesta: 'x' }), /no existe/);
 	const ver = () => misSugerencias(db, ana).map((s) => [s.estado, s.respuesta])[0];

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-/** Una línea por persona. Las elegidas llevan color y nombre; las demás quedan en gris. */
+/** Una línea por persona. Las que tienen lugar en la paleta llevan color y nombre; las demás quedan en gris. */
 const props = defineProps<{
 	titulo: string;
 	fechas: string[];
 	series: Array<{ nombre: string; valores: number[] }>;
-	/** Lugar en la paleta de cada persona elegida. */
+	/** Persona → lugar en la paleta (ver utils/paleta.ts). */
 	colores: Record<string, number>;
 	/** El primero va arriba: para el gráfico de puestos. */
 	invertido?: boolean;
@@ -54,7 +54,6 @@ const marcasX = computed(() => {
 	return marcas;
 });
 const trazo = (valores: number[]) => valores.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('');
-const color = (nombre: string) => (nombre in props.colores ? `var(--serie-${props.colores[nombre]! + 1})` : undefined);
 const elegidas = computed(() => props.series.filter((s) => s.nombre in props.colores));
 const grises = computed(() => props.series.filter((s) => !(s.nombre in props.colores)));
 
@@ -101,17 +100,17 @@ function tecla(e: KeyboardEvent) {
 				</g>
 				<text v-for="m in marcasX" :key="m.i" class="eje" :x="x(m.i)" :y="ALTO - 8">{{ m.texto }}</text>
 				<path v-for="s in grises" :key="s.nombre" class="fondo" :d="trazo(s.valores)" />
-				<path v-for="s in elegidas" :key="s.nombre" class="serie" :d="trazo(s.valores)" :style="{ stroke: color(s.nombre) }" />
+				<path v-for="s in elegidas" :key="s.nombre" class="serie" :d="trazo(s.valores)" :style="linea(colores[s.nombre]!)" />
 				<text v-for="n in nombres" :key="n.nombre" class="final" :x="ancho - M.derecha + 8" :y="n.y + 4">{{ n.nombre }}</text>
 				<template v-if="detalle">
 					<line class="cursor" :x1="detalle.x" :x2="detalle.x" :y1="M.arriba" :y2="ALTO - M.abajo" />
-					<circle v-for="s in elegidas" :key="s.nombre" class="punto" r="4.5" :cx="detalle.x" :cy="y(s.valores[marcado!]!)" :style="{ fill: color(s.nombre) }" />
+					<circle v-for="s in elegidas" :key="s.nombre" class="punto" r="4.5" :cx="detalle.x" :cy="y(s.valores[marcado!]!)" :style="{ fill: linea(colores[s.nombre]!).stroke }" />
 				</template>
 			</svg>
 			<div v-if="detalle" class="globo" :style="detalle.x > ancho / 2 ? { right: `${ancho - detalle.x + 12}px` } : { left: `${detalle.x + 12}px` }">
 				<strong>{{ fechaCorta(detalle.fecha) }}</strong>
 				<span v-for="f in detalle.filas" :key="f.nombre">
-					<i :style="{ background: color(f.nombre) ?? 'var(--borde)' }" /><b>{{ f.valor }}</b> {{ f.nombre }}
+					<i class="muestra" v-bind="muestra(colores[f.nombre])" /><b>{{ f.valor }}</b> {{ f.nombre }}
 				</span>
 			</div>
 		</div>

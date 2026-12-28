@@ -1,6 +1,6 @@
 <script setup lang="ts">
 definePageMeta({
-	permiso: 'archivos.gestionar',
+	permiso: 'web:archivos.ver',
 	key: 'archivos', // cambiar de sección no recarga la página
 	validate: ({ params }) => ['', 'audios', 'imagenes', 'stickers'].includes(String(params.seccion ?? '')),
 });
@@ -20,6 +20,7 @@ const seccion = computed<keyof typeof SECCIONES>(() => {
 	return seccion === 'imagenes' ? 'memes' : seccion === 'stickers' ? 'stickers' : 'audios';
 });
 
+const { puede } = useYo();
 const { data, refresh } = await useFetch('/api/archivos');
 const { data: stickers, execute: traerStickers, status: estadoStickers, error: errorStickers } = useFetch('/api/stickers', { immediate: seccion.value === 'stickers', server: false });
 
@@ -160,7 +161,7 @@ const sincronizar = () =>
 			<NuxtLink v-for="({ titulo, url: destino }, s) in SECCIONES" :key="s" :to="destino" class="boton discreto" :class="{ elegido: seccion === s }" :aria-current="seccion === s ? 'page' : undefined">
 				{{ titulo }}
 			</NuxtLink>
-			<button v-if="data?.usaDrive" class="discreto derecha" :disabled="ocupado" @click="sincronizar">Sincronizar con Drive</button>
+			<button v-if="data?.usaDrive && puede('web:archivos.sincronizar')" class="discreto derecha" :disabled="ocupado" @click="sincronizar">Sincronizar con Drive</button>
 		</div>
 
 		<p role="status">{{ aviso }}</p>
@@ -174,8 +175,8 @@ const sincronizar = () =>
 					</select>
 				</label>
 				<template v-if="actual">
-					<button class="discreto" :disabled="ocupado" @click="editar(actual.ruta, actual.nombre)">Renombrar carpeta</button>
-					<button class="discreto" :disabled="ocupado" @click="borrar(actual.ruta, `¿Borrar la carpeta ${actual.nombre} con sus ${actual.archivos.length} ${CONTENIDO[seccion]}?`)">
+					<button v-if="puede('web:archivos.editar')" class="discreto" :disabled="ocupado" @click="editar(actual.ruta, actual.nombre)">Renombrar carpeta</button>
+					<button v-if="puede('web:archivos.borrar')" class="discreto" :disabled="ocupado" @click="borrar(actual.ruta, `¿Borrar la carpeta ${actual.nombre} con sus ${actual.archivos.length} ${CONTENIDO[seccion]}?`)">
 						Borrar carpeta
 					</button>
 				</template>
@@ -185,7 +186,7 @@ const sincronizar = () =>
 				<button :disabled="ocupado">Guardar</button>
 				<button type="button" class="discreto" @click="editando = null">Cancelar</button>
 			</form>
-			<form class="linea" @submit.prevent="crearCarpeta">
+			<form v-if="puede('web:archivos.subir')" class="linea" @submit.prevent="crearCarpeta">
 				<label>Carpeta nueva <input v-model="carpetaNueva" required maxlength="80" /></label>
 				<button class="discreto" :disabled="ocupado">Crear</button>
 			</form>
@@ -193,7 +194,7 @@ const sincronizar = () =>
 
 		<template v-if="seccion !== 'stickers' && actual">
 			<div class="linea">
-				<label>
+				<label v-if="puede('web:archivos.subir')">
 					Subir {{ CONTENIDO[seccion] }} a {{ actual.nombre }}
 					<input
 						:key="seccion"
@@ -206,7 +207,7 @@ const sincronizar = () =>
 				</label>
 				<label>Buscar <input v-model="busqueda" type="search" /></label>
 			</div>
-			<p class="ayuda">
+			<p v-if="puede('web:archivos.subir')" class="ayuda">
 				{{ seccion === 'audios' ? 'mp3, m4a, ogg, wav o un video: se pasa solo a nota de voz.' : 'jpg, png o webp.' }}
 				Hasta 25 MB. El nombre del archivo es el que se usa en el comando.
 			</p>
@@ -226,9 +227,9 @@ const sincronizar = () =>
 					<span class="nombre">{{ sinExtension(a.nombre) }} <span class="ayuda">{{ peso(a.bytes) }}</span></span>
 					<audio controls preload="none" :src="url(a)" :aria-label="sinExtension(a.nombre)" />
 					<span class="acciones">
-						<button class="discreto" :disabled="ocupado" @click="editar(a.ruta, sinExtension(a.nombre))">Editar</button>
+						<button v-if="puede('web:archivos.editar')" class="discreto" :disabled="ocupado" @click="editar(a.ruta, sinExtension(a.nombre))">Editar</button>
 						<a class="boton discreto" :href="`${url(a)}&descargar`" download>Descargar</a>
-						<button class="discreto" :disabled="ocupado" @click="borrar(a.ruta, `¿Borrar ${sinExtension(a.nombre)}?`)">Borrar</button>
+						<button v-if="puede('web:archivos.borrar')" class="discreto" :disabled="ocupado" @click="borrar(a.ruta, `¿Borrar ${sinExtension(a.nombre)}?`)">Borrar</button>
 					</span>
 				</template>
 			</li>
@@ -252,9 +253,9 @@ const sincronizar = () =>
 					<template v-else>
 						<span class="nombre">{{ sinExtension(i.nombre) }} <span class="ayuda">{{ peso(i.bytes) }}</span></span>
 						<span class="acciones">
-							<button class="discreto" :disabled="ocupado" @click="editar(i.ruta, sinExtension(i.nombre))">Editar</button>
+							<button v-if="puede('web:archivos.editar')" class="discreto" :disabled="ocupado" @click="editar(i.ruta, sinExtension(i.nombre))">Editar</button>
 							<a class="boton discreto" :href="`${url(i)}&descargar`" download>Descargar</a>
-							<button class="discreto" :disabled="ocupado" @click="borrar(i.ruta, `¿Borrar ${sinExtension(i.nombre)}?`)">Borrar</button>
+							<button v-if="puede('web:archivos.borrar')" class="discreto" :disabled="ocupado" @click="borrar(i.ruta, `¿Borrar ${sinExtension(i.nombre)}?`)">Borrar</button>
 						</span>
 					</template>
 				</li>
@@ -274,7 +275,7 @@ const sincronizar = () =>
 					<span class="ayuda">{{ fechaCorta(s.creado.slice(0, 10)) }} · {{ peso(s.bytes) }}{{ s.sonido ? ' · con sonido' : '' }}</span>
 					<span class="acciones">
 						<a class="boton discreto" :href="`${urlSticker(s.nombre)}?descargar`" download>Descargar</a>
-						<button class="discreto" :disabled="ocupado" @click="borrarSticker(s.nombre)">Borrar</button>
+						<button v-if="puede('web:archivos.borrar')" class="discreto" :disabled="ocupado" @click="borrarSticker(s.nombre)">Borrar</button>
 					</span>
 				</li>
 			</ul>

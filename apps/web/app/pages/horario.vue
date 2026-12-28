@@ -1,12 +1,15 @@
 <script setup lang="ts">
-definePageMeta({ permiso: 'asistencia.cargar' });
+definePageMeta({ permiso: 'web:horario.ver' });
 
-const { yo } = useYo();
+const { yo, puede } = useYo();
 const route = useRoute();
-const de = computed(() => route.query.de);
-const { data, refresh } = await useFetch('/api/horario', { query: { de } });
+// El año, la persona y la versión están en la dirección, para que recargar no los pierda.
+const { data, refresh } = await useFetch('/api/horario', {
+	query: { anio: computed(() => route.query.anio), de: computed(() => route.query.de), desde: computed(() => route.query.desde) },
+});
 /** El de otro se mira pero no se toca. */
 const propio = computed(() => data.value?.propio ?? false);
+const editable = computed(() => (data.value?.editable ?? false) && puede('web:horario.editar'));
 
 const BORRAR = '';
 /** "dia-módulo" → materia. */
@@ -42,7 +45,7 @@ function cargar() {
 	sinGuardar.value = false;
 }
 cargar();
-watch(() => data.value?.de, cargar);
+watch(() => [data.value?.de, data.value?.anio, data.value?.version].join(), cargar);
 
 const color = (materia: string) => ({ '--tono': `${(materias.value.indexOf(materia) * 137 + 150) % 360}` });
 
@@ -121,28 +124,37 @@ onBeforeRouteUpdate(confirmarSalida);
 
 <template>
 	<section>
-		<h1>{{ propio || !data?.de ? 'Mi horario' : `Horario de ${data.toperos.find((t) => t.id === data!.de)?.nombre}` }}</h1>
+		<h1>{{ propio || !data?.de ? 'Mi horario' : `Horario de ${data.nombre}` }} {{ data?.anio }}</h1>
 		<p v-if="!yo?.topero">Todavía no tenés un topero asignado. Pedíselo a un admin para cargar tu horario.</p>
-		<nav v-if="data" class="linea filtros" aria-label="Horario de cada uno">
-			<NuxtLink v-for="t in data.toperos" :key="t.id" :to="{ query: { de: t.id } }" :aria-current="t.id === data.de ? 'page' : undefined">{{ t.nombre }}</NuxtLink>
+		<ElegirAnio v-if="data" :anio="data.anio" :anios="data.anios" />
+		<nav v-if="data && puede('web:horario.otros')" class="linea filtros" aria-label="Horario de cada uno">
+			<NuxtLink v-for="t in data.toperos" :key="t.id" :to="{ query: { anio: data.anio, de: t.id } }" :aria-current="t.id === data.de ? 'page' : undefined">{{ t.nombre }}</NuxtLink>
 		</nav>
 		<template v-if="data?.de">
-			<p v-if="!propio && !clases.length">Todavía no cargó su horario.</p>
-			<p v-if="propio" class="ayuda">
-				Elegí una materia y tocá las horas en que la cursás. Tocá de nuevo para borrar. Los cambios valen desde hoy.
+			<nav v-if="data.versiones.length > 1" class="linea filtros" aria-label="Versiones del horario">
+				<NuxtLink v-for="v in data.versiones" :key="v" :to="{ query: { anio: data.anio, de: data.de, desde: v } }" :aria-current="v === data.version ? 'page' : undefined">Desde {{ fechaCorta(v) }}</NuxtLink>
+			</nav>
+			<p v-if="!editable && !clases.length">No hay un horario cargado, así que no participa del top {{ data.anio }}.</p>
+			<p v-if="propio && data.anio < data.aCargar && puede('web:horario.editar')">
+				El horario {{ data.anio }} quedó guardado. <NuxtLink :to="{ query: { anio: data.aCargar } }">Cargar el de {{ data.aCargar }}</NuxtLink>
 			</p>
-			<p v-if="propio && descolocadas.length" class="error">
+			<p v-if="editable" class="ayuda">
+				Elegí una materia y tocá las horas en que la cursás. Tocá de nuevo para borrar.
+				{{ data.anio > data.actual ? 'Vale desde marzo.' : 'Los cambios valen desde hoy.' }}
+				Quien no carga su horario no participa del top.
+			</p>
+			<p v-if="editable && descolocadas.length" class="error">
 				Cambió el horario de la facultad y estas clases ya no coinciden. Volvé a marcarlas y guardá:
 				{{ descolocadas.map((c) => `${c.materia} (${DIAS[c.dia - 1]} ${c.inicio})`).join(', ') }}.
 			</p>
 
-			<form v-if="propio" class="linea" @submit.prevent="agregar">
+			<form v-if="editable" class="linea" @submit.prevent="agregar">
 				<label>Agregar materia <input v-model="nueva" list="materias" maxlength="60" autocomplete="off" /></label>
 				<datalist id="materias"><option v-for="m in data.materias" :key="m" :value="m" /></datalist>
 				<button class="discreto">Agregar</button>
 			</form>
 
-			<fieldset v-if="propio" class="pinceles">
+			<fieldset v-if="editable" class="pinceles">
 				<legend class="oculto">Materia para marcar</legend>
 				<label v-for="m in materias" :key="m" class="pincel materia" :style="color(m)">
 					<input v-model="pincel" type="radio" name="pincel" :value="m" />{{ m }}
@@ -150,7 +162,7 @@ onBeforeRouteUpdate(confirmarSalida);
 				<label class="pincel"><input v-model="pincel" type="radio" name="pincel" :value="BORRAR" />Borrar</label>
 			</fieldset>
 
-			<div v-if="propio || clases.length" class="tabla grilla">
+			<div v-if="editable || clases.length" class="tabla grilla">
 				<table>
 					<thead>
 						<tr>
@@ -164,7 +176,7 @@ onBeforeRouteUpdate(confirmarSalida);
 							<td v-for="(d, j) in DIAS" :key="d">
 								<button
 									type="button"
-									:disabled="!propio"
+									:disabled="!editable"
 									:class="{ materia: celdas[`${j + 1}-${i}`] }"
 									:style="celdas[`${j + 1}-${i}`] ? color(celdas[`${j + 1}-${i}`]!) : undefined"
 									:aria-label="`${d} ${m.inicio}: ${celdas[`${j + 1}-${i}`] ?? 'libre'}`"
@@ -179,13 +191,13 @@ onBeforeRouteUpdate(confirmarSalida);
 				</table>
 			</div>
 
-			<div v-if="propio" class="linea guardar">
+			<div v-if="editable" class="linea guardar">
 				<button :disabled="guardando || !sinGuardar" @click="guardar">Guardar horario</button>
 				<span role="status">{{ sinGuardar ? 'Hay cambios sin guardar.' : guardado ? 'Horario guardado.' : '' }}</span>
 			</div>
 			<p v-if="error" class="error" role="alert">{{ error }}</p>
 
-			<template v-if="propio && cursadas.length">
+			<template v-if="editable && data.anio === data.actual && cursadas.length">
 				<h2>Dejar una materia</h2>
 				<p class="ayuda">Poné el día de la primera clase que vas a faltar. Después de ese día desaparece de tu horario.</p>
 				<ul class="lista">

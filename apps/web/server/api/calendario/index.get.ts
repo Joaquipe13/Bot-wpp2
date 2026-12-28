@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 const Anio = z.coerce.number().int().min(2000).max(2100);
 
-export default endpoint('top.ver', (event, { db }) => {
+export default endpoint('web:calendario.ver', (event, { db }) => {
 	const anio = Anio.parse(getQuery(event).anio);
 	const hoy = fechaDe(new Date());
 	return {

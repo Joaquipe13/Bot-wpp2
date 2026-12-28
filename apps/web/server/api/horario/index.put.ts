@@ -12,6 +12,6 @@ const Clases = z
 	)
 	.max(200);
 
-export default endpoint('asistencia.cargar', async (event, { db, usuario }) =>
+export default endpoint('web:horario.editar', async (event, { db, usuario }) =>
 	guardarHorario(db, usuario, Clases.parse(await readBody(event)))
 );

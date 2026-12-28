@@ -1,6 +1,6 @@
 import { auditar, type Db } from './db';
 import { exigirFecha, type Fecha } from './fechas';
-import { ErrorDeNegocio, exigir } from './permisos';
+import { ErrorDeNegocio } from './permisos';
 import type { Usuario } from './usuarios';
 
 /** Calendario anual. Solo hay top dentro de un cuatrimestre y si ningún otro evento cae ese día. */
@@ -25,7 +25,6 @@ export function listarEventos(db: Db, anio: number): Evento[] {
 }
 
 export function crearEvento(db: Db, actor: Usuario, datos: DatosEvento): Evento {
-	exigir(actor, 'calendario.gestionar');
 	exigirFecha(datos.desde);
 	exigirFecha(datos.hasta);
 	const descripcion = datos.descripcion.trim();
@@ -43,7 +42,6 @@ export function crearEvento(db: Db, actor: Usuario, datos: DatosEvento): Evento 
 }
 
 export function borrarEvento(db: Db, actor: Usuario, id: number): void {
-	exigir(actor, 'calendario.gestionar');
 	db.transaction(() => {
 		const evento = db.prepare('SELECT * FROM calendario WHERE id = ?').get(id);
 		if (!evento) throw new ErrorDeNegocio('Ese evento ya no existe.', 404);

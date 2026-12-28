@@ -1,9 +1,9 @@
 import assert from 'assert/strict';
 import { test } from 'node:test';
 import {
-	abrirBase, asignarTopero, borrarEvento, buscarUsuario, clasesDelDia, crearEvento, crearTopero, crearUsuario, dejarMateria,
+	abrirBase, asignarTopero, borrarEvento, buscarUsuario, cicloACargar, cicloDe, ciclosConHorario, clasesDelDia, crearEvento, crearTopero, crearUsuario, dejarMateria,
 	diaDeSemana, esFecha, guardarConfig, guardarHorario, leerConfig, listarEventos, listarMaterias, miHorario, leerModulos,
-	motivoSinTop, sumarDias,
+	motivoSinTop, sumarDias, toperosConHorario, versionesDelCiclo,
 } from '../src';
 
 // 2027-03-15 es lunes.
@@ -111,8 +111,32 @@ test('calendario: solo hay top en cursada y sin feriado, paro, mesa ni receso', 
 	borrarEvento(db, admin, paro.id);
 	assert.equal(motivoSinTop(db, LUNES), null);
 	assert.throws(() => crearEvento(db, admin, { tipo: 'paro', desde: LUNES, hasta: '2027-03-01', descripcion: '' }), /anterior/);
-	assert.throws(() => crearEvento(db, ana, { tipo: 'paro', desde: LUNES, hasta: LUNES, descripcion: '' }), /permiso/);
 	assert.equal(listarEventos(db, 2027).length, 1);
 	assert.equal(listarEventos(db, 2028).length, 0);
 	assert.equal(leerModulos(leerConfig(db).modulos).length, 21);
+});
+
+test('cada ciclo, de marzo a febrero, tiene su horario', () => {
+	assert.deepEqual(['2027-02-28', '2027-03-01', '2027-12-31', '2028-01-10'].map(cicloDe), [2026, 2027, 2027, 2027]);
+	const { db, admin, ana, toperoId } = preparar();
+	guardarHorario(db, ana, [fisica], LUNES);
+	guardarHorario(db, ana, [algebra], '2027-08-02');
+	assert.deepEqual(versionesDelCiclo(db, toperoId, 2027), [LUNES, '2027-08-02']);
+	assert.deepEqual(materias(miHorario(db, ana, '2028-02-29')), ['Álgebra']);
+	assert.deepEqual(miHorario(db, ana, '2028-03-01'), []); // en marzo se arranca de cero
+	assert.deepEqual([toperosConHorario(db, 2027).length, toperosConHorario(db, 2028).length, toperosConHorario(db, 2026).length], [1, 0, 0]);
+
+	// Terminado el segundo cuatrimestre, lo que se carga es el del ciclo que viene.
+	const cuatri = (desde: string, hasta: string) => crearEvento(db, admin, { tipo: 'cuatrimestre', desde, hasta, descripcion: '' });
+	cuatri('2027-03-15', '2027-07-03');
+	assert.equal(cicloACargar(db, '2027-07-10'), 2027);
+	cuatri('2027-08-02', '2027-11-20');
+	assert.deepEqual([cicloACargar(db, '2027-11-20'), cicloACargar(db, '2027-11-21')], [2027, 2028]);
+	assert.deepEqual(materias(guardarHorario(db, ana, [fisica], '2028-01-10')), ['Física']);
+	assert.deepEqual(versionesDelCiclo(db, toperoId, 2028), ['2028-03-01']);
+	assert.deepEqual(materias(miHorario(db, ana, '2028-01-10')), ['Álgebra']);
+	assert.deepEqual(ciclosConHorario(db), [2027, 2028]);
+	// Guardar un horario vacío no alcanza para participar.
+	guardarHorario(db, ana, [], '2028-01-11');
+	assert.equal(toperosConHorario(db, 2028).length, 0);
 });

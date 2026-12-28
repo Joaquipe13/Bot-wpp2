@@ -1,6 +1,6 @@
 import { ErrorDeNegocio, errorDeDrive } from '@top/core';
 
-export default endpoint('archivos.gestionar', async () => {
+export default endpoint('web:archivos.sincronizar', async () => {
 	const biblioteca = useBiblioteca();
 	if (!biblioteca.usaDrive) throw new ErrorDeNegocio('Google Drive no está configurado.', 503);
 	try {

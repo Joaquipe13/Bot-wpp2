@@ -1,6 +1,6 @@
 <script setup lang="ts">
 definePageMeta({
-	permiso: 'top.ver',
+	permiso: 'web:top.ver',
 	key: 'top',
 	validate: ({ params }) => ['', 'pala', 'graficos', 'numeros'].includes(String(params.seccion ?? '')),
 });
@@ -29,25 +29,14 @@ const barras = computed(() => {
 	return filas.map((f) => ({ ...f, ancho: (Math.max(0, f.puntos) / tope) * 100 }));
 });
 
-/** Persona → lugar en la paleta. El color es de la persona mientras esté elegida. */
-const COLORES = 8;
-const colores = ref<Record<string, number>>({});
-watch(
-	[torneo, () => data.value?.anio],
-	() => (colores.value = Object.fromEntries((data.value?.antipala[torneo.value] ?? []).slice(0, 4).map((f, i) => [f.nombre, i]))),
-	{ immediate: true }
-);
+/** Lugar de cada persona en la paleta: sale de la tabla del año, así su color es el mismo en todos los torneos. */
+const lugares = computed(() => Object.fromEntries((data.value?.antipala.Anual ?? []).map((f, i) => [f.nombre, i])));
+const apagados = ref(new Set<string>());
+watch(() => data.value?.anio, () => apagados.value.clear());
 const personas = computed(() => (data.value?.antipala[torneo.value] ?? []).map((f) => f.nombre));
-const lleno = computed(() => Object.keys(colores.value).length >= COLORES);
-function alternar(nombre: string) {
-	const { [nombre]: actual, ...resto } = colores.value;
-	if (actual !== undefined) colores.value = resto;
-	else {
-		const usados = Object.values(colores.value);
-		const libre = Array.from({ length: COLORES }, (_, i) => i).find((i) => !usados.includes(i));
-		if (libre !== undefined) colores.value = { ...colores.value, [nombre]: libre };
-	}
-}
+const colores = computed(() => Object.fromEntries(Object.entries(lugares.value).filter(([nombre]) => !apagados.value.has(nombre))));
+const alternar = (nombre: string) => apagados.value.delete(nombre) || apagados.value.add(nombre);
+const alternarTodos = () => (apagados.value = new Set(apagados.value.size ? [] : personas.value));
 
 const DIAS_CLASE = DIAS.slice(0, 5);
 const porcentaje = (parte: number, total: number) => (total ? `${Math.round((parte / total) * 100)}%` : '–');
@@ -64,11 +53,13 @@ const FILAS: Array<{ titulo: string; valor: (c: Conteo) => number | string }> = 
 ];
 const sumar = (conteos: Conteo[]) =>
 	conteos.reduce((a, b) => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, v + b[k as keyof Conteo]])) as unknown as Conteo);
+/** Acá se habla de la cursada, no del torneo. */
+const CUATRIMESTRE = { Apertura: 'Primer cuatrimestre', Clausura: 'Segundo cuatrimestre' };
 const numeros = computed(() => {
 	const ts = data.value?.torneos ?? [];
 	if (!ts.length) return [];
 	return [
-		...ts.map((t) => ({ nombre: t.nombre as string, ...t.estadisticas })),
+		...ts.map((t) => ({ nombre: CUATRIMESTRE[t.nombre], ...t.estadisticas })),
 		...(ts.length > 1 ? [{ nombre: 'Anual', total: sumar(ts.map((t) => t.estadisticas.total)), porDia: DIAS_CLASE.map((_, i) => sumar(ts.map((t) => t.estadisticas.porDia[i]!))) }] : []),
 	];
 });
@@ -141,10 +132,11 @@ const NOTA = (f: { nota: number | null; puntos: number }) => f.nota ?? ({ 3: '6/
 						</ul>
 					</figure>
 					<fieldset class="pinceles">
-						<legend class="ayuda">Resaltar en los gráficos (hasta {{ COLORES }})</legend>
-						<label v-for="p in personas" :key="p" class="pincel" :style="p in colores ? { '--serie': `var(--serie-${colores[p]! + 1})` } : undefined">
-							<input type="checkbox" class="oculto" :checked="p in colores" :disabled="!(p in colores) && lleno" @change="alternar(p)" /><i class="muestra" />{{ p }}
+						<legend class="ayuda">Tocá un nombre para dejarlo en gris</legend>
+						<label v-for="p in personas" :key="p" class="pincel">
+							<input type="checkbox" class="oculto" :checked="p in colores" @change="alternar(p)" /><i class="muestra" v-bind="muestra(colores[p])" />{{ p }}
 						</label>
+						<button type="button" class="discreto" @click="alternarTodos">{{ apagados.size ? 'Ver todos' : 'Quitar todos' }}</button>
 					</fieldset>
 					<GraficoLineas titulo="Puntos acumulados" :fechas="evolucion.fechas" :series="evolucion.series.map((s) => ({ nombre: s.nombre, valores: s.puntos }))" :colores="colores" />
 					<GraficoLineas titulo="Puesto en la tabla" invertido :fechas="evolucion.fechas" :series="evolucion.series.map((s) => ({ nombre: s.nombre, valores: s.puestos }))" :colores="colores" />
