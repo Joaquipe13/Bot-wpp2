@@ -29,7 +29,7 @@ a { color: var(--acento); }
 }
 
 button, .boton { display: inline-block; font: inherit; font-weight: 600; text-decoration: none; padding: 0.5rem 0.9rem; border-radius: 6px; border: 1px solid var(--acento); background: var(--acento); color: var(--sobre-acento); cursor: pointer; }
-button.discreto { background: transparent; color: var(--texto); border-color: var(--borde); font-weight: 400; }
+button.discreto, .boton.discreto { background: transparent; color: var(--texto); border-color: var(--borde); font-weight: 400; }
 button:disabled { opacity: 0.55; cursor: default; }
 input, select { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--borde); border-radius: 6px; padding: 0.4rem 0.5rem; }
 input[type='checkbox'] { width: 1.25rem; height: 1.25rem; accent-color: var(--acento); }
@@ -55,7 +55,8 @@ tbody tr { border-top: 1px solid var(--borde); }
 .fichas { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; list-style: none; }
 .fichas li { padding: 0.25rem 0.7rem; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); }
 .linea { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
-.linea label { display: grid; gap: 0.25rem; }
+.linea label { display: grid; gap: 0.25rem; min-width: 0; max-width: 100%; }
+.linea label > * { min-width: 0; }
 
 fieldset { border: 0; padding: 0; margin: 0; }
 .opcion { display: grid; grid-template-columns: 1fr auto; gap: 0.1rem 1.5rem; align-items: center; padding: 0.9rem 0; border-bottom: 1px solid var(--borde); }
@@ -90,3 +91,17 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .columna { display: grid; gap: 1rem; max-width: 26rem; justify-items: start; }
 .columna label:not(.tilde) { display: grid; gap: 0.25rem; width: 100%; }
 .tilde { display: flex; align-items: center; gap: 0.5rem; }
+
+.elegido { border-color: var(--acento) !important; font-weight: 600 !important; }
+.derecha { margin-left: auto; }
+.linea + .linea, .linea + form { margin-top: 1rem; }
+input[type='file'] { max-width: 100%; }
+.nombre { overflow-wrap: anywhere; }
+.lista .nombre { flex: 1 1 14rem; }
+.lista audio { height: 2.4rem; max-width: 100%; }
+.lista .acciones, .galeria .acciones { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.lista .acciones button, .galeria .acciones button { margin-left: 0; }
+.acciones .boton { padding: 0.3rem 0.6rem; font-size: 0.9rem; }
+.galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 1rem; padding: 0; list-style: none; }
+.galeria li { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--borde); border-radius: 6px; background: var(--panel); }
+.galeria img { display: block; width: 100%; height: 11rem; object-fit: contain; background: var(--fondo); border-radius: 4px; }

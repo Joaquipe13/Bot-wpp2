@@ -7,8 +7,10 @@ import crypto from 'crypto';
 import fs from 'fs';
 import http from 'http';
 import { AddressInfo } from 'net';
-import { listar, pedirToken } from './client';
-import { DRIVE_FOLDER_ID, leerOAuthClient, OAUTH_TOKEN_PATH } from './config';
+import { biblioteca } from './media';
+
+const { drive } = biblioteca;
+const DRIVE_FOLDER_ID = (process.env.DRIVE_FOLDER_ID || '').trim();
 
 function abrirNavegador(url: string): void {
 	const [cmd, args] =
@@ -22,7 +24,7 @@ function abrirNavegador(url: string): void {
 
 async function main() {
 	if (!DRIVE_FOLDER_ID) throw new Error('Falta DRIVE_FOLDER_ID en .env');
-	const { client_id } = leerOAuthClient();
+	const { client_id } = drive.leerCliente();
 	const state = crypto.randomBytes(16).toString('hex');
 	const verifier = crypto.randomBytes(32).toString('base64url');
 
@@ -61,17 +63,17 @@ async function main() {
 	abrirNavegador(url);
 
 	const code = await codePromise.finally(() => server.close());
-	const { refresh_token } = await pedirToken({
+	const { refresh_token } = await drive.pedirToken({
 		grant_type: 'authorization_code',
 		code,
 		redirect_uri,
 		code_verifier: verifier,
 	});
 	if (!refresh_token) throw new Error('Google no devolvió un refresh token');
-	fs.writeFileSync(OAUTH_TOKEN_PATH, JSON.stringify({ refresh_token }, null, 2), { mode: 0o600 });
+	fs.writeFileSync(drive.rutaToken, JSON.stringify({ refresh_token }, null, 2), { mode: 0o600 });
 	console.log('✅ Permiso guardado en data/google-token.json');
 
-	const carpetas = (await listar(DRIVE_FOLDER_ID)).map((f) => f.name);
+	const carpetas = (await drive.listar(DRIVE_FOLDER_ID)).map((f) => f.name);
 	if (!carpetas.includes('audios') || !carpetas.includes('memes')) {
 		throw new Error('La cuenta autorizada no ve "audios" y "memes" en la carpeta de DRIVE_FOLDER_ID');
 	}

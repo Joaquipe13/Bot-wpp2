@@ -11,6 +11,7 @@ export const PERMISOS = [
 	'encuestas.votar',
 	'encuestas.definir', // resolver a mano una encuesta empatada
 	'calendario.gestionar', // horarios, paros, feriados, mesas y suspensiones falsas
+	'archivos.gestionar', // audios, imágenes y stickers desde la web
 	'usuarios.ver',
 	'usuarios.gestionar',
 	'usuarios.roles',

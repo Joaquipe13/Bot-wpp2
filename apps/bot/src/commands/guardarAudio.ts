@@ -1,7 +1,7 @@
 import path from 'path';
 import { proto, downloadContentFromMessage } from '@whiskeysockets/baileys';
 import { getFoldersInPath, AUDIOS_DIR, sanitizeFileName, fileExists } from '../utils';
-import { guardarMedia } from '../drive/media';
+import { biblioteca } from '../drive/media';
 
 export async function guardarAudioCommand(
 	nombreCarpeta: string,
@@ -38,7 +38,7 @@ export async function guardarAudioCommand(
 	}
 	const buffer = Buffer.concat(chunks);
 
-	await guardarMedia(`audios/${nombreCarpeta}/${fileName}`, buffer, 'audio/ogg');
+	await biblioteca.guardar(`audios/${nombreCarpeta}/${fileName}`, buffer, 'audio/ogg');
 
 	return `✅ Audio guardado en "${nombreCarpeta}" como ${fileName}.`;
 }

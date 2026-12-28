@@ -29,6 +29,7 @@ services:
     mem_limit: 512m
     environment:
       DB_PATH: /app/data/data.db
+      DRIVE_FOLDER_ID: ${DRIVE_FOLDER_ID:-}
     volumes:
       - ./data:/app/data       # la misma base que usa el bot
     ports:

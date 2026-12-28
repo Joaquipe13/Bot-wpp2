@@ -1,4 +1,3 @@
-import path from 'path';
-import { DB_PATH } from '../db/database';
+import { biblioteca } from '../drive/media';
 
-export const MEMES_DIR = path.join(path.dirname(DB_PATH), 'memes');
+export const MEMES_DIR = biblioteca.memesDir;

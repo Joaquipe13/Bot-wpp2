@@ -1,3 +1,6 @@
+export * from './archivos/biblioteca';
+export * from './archivos/drive';
+export * from './archivos/ffmpeg';
 export * from './calendario';
 export * from './calcularTop';
 export * from './claves';

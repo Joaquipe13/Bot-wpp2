@@ -15,6 +15,7 @@ El bot y la web son dos contenedores que usan la misma base SQLite (`data/data.d
 - **Cambios en la base:** agregar una migración al final de `packages/core/src/db.ts`. Nunca editar una ya desplegada.
 - **Permisos:** roles y permisos en `packages/core/src/permisos.ts`. Cada endpoint declara el suyo con `endpoint('usuarios.ver', ...)` y cada comando en `apps/bot/src/classes/commands.ts`.
 - **Reglas del top:** `packages/core/src/calcularTop.ts`.
+- **Audios, imágenes y stickers (Drive y disco):** `packages/core/src/archivos/`.
 - **Opciones de configuración:** `packages/core/src/config.ts`. La pantalla se arma sola a partir de ahí.
 
 ## Desarrollo

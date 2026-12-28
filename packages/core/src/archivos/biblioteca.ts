@@ -1,0 +1,451 @@
+import crypto from 'crypto';
+import fs from 'fs/promises';
+import path from 'path';
+import type { Db } from '../db';
+import { ErrorDeNegocio } from '../permisos';
+import { type ArchivoDrive, FOLDER_MIME, GoogleDrive } from './drive';
+
+/**
+ * Audios, imágenes y stickers. Drive es la fuente de verdad y el disco un espejo que
+ * comparten el bot y la web: se lee siempre del disco, y lo que se escribe va primero a
+ * Drive y después al disco. Sin Drive configurado funciona solo con el disco.
+ *
+ * Las rutas son como en Drive: "audios/<carpeta>/<archivo>.ogg" y "memes/<archivo>".
+ * Los stickers no se espejan, porque ningún comando los vuelve a leer.
+ */
+
+const EXTENSIONES = { audios: ['.ogg'], memes: ['.jpg', '.jpeg', '.png', '.webp'] };
+
+export interface Archivo {
+	nombre: string;
+	ruta: string;
+	bytes: number;
+	modificado: number;
+}
+export interface Contenido {
+	audios: Array<{ nombre: string; ruta: string; archivos: Archivo[] }>;
+	imagenes: Archivo[];
+}
+export interface StickerGuardado {
+	nombre: string;
+	bytes: number;
+	creado: string;
+	sonido: boolean;
+}
+
+export interface OpcionesBiblioteca {
+	db: () => Db;
+	/** Donde están la base y el espejo. */
+	datos: string;
+	/** Donde están google-oauth.json y google-token.json. */
+	credenciales: string;
+	carpetaDrive: string;
+	/** Carpeta de audios cuando no se usa Drive. */
+	audiosSinDrive?: string;
+}
+
+const esCarpeta = (f: ArchivoDrive) => f.mimeType === FOLDER_MIME;
+const padre = (ruta: string) => path.posix.dirname(ruta);
+const base = (ruta: string) => path.posix.basename(ruta);
+
+// Los nombres de Drive son libres: descarta los que podrían salirse del espejo.
+const esNombreSeguro = (nombre: string) => nombre !== '' && !nombre.startsWith('.') && !/[\\/\0]/.test(nombre);
+
+/** Nombre que se puede escribir en un comando del bot: minúsculas, números, guiones. */
+export function nombreParaComando(texto: string): string {
+	return texto
+		.normalize('NFD')
+		.replace(/\p{M}/gu, '')
+		.toLowerCase()
+		.trim()
+		.replace(/\s+/g, '_')
+		.replace(/[^a-z0-9_-]/g, '')
+		.slice(0, 80);
+}
+
+function analizar(ruta: string): 'carpeta' | 'archivo' {
+	const [raiz, ...resto] = ruta.split('/');
+	if (resto.every(esNombreSeguro)) {
+		if (raiz === 'audios' && resto.length === 1) return 'carpeta';
+		const largo = raiz === 'audios' ? 2 : raiz === 'memes' ? 1 : 0;
+		if (largo && resto.length === largo && EXTENSIONES[raiz as 'audios' | 'memes'].includes(path.extname(ruta))) return 'archivo';
+	}
+	throw new ErrorDeNegocio('Esa ruta no es válida.');
+}
+
+/** Qué mostrarle a la persona; el detalle queda en los logs. */
+export function errorDeDrive(error: unknown): ErrorDeNegocio {
+	if (error instanceof ErrorDeNegocio) return error;
+	const vencido = error instanceof Error && error.message.includes('invalid_grant');
+	return new ErrorDeNegocio(
+		vencido
+			? 'El permiso de Google Drive venció. Hay que renovarlo para poder hacer cambios.'
+			: 'No se pudo completar en Google Drive. Probá de nuevo en un rato.',
+		502
+	);
+}
+
+export class Biblioteca {
+	readonly drive: GoogleDrive;
+	readonly usaDrive: boolean;
+	readonly audiosDir: string;
+	readonly memesDir: string;
+	private cola: Promise<unknown> = Promise.resolve();
+	private carpetaStickers: Promise<string> | null = null;
+
+	constructor(private readonly opciones: OpcionesBiblioteca) {
+		this.drive = new GoogleDrive(opciones.credenciales);
+		this.usaDrive = opciones.carpetaDrive !== '' && this.drive.credencialesFaltantes().length === 0;
+		this.audiosDir = (!this.usaDrive && opciones.audiosSinDrive) || path.join(opciones.datos, 'audios');
+		this.memesDir = path.join(opciones.datos, 'memes');
+	}
+
+	private local(ruta: string): string {
+		const [raiz, ...resto] = ruta.split('/');
+		return path.join(raiz === 'audios' ? this.audiosDir : this.memesDir, ...resto);
+	}
+
+	/** Los cambios van de a uno, para que dos subidas con el mismo nombre no se pisen. */
+	private enOrden<T>(tarea: () => Promise<T>): Promise<T> {
+		const resultado = this.cola.then(tarea);
+		this.cola = resultado.catch(() => {});
+		return resultado;
+	}
+
+	private async escribirEnDrive(ruta: string, operacion: () => Promise<void>): Promise<void> {
+		if (!this.usaDrive) return;
+		try {
+			await operacion();
+		} catch (error) {
+			if (error instanceof ErrorDeNegocio) throw error;
+			console.error(`❌ Drive: falló el cambio en "${ruta}":`, error);
+			throw errorDeDrive(error);
+		}
+	}
+
+	private async idDeCarpeta(ruta: string): Promise<string> {
+		let id = this.opciones.carpetaDrive;
+		for (const nombre of ruta.split('/')) {
+			const carpeta = (await this.drive.listar(id, nombre)).find(esCarpeta);
+			if (!carpeta) throw new Error(`No existe la carpeta "${ruta}" en Drive`);
+			id = carpeta.id;
+		}
+		return id;
+	}
+
+	private async exigirLibreEnDrive(carpetaId: string, nombre: string): Promise<void> {
+		if ((await this.drive.listar(carpetaId, nombre)).length > 0) {
+			throw new ErrorDeNegocio(`"${nombre}" ya existe en Drive. Sincronizá para verlo.`);
+		}
+	}
+
+	private async existe(ruta: string): Promise<boolean> {
+		return fs.access(this.local(ruta)).then(() => true, () => false);
+	}
+
+	private async exigirExistente(ruta: string): Promise<void> {
+		if (!(await this.existe(ruta))) throw new ErrorDeNegocio(`"${base(ruta)}" ya no existe.`, 404);
+	}
+
+	private async exigirLibre(ruta: string, ignorar?: string): Promise<void> {
+		const nombre = path.parse(ruta).name;
+		// Las imágenes se piden sin extensión: no puede haber hola.jpg y hola.png.
+		const ocupado = ruta.startsWith('memes/')
+			? (await fs.readdir(this.memesDir)).some((f) => path.parse(f).name === nombre && `memes/${f}` !== ignorar)
+			: await this.existe(ruta);
+		if (ocupado) throw new ErrorDeNegocio(`Ya existe "${nombre}". Elegí otro nombre.`);
+	}
+
+	/** Se escribe aparte y se renombra, para que el bot nunca mande un archivo a medio copiar. */
+	private async escribirLocal(ruta: string, contenido: Buffer): Promise<void> {
+		const temporal = path.join(path.dirname(this.local(ruta)), `.${crypto.randomBytes(6).toString('hex')}.tmp`);
+		try {
+			await fs.writeFile(temporal, contenido);
+			await fs.rename(temporal, this.local(ruta));
+		} catch (error) {
+			await fs.rm(temporal, { force: true });
+			throw error;
+		}
+	}
+
+	// Lo que vino de Drive queda anotado en la base. Solo eso se borra del disco cuando
+	// desaparece de Drive; un archivo local que nunca estuvo ahí no se toca.
+	private anotar(ruta: string): void {
+		if (this.usaDrive) this.opciones.db().prepare('INSERT OR IGNORE INTO archivos_drive (ruta) VALUES (?)').run(ruta);
+	}
+
+	private olvidar(ruta: string): void {
+		this.opciones.db().prepare("DELETE FROM archivos_drive WHERE ruta = ? OR substr(ruta, 1, ?) = ?").run(ruta, ruta.length + 1, `${ruta}/`);
+	}
+
+	private async prepararCarpetas(): Promise<void> {
+		await fs.mkdir(this.audiosDir, { recursive: true });
+		await fs.mkdir(this.memesDir, { recursive: true });
+	}
+
+	private async archivosDe(ruta: string, extensiones: string[]): Promise<Archivo[]> {
+		const nombres = (await fs.readdir(this.local(ruta))).filter((n) => esNombreSeguro(n) && extensiones.includes(path.extname(n)));
+		const archivos = await Promise.all(
+			nombres.map(async (nombre) => {
+				const datos = await fs.stat(path.join(this.local(ruta), nombre)).catch(() => null);
+				return datos && { nombre, ruta: `${ruta}/${nombre}`, bytes: datos.size, modificado: Math.floor(datos.mtimeMs) };
+			})
+		);
+		return archivos.filter((a) => a !== null).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+	}
+
+	async listar(): Promise<Contenido> {
+		await this.prepararCarpetas();
+		const carpetas = (await fs.readdir(this.audiosDir, { withFileTypes: true }))
+			.filter((d) => d.isDirectory() && esNombreSeguro(d.name))
+			.map((d) => d.name)
+			.sort((a, b) => a.localeCompare(b, 'es'));
+		return {
+			audios: await Promise.all(
+				carpetas.map(async (nombre) => ({
+					nombre,
+					ruta: `audios/${nombre}`,
+					archivos: await this.archivosDe(`audios/${nombre}`, EXTENSIONES.audios),
+				}))
+			),
+			imagenes: await this.archivosDe('memes', EXTENSIONES.memes),
+		};
+	}
+
+	async leer(ruta: string): Promise<Buffer> {
+		if (analizar(ruta) !== 'archivo') throw new ErrorDeNegocio('Esa ruta no es válida.');
+		await this.exigirExistente(ruta);
+		return fs.readFile(this.local(ruta));
+	}
+
+	guardar(ruta: string, contenido: Buffer, mimetype: string): Promise<void> {
+		return this.enOrden(async () => {
+			if (analizar(ruta) !== 'archivo') throw new ErrorDeNegocio('Esa ruta no es válida.');
+			await this.prepararCarpetas();
+			if (ruta.startsWith('audios/')) await this.exigirExistente(padre(ruta));
+			await this.exigirLibre(ruta);
+			await this.escribirEnDrive(ruta, async () => {
+				const carpeta = await this.idDeCarpeta(padre(ruta));
+				await this.exigirLibreEnDrive(carpeta, base(ruta));
+				await this.drive.subir(carpeta, base(ruta), mimetype, contenido);
+			});
+			this.anotar(ruta);
+			await this.escribirLocal(ruta, contenido);
+		});
+	}
+
+	crearCarpeta(ruta: string): Promise<void> {
+		return this.enOrden(async () => {
+			if (analizar(ruta) !== 'carpeta') throw new ErrorDeNegocio('Esa ruta no es válida.');
+			await this.prepararCarpetas();
+			await this.exigirLibre(ruta);
+			await this.escribirEnDrive(ruta, async () => {
+				const carpeta = await this.idDeCarpeta(padre(ruta));
+				await this.exigirLibreEnDrive(carpeta, base(ruta));
+				await this.drive.crearCarpeta(carpeta, base(ruta));
+			});
+			this.anotar(ruta);
+			await fs.mkdir(this.local(ruta));
+		});
+	}
+
+	/** Renombra un archivo o carpeta, o pasa un audio a otra carpeta. */
+	mover(ruta: string, nueva: string): Promise<void> {
+		return this.enOrden(async () => {
+			const mismoTipo = analizar(ruta) === analizar(nueva) && ruta.split('/')[0] === nueva.split('/')[0];
+			if (!mismoTipo || path.extname(ruta) !== path.extname(nueva)) throw new ErrorDeNegocio('Esa ruta no es válida.');
+			if (ruta === nueva) return;
+			await this.exigirExistente(ruta);
+			if (padre(nueva) !== 'memes') await fs.access(path.dirname(this.local(nueva))).catch(() => this.exigirExistente(padre(nueva)));
+			await this.exigirLibre(nueva, ruta);
+			await this.escribirEnDrive(nueva, async () => {
+				const origen = await this.idDeCarpeta(padre(ruta));
+				const destino = padre(ruta) === padre(nueva) ? origen : await this.idDeCarpeta(padre(nueva));
+				const archivo = (await this.drive.listar(origen, base(ruta)))[0];
+				if (!archivo) throw new ErrorDeNegocio(`"${base(ruta)}" ya no está en Drive. Sincronizá para actualizar la lista.`, 404);
+				await this.exigirLibreEnDrive(destino, base(nueva));
+				await this.drive.mover(archivo.id, base(nueva), origen, destino);
+			});
+			await fs.rename(this.local(ruta), this.local(nueva));
+			this.olvidar(ruta);
+			this.anotar(nueva);
+			if (analizar(nueva) === 'carpeta') {
+				for (const archivo of await this.archivosDe(nueva, EXTENSIONES.audios)) this.anotar(archivo.ruta);
+			}
+		});
+	}
+
+	/** En Drive va a la papelera, de donde se puede recuperar por 30 días. */
+	borrar(ruta: string): Promise<void> {
+		return this.enOrden(async () => {
+			analizar(ruta);
+			await this.exigirExistente(ruta);
+			await this.escribirEnDrive(ruta, async () => {
+				const carpeta = await this.idDeCarpeta(padre(ruta));
+				// Todos los que se llamen así: si quedara uno, volvería al sincronizar.
+				for (const { id } of await this.drive.listar(carpeta, base(ruta))) await this.drive.aPapelera(id);
+			});
+			await fs.rm(this.local(ruta), { recursive: true, force: true });
+			this.olvidar(ruta);
+		});
+	}
+
+	private idStickers(): Promise<string> {
+		// Se guarda la promesa para que dos stickers simultáneos no creen dos carpetas.
+		this.carpetaStickers ??= (async () => {
+			const { carpetaDrive } = this.opciones;
+			if (!(await this.drive.listar(carpetaDrive, 'stickers')).some(esCarpeta)) {
+				await this.drive.crearCarpeta(carpetaDrive, 'stickers');
+			}
+			return this.idDeCarpeta('stickers');
+		})();
+		this.carpetaStickers.catch(() => (this.carpetaStickers = null));
+		return this.carpetaStickers;
+	}
+
+	/** No falla: el sticker ya se mandó y archivarlo es secundario. */
+	async archivarSticker(sticker: { webp: Buffer; sonido?: Buffer }): Promise<void> {
+		if (!this.usaDrive) return;
+		const fecha = new Date().toLocaleString('sv-SE').replace(/[: ]/g, '-');
+		const nombre = `sticker-${fecha}-${crypto.randomBytes(3).toString('hex')}`;
+		try {
+			const carpeta = await this.idStickers();
+			await this.drive.subir(carpeta, `${nombre}.webp`, 'image/webp', sticker.webp);
+			if (sticker.sonido) await this.drive.subir(carpeta, `${nombre}.ogg`, 'audio/ogg', sticker.sonido);
+		} catch (error) {
+			this.carpetaStickers = null; // por si borraron la carpeta en Drive
+			console.error('❌ Drive: no se pudo guardar el sticker:', error);
+		}
+	}
+
+	private async enStickers<T>(operacion: (carpeta: string) => Promise<T>): Promise<T> {
+		if (!this.usaDrive) throw new ErrorDeNegocio('Los stickers se guardan en Google Drive, que no está configurado.', 503);
+		try {
+			return await operacion(await this.idStickers());
+		} catch (error) {
+			if (error instanceof ErrorDeNegocio) throw error;
+			this.carpetaStickers = null;
+			console.error('❌ Drive: falló el acceso a los stickers:', error);
+			throw errorDeDrive(error);
+		}
+	}
+
+	/** Del más nuevo al más viejo. */
+	listarStickers(): Promise<StickerGuardado[]> {
+		return this.enStickers(async (carpeta) => {
+			const archivos = await this.drive.listar(carpeta);
+			const sonidos = new Set(archivos.filter((a) => a.name.endsWith('.ogg')).map((a) => path.parse(a.name).name));
+			return archivos
+				.filter((a) => a.name.endsWith('.webp'))
+				.map((a) => ({
+					nombre: path.parse(a.name).name,
+					bytes: Number(a.size ?? 0),
+					creado: a.createdTime,
+					sonido: sonidos.has(path.parse(a.name).name),
+				}))
+				.reverse();
+		});
+	}
+
+	leerSticker(nombre: string): Promise<Buffer> {
+		return this.enStickers(async (carpeta) => {
+			const archivo = (await this.drive.listar(carpeta, `${nombre}.webp`))[0];
+			if (!archivo) throw new ErrorDeNegocio('Ese sticker ya no existe.', 404);
+			return this.drive.descargar(archivo.id);
+		});
+	}
+
+	borrarSticker(nombre: string): Promise<void> {
+		return this.enStickers(async (carpeta) => {
+			for (const extension of ['webp', 'ogg']) {
+				for (const { id } of await this.drive.listar(carpeta, `${nombre}.${extension}`)) await this.drive.aPapelera(id);
+			}
+		});
+	}
+
+	/** Hasta la versión anterior lo que vino de Drive se anotaba en un archivo. */
+	private async importarManifest(): Promise<void> {
+		const viejo = path.join(this.opciones.datos, 'drive-manifest.json');
+		const rutas = await fs.readFile(viejo, 'utf8').then((t) => JSON.parse(t) as string[], () => null);
+		if (!rutas) return;
+		rutas.forEach((r) => this.anotar(r));
+		await fs.unlink(viejo);
+	}
+
+	/** Trae al disco lo que cambió en Drive y borra lo que se sacó de ahí. */
+	sincronizar(): Promise<{ archivos: number; descargados: number; borrados: number; fallidos: number }> {
+		return this.enOrden(async () => {
+			await this.prepararCarpetas();
+			await this.importarManifest();
+			// Antes de listar Drive: lo que el otro proceso agregue mientras tanto no se borra.
+			const anotados = this.opciones.db().prepare('SELECT ruta FROM archivos_drive').pluck().all() as string[];
+
+			const carpetas = new Set<string>();
+			const archivos = new Map<string, ArchivoDrive>();
+			const agregar = (ruta: string, lista: ArchivoDrive[], extensiones: string[]) => {
+				for (const archivo of lista) {
+					if (!archivo.md5Checksum || !esNombreSeguro(archivo.name) || !extensiones.includes(path.extname(archivo.name))) continue;
+					const rutaArchivo = `${ruta}/${archivo.name}`;
+					if (archivos.has(rutaArchivo)) console.warn(`⚠️ Drive: "${rutaArchivo}" está repetido, se usa el más antiguo`);
+					else archivos.set(rutaArchivo, archivo);
+				}
+			};
+
+			// Primero se lista todo: si algo falla acá, no se tocó nada del disco.
+			for (const carpeta of (await this.drive.listar(await this.idDeCarpeta('audios'))).filter(esCarpeta)) {
+				if (!esNombreSeguro(carpeta.name)) continue;
+				carpetas.add(`audios/${carpeta.name}`);
+				agregar(`audios/${carpeta.name}`, await this.drive.listar(carpeta.id), EXTENSIONES.audios);
+			}
+			agregar('memes', await this.drive.listar(await this.idDeCarpeta('memes')), EXTENSIONES.memes);
+
+			for (const carpeta of carpetas) await fs.mkdir(this.local(carpeta), { recursive: true });
+			let descargados = 0;
+			let fallidos = 0;
+			for (const [ruta, archivo] of archivos) {
+				const actual = await fs.readFile(this.local(ruta)).catch(() => null);
+				if (actual && crypto.createHash('md5').update(actual).digest('hex') === archivo.md5Checksum) continue;
+				try {
+					await this.escribirLocal(ruta, await this.drive.descargar(archivo.id));
+					descargados++;
+				} catch (error) {
+					fallidos++;
+					console.error(`❌ Drive: no se pudo descargar "${ruta}":`, error);
+				}
+			}
+
+			let borrados = 0;
+			// De la ruta más larga a la más corta: los archivos antes que su carpeta.
+			for (const ruta of anotados.sort((a, b) => b.length - a.length)) {
+				if (carpetas.has(ruta) || archivos.has(ruta)) continue;
+				const esArchivo = ruta.startsWith('memes/') || ruta.split('/').length === 3;
+				try {
+					await (esArchivo ? fs.unlink(this.local(ruta)) : fs.rmdir(this.local(ruta)));
+					borrados++;
+				} catch (error: any) {
+					if (error.code !== 'ENOENT') console.warn(`⚠️ Drive: no se pudo borrar "${ruta}" del espejo:`, error.message);
+				}
+				this.opciones.db().prepare('DELETE FROM archivos_drive WHERE ruta = ?').run(ruta);
+			}
+			for (const ruta of [...carpetas, ...archivos.keys()]) this.anotar(ruta);
+			return { archivos: archivos.size, descargados, borrados, fallidos };
+		});
+	}
+}
+
+const FIRMAS: Array<{ extension: string; mimetype: string; coincide: (b: Buffer) => boolean }> = [
+	{ extension: 'jpg', mimetype: 'image/jpeg', coincide: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+	{ extension: 'png', mimetype: 'image/png', coincide: (b) => b.toString('latin1', 0, 8) === '\x89PNG\r\n\x1a\n' },
+	{
+		extension: 'webp',
+		mimetype: 'image/webp',
+		coincide: (b) => b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP',
+	},
+];
+
+/** Tipo de imagen según su contenido. El nombre y lo que diga el navegador no son confiables. */
+export function tipoDeImagen(contenido: Buffer): { extension: string; mimetype: string } {
+	const tipo = FIRMAS.find((f) => f.coincide(contenido));
+	if (!tipo) throw new ErrorDeNegocio('Ese archivo no es una imagen jpg, png o webp.');
+	return { extension: tipo.extension, mimetype: tipo.mimetype };
+}

@@ -7,7 +7,7 @@
     "test": "pnpm --filter @top/core test",
     "dev:bot": "pnpm --filter @top/core build && pnpm --filter @top/bot dev",
     "dev:web": "pnpm --filter @top/web dev",
-    "drive:auth": "pnpm --filter @top/bot drive:auth",
+    "drive:auth": "pnpm --filter @top/core build && pnpm --filter @top/bot drive:auth",
     "dev:login": "pnpm --filter @top/core dev:login"
   },
   "devDependencies": {

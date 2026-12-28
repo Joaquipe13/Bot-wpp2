@@ -158,6 +158,10 @@ const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 	ALTER TABLE codigos_login ADD COLUMN telefono TEXT;
 	ALTER TABLE codigos_login ADD COLUMN nombre TEXT;
 	`,
+	// 6: rutas del espejo local que vinieron de Drive (antes, drive-manifest.json).
+	`
+	CREATE TABLE archivos_drive (ruta TEXT PRIMARY KEY);
+	`,
 ];
 
 export function migrar(db: Db): void {

@@ -1,5 +1,5 @@
 import { proto, downloadContentFromMessage } from '@whiskeysockets/baileys';
-import { archivarSticker } from '../drive/media';
+import { biblioteca } from '../drive/media';
 import { imagenASticker, Sticker, videoASticker } from '../utils/ffmpeg';
 
 const MAX_ORIGEN = 30 * 1024 * 1024;
@@ -39,6 +39,6 @@ export async function stickerCommand(
 	}
 
 	// No se espera: el sticker sale enseguida y una falla de Drive no lo frena.
-	void archivarSticker(sticker);
+	void biblioteca.archivarSticker(sticker);
 	return sticker;
 }
