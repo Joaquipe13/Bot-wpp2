@@ -1,0 +1,32 @@
+name: Deploy al VPS
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch: # botón "Run workflow"
+
+permissions: {}
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Actualizar el bot
+        env:
+          VPS_DESTINO: ${{ secrets.VPS_DESTINO }}
+          VPS_LLAVE: ${{ secrets.VPS_LLAVE }}
+          VPS_HUELLA: ${{ secrets.VPS_HUELLA }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VPS_LLAVE" | tr -d '\r' > ~/.ssh/deploy
+          printf '%s\n' "$VPS_HUELLA" | tr -d '\r' > ~/.ssh/known_hosts
+          # La llave solo puede ejecutar "bot actualizar": lo fija authorized_keys en el VPS.
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "$VPS_DESTINO"
