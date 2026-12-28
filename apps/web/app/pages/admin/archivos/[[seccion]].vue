@@ -1,15 +1,28 @@
 <script setup lang="ts">
-definePageMeta({ permiso: 'archivos.gestionar' });
+definePageMeta({
+	permiso: 'archivos.gestionar',
+	key: 'archivos', // cambiar de sección no recarga la página
+	validate: ({ params }) => ['', 'audios', 'imagenes', 'stickers'].includes(String(params.seccion ?? '')),
+});
 
-const SECCIONES = { audios: 'Audios', memes: 'Imágenes', stickers: 'Stickers' };
+const SECCIONES = {
+	audios: { titulo: 'Audios', url: '/admin/archivos/audios' },
+	memes: { titulo: 'Imágenes', url: '/admin/archivos/imagenes' },
+	stickers: { titulo: 'Stickers', url: '/admin/archivos/stickers' },
+};
 const DE_A = 24;
 const CONTENIDO = { audios: 'audios', memes: 'imágenes' };
 
-const { data, refresh } = await useFetch('/api/archivos');
-const { data: stickers, execute: traerStickers, status: estadoStickers, error: errorStickers } = useFetch('/api/stickers', { immediate: false });
+// La sección y la carpeta están en la dirección, para que recargar no las pierda.
+const route = useRoute();
+const seccion = computed<keyof typeof SECCIONES>(() => {
+	const { seccion } = route.params as { seccion?: string };
+	return seccion === 'imagenes' ? 'memes' : seccion === 'stickers' ? 'stickers' : 'audios';
+});
 
-const seccion = ref<keyof typeof SECCIONES>('audios');
-const carpeta = ref(data.value?.audios[0]?.ruta ?? '');
+const { data, refresh } = await useFetch('/api/archivos');
+const { data: stickers, execute: traerStickers, status: estadoStickers, error: errorStickers } = useFetch('/api/stickers', { immediate: seccion.value === 'stickers', server: false });
+
 const busqueda = ref('');
 const cuantos = ref(DE_A);
 const ocupado = ref(false);
@@ -19,6 +32,8 @@ const editando = ref<{ ruta: string; nombre: string; carpeta: string } | null>(n
 const carpetaNueva = ref('');
 
 const carpetas = computed(() => (data.value && seccion.value !== 'stickers' ? data.value[seccion.value] : []));
+const carpetaInicial = () => (carpetas.value.find((c) => c.nombre === route.query.carpeta) ?? carpetas.value[0])?.ruta ?? '';
+const carpeta = ref(carpetaInicial());
 const actual = computed(() => carpetas.value.find((c) => c.ruta === carpeta.value));
 const coincide = (a: { nombre: string }) => a.nombre.toLowerCase().includes(busqueda.value.trim().toLowerCase());
 const archivos = computed(() => actual.value?.archivos.filter(coincide) ?? []);
@@ -28,8 +43,13 @@ watch(seccion, (s) => {
 	editando.value = null;
 	carpetaNueva.value = '';
 	cuantos.value = DE_A;
-	carpeta.value = carpetas.value[0]?.ruta ?? '';
+	carpeta.value = carpetaInicial();
 	if (s === 'stickers' && !stickers.value) traerStickers();
+});
+
+watch(carpeta, (ruta) => {
+	const nombre = ruta.split('/')[1];
+	navigateTo({ path: route.path, query: nombre ? { carpeta: nombre } : {} }, { replace: true });
 });
 
 const sinExtension = (nombre: string) => nombre.replace(/\.[^.]+$/, '');
@@ -137,9 +157,9 @@ const sincronizar = () =>
 			Los audios e imágenes que manda el bot. {{ data?.usaDrive ? 'Los cambios se guardan también en Drive.' : 'Drive no está configurado: se guardan solo en el servidor.' }}
 		</p>
 		<div class="linea">
-			<button v-for="(titulo, s) in SECCIONES" :key="s" class="discreto" :class="{ elegido: seccion === s }" :aria-pressed="seccion === s" @click="seccion = s">
+			<NuxtLink v-for="({ titulo, url: destino }, s) in SECCIONES" :key="s" :to="destino" class="boton discreto" :class="{ elegido: seccion === s }" :aria-current="seccion === s ? 'page' : undefined">
 				{{ titulo }}
-			</button>
+			</NuxtLink>
 			<button v-if="data?.usaDrive" class="discreto derecha" :disabled="ocupado" @click="sincronizar">Sincronizar con Drive</button>
 		</div>
 
@@ -245,7 +265,7 @@ const sincronizar = () =>
 
 		<template v-if="seccion === 'stickers'">
 			<p class="ayuda">Los que se crearon con /s, del más nuevo al más viejo.</p>
-			<p v-if="estadoStickers === 'pending'" role="status">Cargando…</p>
+			<p v-if="estadoStickers === 'pending' || estadoStickers === 'idle'" role="status">Cargando…</p>
 			<p v-else-if="errorStickers" class="error" role="alert">{{ mensajeDeError(errorStickers) }}</p>
 			<p v-else-if="!stickers?.length">Todavía no hay stickers.</p>
 			<ul v-else class="galeria">

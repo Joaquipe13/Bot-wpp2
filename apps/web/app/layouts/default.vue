@@ -15,7 +15,7 @@ async function salir() {
 			<NuxtLink v-if="puede('asistencia.cargar')" to="/horario">Horario</NuxtLink>
 			<NuxtLink v-if="puede('asistencia.cargar')" to="/calendario">Calendario</NuxtLink>
 			<NuxtLink v-if="puede('usuarios.ver')" to="/admin/usuarios">Usuarios</NuxtLink>
-			<NuxtLink v-if="puede('archivos.gestionar')" to="/admin/archivos">Archivos</NuxtLink>
+			<NuxtLink v-if="puede('archivos.gestionar')" :class="{ 'router-link-active': $route.path.startsWith('/admin/archivos') }" to="/admin/archivos">Archivos</NuxtLink>
 			<NuxtLink v-if="puede('config.ver')" to="/admin/configuracion">Configuración</NuxtLink>
 			<NuxtLink to="/cuenta">Mi cuenta</NuxtLink>
 		</nav>
