@@ -11,6 +11,7 @@ type Opcion = { titulo: string; ayuda: string; seccion: Seccion } & (
 /** En el orden en que se muestran. */
 export const SECCIONES = {
 	bot: 'El bot',
+	ia: 'Inteligencia artificial',
 	avisos: 'Avisos en el grupo',
 	limites: 'Límites para que no baneen el número',
 	facultad: 'Facultad',
@@ -59,6 +60,29 @@ export const OPCIONES = {
 		max: 10080,
 		titulo: 'Duración del baneo automático (minutos)',
 		ayuda: 'Cuánto dura el baneo por abusar del bot.',
+	},
+	iaRelato: {
+		seccion: 'ia',
+		tipo: 'booleano',
+		valor: true,
+		titulo: 'Relatar el top',
+		ayuda: 'Al cargar el top del día en el chat, el bot manda la tabla y después el relato. Sin ninguna clave cargada no hace nada.',
+	},
+	iaPreguntas: {
+		seccion: 'ia',
+		tipo: 'booleano',
+		valor: true,
+		titulo: 'Contestar preguntas',
+		ayuda: 'Lo que empieza con la barra, no es un comando y tiene más de 10 letras.',
+	},
+	iaPorPersona: {
+		seccion: 'ia',
+		tipo: 'entero',
+		valor: 10,
+		min: 1,
+		max: 200,
+		titulo: 'Preguntas por persona',
+		ayuda: 'En 24 horas. El owner no tiene límite.',
 	},
 	avisosPausados: {
 		seccion: 'avisos',

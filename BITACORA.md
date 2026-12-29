@@ -2,6 +2,17 @@
 
 Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 
+## 29 de diciembre de 2026: relatos y preguntas con inteligencia artificial
+
+- **Qué hace.** Relata cada top que se carga en el chat y contesta las preguntas que empiezan con la barra. Sin ninguna clave cargada, el bot hace lo mismo que antes.
+- **Las cuentas las hace el código.** Las rachas, los regresos, los cambios de puesto y la tendencia se calculan antes, y la IA solo los cuenta. Un modelo se equivoca al contar.
+- **Un solo pedido por pregunta.** El mismo que contesta decide si es sobre el top, un comando mal escrito u otra cosa. Separarlo en dos pasos gastaba el doble del límite gratis y tardaba más.
+- **Las claves.** Se cargan en la web, una por modelo, y están en la base. La web muestra solo los últimos cuatro caracteres. Los errores se guardan con un texto propio, porque el del proveedor puede repetir la clave.
+- **Qué le llega al proveedor.** Los nombres del juego, los puntos, los finales, la pregunta y el mensaje al que responde. Nunca los teléfonos. Los finales van solo si quien pregunta los puede ver.
+- **Qué puede hacer una pregunta.** Solo obtener un texto: la IA no ejecuta comandos ni toca la base.
+- **Actualización de la base (versión 18).** Tablas `ia_modelos` e `ia_usos`. Los usos se borran a los 30 días.
+- **Lo que falta.** Probar los cuatro proveedores con claves de verdad: las pruebas usan respuestas simuladas.
+
 ## 29 de diciembre de 2026: la captura del Sysacad en los finales
 
 - **La regla.** Un final propio se carga con la captura del Sysacad, o con el permiso "Cargar sin captura", que al principio tiene solo el owner. Mira de quién es el final y no por dónde se carga: vale en la web, con `/final` y también para quien puede cargar los de todos.

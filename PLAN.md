@@ -47,6 +47,13 @@ El owner crea roles y elige qué puede hacer cada uno en cada pantalla de la web
 
 El bot escribe dentro de límites y mide el riesgo de baneo. Las invitaciones van en un solo mensaje al grupo, nunca por privado. El porqué está en la [bitácora](BITACORA.md#riesgo-de-baneo).
 
+## Inteligencia artificial (hecho)
+
+- Al cargar un top por el chat, el bot manda la tabla y después el relato del día con la tendencia.
+- Contesta lo que empieza con la barra, no es un comando y tiene más de 10 letras.
+- El owner carga las claves en la web, una por modelo: Groq, Gemini, Claude y Grok. El bot usa la primera y, si falla, sigue con la próxima. Sin claves, todo funciona como antes.
+- Falta probarlo con claves de verdad.
+
 ## 3. Asistencia
 
 - Cada uno entra con su usuario y ve sus clases del día, armadas con su horario y el calendario.

@@ -396,4 +396,25 @@ export const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 		imagen BLOB NOT NULL
 	);
 	`,
+	// 18: las IA que usa el bot, con sus claves, y cuánto se usó cada una. `momento` en milisegundos.
+	`
+	CREATE TABLE ia_modelos (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		proveedor TEXT NOT NULL CHECK (proveedor IN ('groq', 'gemini', 'claude', 'grok')),
+		modelo TEXT NOT NULL,
+		clave TEXT NOT NULL,
+		orden INTEGER NOT NULL,
+		UNIQUE (proveedor, modelo)
+	);
+	CREATE TABLE ia_usos (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		momento INTEGER NOT NULL,
+		modelo_id INTEGER NOT NULL REFERENCES ia_modelos(id) ON DELETE CASCADE,
+		quien TEXT,
+		-- NULL: contestó bien.
+		error TEXT
+	);
+	CREATE INDEX idx_ia_usos_modelo ON ia_usos(modelo_id, momento);
+	CREATE INDEX idx_ia_usos_quien ON ia_usos(quien, momento);
+	`,
 ];

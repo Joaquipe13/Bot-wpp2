@@ -4,8 +4,9 @@ import {
 } from '@top/core';
 import { db } from '../db';
 import { leerDia } from '../dias';
+import { relato } from '../ia';
 import { capitalizar } from '../personas';
-import type { Comando, Pedido } from './comando';
+import type { Comando, Pedido, Respuesta } from './comando';
 import { descargar, fotoDe } from './medios';
 
 /** Cuántos días muestra /topdiario. La historia completa está en el calendario de la web. */
@@ -30,7 +31,7 @@ function verTop(periodo?: string): string {
 export const esTopDelDia = (textoNormalizado: string): boolean => textoNormalizado.startsWith('top antipala del dia');
 
 /** El mensaje que empieza con "Top antipala del día", con un nombre por línea. */
-export function cargarTop(pedido: Pedido): string {
+export function cargarTop(pedido: Pedido): Respuesta {
 	pedido.exigir('chat:topdiario.cargar');
 	const [primera = '', ...renglones] = pedido.datos.texto.split('\n').map((r) => r.trim());
 	const hoy = fechaDe(new Date());
@@ -46,7 +47,7 @@ export function cargarTop(pedido: Pedido): string {
 	if (faltan.length) throw new ErrorDeNegocio(`Flasheaste cualquiera con: ${faltan.join(', ')}.\nEscribi bien mogolico.`);
 
 	guardarTop(db, pedido.actor(), { fecha, toperoIds: buscados.map((b) => b.topero!.id) }, hoy);
-	return verTop();
+	return { texto: verTop(), despues: () => relato(fecha) };
 }
 
 function buscarMateria(texto: string): Materia {

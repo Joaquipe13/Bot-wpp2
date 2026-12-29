@@ -31,6 +31,7 @@ Para saber cómo se usa cualquier comando sin salir del chat, mandá **`/help [c
 | `/set` | — | Admin | Vincula un número a un topero ya existente |
 | `/admin` | — | Owner | Da o quita el rol de admin a un contacto |
 | `/[nombre_topero]` | — | Todos | Muestra las estadísticas de uso de ese topero en el grupo |
+| `/[una pregunta]` | — | Miembro | La contesta la inteligencia artificial, si hay alguna clave cargada en la web |
 
 ---
 
@@ -447,6 +448,27 @@ El conteo incluye cualquier `/comando` real que se haya ejecutado (incluido `/he
 
 ---
 
+## `/[una pregunta]`
+
+Todo lo que empieza con `/`, no es un comando ni el nombre de un topero y tiene más de 10 letras se lo contesta el relator, un personaje hecho con inteligencia artificial.
+
+```
+/¿quién viene mejor en los últimos tops?
+/cómo cargo un final
+/contame un chiste de ingenieros
+```
+
+- **Si es sobre el top,** contesta con los datos del momento: la tabla, la tendencia, los últimos tops y los campeones.
+- **Si parece un comando mal escrito,** dice cuál es.
+- **Si es sobre otra cosa,** contesta igual. No tiene internet, así que no sabe las noticias.
+- **Si no se entiende,** responde que ese comando no existe, como siempre.
+
+Si respondés a un mensaje, también lo lee. Cada persona tiene 10 preguntas en 24 horas; el número se cambia en la configuración de la web. No recuerda lo que se habló antes.
+
+Funciona solo si el owner cargó alguna clave en **Administrar → Inteligencia artificial**.
+
+---
+
 ## Cargar un top diario (sin `/`)
 
 No es un comando con barra — es un mensaje de texto mandado directo al grupo, que empieza con "Top antipala del día" (la tilde es opcional, "dia" también funciona) y sigue con la lista de posiciones:
@@ -488,7 +510,7 @@ Top antipala del día 17/08
 3 Maxi
 ```
 
-Puede ser un top 3, 5, 7 o 10 (o 9, si no hay más personas). El bot lo detecta automáticamente, registra las posiciones de ese día y responde con el Top Antipala actualizado. Los nombres tienen que coincidir con toperos que ya existen en la base (no distingue mayúsculas de minúsculas). Por defecto lo registran los admins y el owner. Todos tienen que haber cargado su horario de ese año en la web; si falta alguno, el bot dice quién y no guarda nada.
+Puede ser un top 3, 5, 7 o 10 (o 9, si no hay más personas). El bot lo detecta automáticamente, registra las posiciones de ese día y responde con el Top Antipala actualizado. Si hay alguna inteligencia artificial cargada, después manda otro mensaje con el relato del día y la tendencia. Los nombres tienen que coincidir con toperos que ya existen en la base (no distingue mayúsculas de minúsculas). Por defecto lo registran los admins y el owner. Todos tienen que haber cargado su horario de ese año en la web; si falta alguno, el bot dice quién y no guarda nada.
 
 Tampoco lo guarda si es fin de semana, si ese día no hubo top (feriado, paro, mesa o fuera del cuatrimestre), si todavía no llegó o si ya estaba cargado. Uno cargado se corrige desde el calendario de la web.
 

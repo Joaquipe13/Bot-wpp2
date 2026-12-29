@@ -60,8 +60,13 @@ export type Respuesta =
 	| { audio: Buffer }
 	| { imagen: Buffer; mimetype: string }
 	| { sticker: Sticker }
-	/** Con el id que le puso WhatsApp al mensaje, una vez mandado. */
-	| { texto: string; alMandar: (mensajeId: string) => void };
+	| {
+			texto: string;
+			/** Con el id que le puso WhatsApp al mensaje, una vez mandado. */
+			alMandar?: (mensajeId: string) => void;
+			/** Otro mensaje, para lo que tarda: el primero no lo espera. Null: no había nada más. */
+			despues?: () => Promise<string | null>;
+	  };
 
 export interface Comando {
 	nombre: string;

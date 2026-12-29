@@ -3,7 +3,7 @@ import {
 	registrarUso, tieneNombre, type Usuario,
 } from '@top/core';
 import type { AnyMessageContent, WAMessage } from '@whiskeysockets/baileys';
-import { buscarComando, exigirComando, verUsos } from './comandos';
+import { buscarComando, exigirComando, responderOtraCosa } from './comandos';
 import { Pedido, type Respuesta } from './comandos/comando';
 import { anotarReaccion } from './comandos/juntadas';
 import { cargarTop, esTopDelDia } from './comandos/top';
@@ -64,7 +64,7 @@ export async function recibir(recibido: WAMessage, yo: Array<string | null | und
 	const responder = async (respuesta: Respuesta) => {
 		try {
 			const id = await emisor.mandar('respuesta', chat, contenidoDe(respuesta), { quoted: mensaje });
-			if (id && typeof respuesta === 'object' && 'alMandar' in respuesta) respuesta.alMandar(id);
+			if (id && typeof respuesta === 'object' && 'texto' in respuesta) respuesta.alMandar?.(id);
 		} catch (error) {
 			console.error('⚠️ No se pudo mandar la respuesta (conexión inestable):', error);
 		}
@@ -92,12 +92,15 @@ export async function recibir(recibido: WAMessage, yo: Array<string | null | und
 			exigirComando(pedido, comando);
 			respuesta = await comando.ejecutar(pedido);
 			registrarUso(db, jid, chat, comando.nombre);
-		} else respuesta = verUsos(pedido, palabra);
+		} else respuesta = await responderOtraCosa(pedido, palabra);
 		console.log(`${new Date().toTimeString().slice(0, 5)} ${usuario ? nombreDe(usuario) : 'sin usuario'}: ${esTop ? 'top del día' : `/${palabra}`}`);
 	} catch (error) {
 		respuesta = explicar(error, texto);
 	}
 	await responder(respuesta);
+	if (typeof respuesta === 'string' || !('texto' in respuesta) || !respuesta.despues) return;
+	const otro = await respuesta.despues();
+	if (otro) await responder(otro);
 }
 
 /** 👍 o 👎 a la invitación de una juntada. Lo demás se ignora, y nunca se contesta. */

@@ -1,7 +1,8 @@
 import { buscarToperoPorNombre, buscarUsuario, ErrorDeNegocio, usosDe } from '@top/core';
 import { db } from '../db';
+import { contestaPreguntas, esPregunta, responderPregunta } from '../ia';
 import { capitalizar } from '../personas';
-import type { Comando, Pedido } from './comando';
+import type { Comando, Pedido, Respuesta } from './comando';
 import { cuentas } from './cuenta';
 import { juntadas } from './juntadas';
 import { listarMedios, medios } from './medios';
@@ -21,7 +22,8 @@ const ayuda: Comando = {
 		const [cual, carpeta] = pedido.args;
 		if (!cual) {
 			const suyos = COMANDOS.filter((c) => puedeUsar(pedido, c)).map((c) => `/${c.nombre}`);
-			return `Comandos disponibles:\n\n${suyos.join(', ')}\n\nPara ver cómo se usa uno: /help [comando]`;
+			const pregunta = contestaPreguntas(pedido) ? '\n\nTambién me podés preguntar algo: /¿quién viene mejor en el top?' : '';
+			return `Comandos disponibles:\n\n${suyos.join(', ')}\n\nPara ver cómo se usa uno: /help [comando]${pregunta}`;
 		}
 		const comando = buscarComando(cual.replace(/^\//, ''));
 		if (!comando) throw noExiste(cual);
@@ -44,8 +46,19 @@ export function exigirComando(pedido: Pedido, comando: Comando): void {
 	if (!puedeUsar(pedido, comando)) throw new ErrorDeNegocio(`No tenés permiso para usar /${comando.nombre}.\n\nUsá /help para ver los que tenés disponibles.`, 403);
 }
 
-/** Lo que no es un comando puede ser el nombre de un topero: /choco muestra cuánto usa el bot en ese chat. */
-export function verUsos(pedido: Pedido, palabra: string): string {
+/** Lo que no es un comando puede ser una pregunta o el nombre de un topero. */
+export async function responderOtraCosa(pedido: Pedido, palabra: string): Promise<Respuesta> {
+	const soloUnNombre = !pedido.args.length && buscarToperoPorNombre(db, palabra);
+	if (!soloUnNombre && esPregunta(pedido)) {
+		const suyos = COMANDOS.filter((c) => puedeUsar(pedido, c)).map((c) => c.ayuda.split('\n')[0]);
+		const respuesta = await responderPregunta(pedido, suyos.join('\n'));
+		if (respuesta) return respuesta;
+	}
+	return verUsos(pedido, palabra);
+}
+
+/** /choco muestra cuánto usa el bot Choco en ese chat. */
+function verUsos(pedido: Pedido, palabra: string): string {
 	const topero = buscarToperoPorNombre(db, palabra);
 	if (!topero) throw noExiste(palabra);
 	pedido.exigir('chat:estadisticas.usar');

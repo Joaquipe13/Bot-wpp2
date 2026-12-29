@@ -138,6 +138,7 @@ export const CATALOGO = {
 			},
 		},
 		final: { titulo: '/final', acciones: { usar: { titulo: 'Cargar finales', para: ADMINS } } },
+		pregunta: { titulo: '/[una pregunta]', acciones: { usar: { titulo: 'Preguntarle a la IA', para: MIEMBROS } } },
 		estadisticas: { titulo: '/[nombre de topero]', acciones: { usar: { titulo: 'Ver cuánto usa el bot', para: TODOS } } },
 		audio: { titulo: '/audio', acciones: { usar: { titulo: 'Pedir audios', para: TODOS } } },
 		imagen: { titulo: '/imagen', acciones: { usar: { titulo: 'Pedir imágenes', para: TODOS } } },

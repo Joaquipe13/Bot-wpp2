@@ -20,6 +20,7 @@ const administrar = computed(() =>
 		{ titulo: 'WhatsApp', a: '/admin/whatsapp', ver: puede('web:whatsapp.ver') },
 		{ titulo: 'Configuración', a: '/admin/configuracion', ver: puede('web:configuracion.ver') },
 		{ titulo: 'Permisos', a: '/admin/permisos', ver: puede('owner') },
+		{ titulo: 'Inteligencia artificial', a: '/admin/ia', ver: puede('owner') },
 	].filter((l) => l.ver)
 );
 

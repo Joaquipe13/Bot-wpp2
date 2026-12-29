@@ -149,3 +149,72 @@ test('avisos: van al grupo, una vez, y las reacciones cuentan', async () => {
 	recibirReaccion(ultimo[0]!.id, '903', '👎');
 	assert.equal(buscarJuntada(db, como(pepe), id).respuesta, 'no');
 });
+
+test('IA: relata el top que se carga y contesta las preguntas, y sin claves no cambia nada', async (t) => {
+	const { agregarModelo, borrarModelo, borrarTop, crearEvento, crearTopero, guardarPermisos, listarModelos, listarRoles } = await import('@top/core');
+	crearTopero(db, 'Tercero');
+	// Un martes fijo: el fin de semana no hay top.
+	crearEvento(db, ada, { tipo: 'cuatrimestre', desde: '2025-08-04', hasta: '2025-11-28', descripcion: '' });
+	/** Lo que se le mandó a la IA. */
+	let enviado: { messages: { content: string }[] }[] = [];
+	let contesta: string | null = '¡Qué momento!';
+	const internet = t.mock.method(globalThis, 'fetch', async (_url: string, { body }: { body: string }) => {
+		enviado.push(JSON.parse(body));
+		return contesta === null ? Response.json({}, { status: 429 }) : Response.json({ choices: [{ message: { content: contesta } }] });
+	});
+	const top = 'Top antipala del día 05/08/2025\n1. Otro\n2. Adita\n3. Tercero';
+	const cargarDeNuevo = () => (borrarTop(db, ada, '2025-08-05'), decir('900', top));
+	const pregunta = '/che quién viene ganando el top?';
+
+	assert.match(await decir('900', top), /Otro/);
+	assert.equal(ultimo.length, 1);
+	assert.match(await decir('901', pregunta), /❌ .*che/);
+	assert.doesNotMatch(await decir('901', '/help'), /preguntar/);
+	assert.equal(internet.mock.callCount(), 0);
+
+	const owner = crearUsuario(db, { nombre: 'Jefe', jid: '999', rol: 'owner', estado: 'activo' });
+	const id = agregarModelo(db, owner, { proveedor: 'groq', modelo: 'modelo-x', clave: 'x'.repeat(30) });
+	await cargarDeNuevo();
+	assert.deepEqual([ultimo.length, ultimo[1]!.texto], [2, '¡Qué momento!']);
+	assert.match(enviado[0]!.messages[1]!.content, /Otro \+3, Adita \+2, Tercero \+1/);
+
+	assert.equal(await decir('901', pregunta), '¡Qué momento!');
+	const mensaje = enviado[1]!.messages[1]!.content;
+	assert.match(mensaje, /<pregunta de="Memo">\nche quién viene ganando el top\?/);
+	assert.ok(mensaje.includes('/voy') && !mensaje.includes('/ban ') && !mensaje.includes('901'), 'solo sus comandos, y no su número');
+	assert.match(await decir('901', '/help'), /preguntar algo/);
+	await decir('901', '/quién es más vago, @903 o @54911222333?');
+	assert.match(enviado[2]!.messages[1]!.content, /más vago, @903 o alguien\?/);
+	crear('Lola', '12345678', 'miembro');
+	await decir('903', '/es verdad que @12345678 va primera?');
+	assert.match(enviado[3]!.messages[1]!.content, /es verdad que Lola va primera\?/);
+
+	enviado = [];
+	assert.match(await decir('901', '/pign'), /❌ .*pign/); // corto: es un comando mal escrito
+	assert.match(await decir('901', '/otro'), /Otro todavía no está vinculado/);
+	assert.match(await decir('901', '/ping de una manera larguísima'), /Pong/);
+	assert.match(await decir('555', pregunta), /❌/); // sin registrarse no hay IA
+	assert.equal(enviado.length, 0);
+	contesta = 'NO_ENTIENDO';
+	assert.match(await decir('901', '/asdkjhasdkjhqwe'), /❌ .*asdkjhasdkjhqwe/);
+	contesta = null;
+	assert.match(await decir('901', pregunta), /Se me cortó la transmisión/);
+	await cargarDeNuevo();
+	assert.equal(ultimo.length, 1, 'si la IA falla, la tabla sale igual');
+
+	contesta = 'Hola';
+	db.prepare("INSERT INTO configuracion VALUES ('iaPorPersona', '4')").run();
+	assert.equal(await decir('901', pregunta), 'Hola');
+	assert.match(await decir('901', pregunta), /Ya te contesté 4 preguntas/);
+	assert.equal(await decir('903', pregunta), 'Hola', 'el límite es de cada uno');
+	db.prepare("INSERT INTO configuracion VALUES ('iaPreguntas', 'false'), ('iaRelato', 'false')").run();
+	assert.match(await decir('903', pregunta), /❌ .*che/);
+	await cargarDeNuevo();
+	assert.equal(ultimo.length, 1);
+	db.prepare("DELETE FROM configuracion WHERE clave LIKE 'ia%'").run();
+	const miembro = listarRoles(db).find((r) => r.clave === 'miembro')!;
+	guardarPermisos(db, owner, miembro.id, miembro.permisos.filter((p) => p !== 'chat:pregunta.usar'));
+	assert.match(await decir('903', pregunta), /❌ .*che/);
+	assert.equal(listarModelos(db)[0]!.bien, 7);
+	borrarModelo(db, owner, id);
+});
