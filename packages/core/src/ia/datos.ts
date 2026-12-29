@@ -16,6 +16,7 @@ const RACHA_DE_TOPS = 3;
 const RACHA_DE_PRIMERO = 2;
 const AUSENCIA = 4;
 
+const puntos = (n: number) => `${n} ${n === 1 ? 'punto' : 'puntos'}`;
 const nombres = (top: TopDelDia) => top.puestos.map((p) => p.nombre);
 const puntosEn = (top: TopDelDia, nombre: string) => {
 	const lugar = nombres(top).indexOf(nombre);
@@ -31,7 +32,7 @@ const jugados = (db: Db, { desde }: Torneo, hasta: Fecha) => topsEntre(db, desde
 
 const enLinea = (top: TopDelDia) => nombres(top).map((n, i) => `${i + 1} ${n}`).join(', ');
 const lineaDeTabla = (f: FilaAntipala) =>
-	`${f.puesto}. ${f.nombre}: ${f.puntos} puntos (${f.diasEnTop} veces en el top, ${f.vecesPrimero} primero${f.puntosPala ? `, ${f.puntosPala} restados por finales` : ''})`;
+	`${f.puesto}. ${f.nombre}: ${puntos(f.puntos)} (${f.diasEnTop === 1 ? 'una vez' : `${f.diasEnTop} veces`} en el top, ${f.vecesPrimero} primero${f.puntosPala ? `, los finales le restaron ${f.puntosPala}` : ''})`;
 
 function tendencia(tops: TopDelDia[], tabla: FilaAntipala[]): string[] {
 	if (tops.length < TRAMO * 2) return [];
@@ -40,7 +41,7 @@ function tendencia(tops: TopDelDia[], tabla: FilaAntipala[]): string[] {
 		.map(({ nombre }) => ({ nombre, ahora: suma(tops.slice(-TRAMO), nombre), antes: suma(tops.slice(-TRAMO * 2, -TRAMO), nombre) }))
 		.filter((x) => x.ahora || x.antes)
 		.sort((a, b) => b.ahora - b.antes - (a.ahora - a.antes))
-		.map((x) => `${x.nombre}: ${x.ahora} puntos en los últimos ${TRAMO} tops y ${x.antes} en los ${TRAMO} anteriores (${x.ahora > x.antes ? 'sube' : x.ahora < x.antes ? 'baja' : 'igual'})`);
+		.map((x) => `${x.nombre}: ${puntos(x.ahora)} en los últimos ${TRAMO} tops y ${x.antes} en los ${TRAMO} anteriores (${x.ahora > x.antes ? 'sube' : x.ahora < x.antes ? 'baja' : 'igual'})`);
 }
 
 function novedades(top: TopDelDia, tops: TopDelDia[], tabla: FilaAntipala[]): string[] {

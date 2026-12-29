@@ -141,7 +141,7 @@ test('el relato lleva las rachas y la tendencia ya calculadas', async (t) => {
 		'Dani vuelve después de 9 tops afuera.',
 		'Dani sube del puesto 5 al 3 en la tabla.',
 		'1. Ana: 30 puntos (10 veces en el top, 10 primero)',
-		'3. Beto: 5 puntos (5 veces en el top, 0 primero, 4 restados por finales)',
+		'3. Beto: 5 puntos (5 veces en el top, 0 primero, los finales le restaron 4)',
 		'Beto: 0 puntos en los últimos 5 tops y 8 en los 5 anteriores (baja)',
 	]) assert.ok(datos.includes(linea), `${linea}\n---\n${datos}`);
 	assert.equal(await relatarTop(db, '2027-03-30', HOY), null); // sin top no se gasta un pedido
