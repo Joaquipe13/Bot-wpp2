@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { Db } from '../base/db';
-import { anotarUsoDeIa, modelosConClave, type ModeloConClave, type Proveedor } from './modelos';
+import { anotarUsoDeIa, enOrdenDeUso, type ModeloConClave, type Proveedor } from './modelos';
 
 /** Lo único que habla con las IA. Cada proveedor tiene su formato; de acá para afuera es texto. */
 
@@ -13,7 +13,8 @@ export interface Consulta {
 	mensaje: string;
 }
 
-const ESPERA_MS = 20_000;
+/** Si tarda más, se pasa a la próxima. */
+const ESPERA_MS = 15_000;
 /** Entre todas: en un chat, contestar más tarde ya no sirve. */
 const ESPERA_TOTAL_MS = 45_000;
 /** Lo que piensa el modelo también puede contar, por eso es bastante más de lo que ocupa la respuesta. */
@@ -129,7 +130,7 @@ export async function consultarModelo(db: Db, modelo: ModeloConClave, consulta: 
 /** Prueba en orden hasta que una conteste. Null si no pudo ninguna. */
 export async function consultar(db: Db, consulta: Consulta, quien: string | null = null): Promise<string | null> {
 	const limite = Date.now() + ESPERA_TOTAL_MS;
-	for (const modelo of modelosConClave(db)) {
+	for (const modelo of enOrdenDeUso(db)) {
 		if (Date.now() > limite) break;
 		try {
 			return await consultarModelo(db, modelo, consulta, quien);

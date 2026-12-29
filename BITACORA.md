@@ -7,10 +7,12 @@ Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 - **Qué hace.** Relata cada top que se carga en el chat y contesta las preguntas que empiezan con la barra. Sin ninguna clave cargada, el bot hace lo mismo que antes.
 - **Las cuentas las hace el código.** Las rachas, los regresos, los cambios de puesto y la tendencia se calculan antes, y la IA solo los cuenta. Un modelo se equivoca al contar.
 - **Un solo pedido por pregunta.** El mismo que contesta decide si es sobre el top, un comando mal escrito u otra cosa. Separarlo en dos pasos gastaba el doble del límite gratis y tardaba más.
-- **Las claves.** Se cargan en la web, una por modelo, y están en la base. La web muestra solo los últimos cuatro caracteres. Los errores se guardan con un texto propio, porque el del proveedor puede repetir la clave.
+- **Las claves.** Las carga el owner en la web, separadas por proveedor, y están en la base. La web muestra solo los últimos cuatro caracteres. Los errores se guardan con un texto propio, porque el del proveedor puede repetir la clave.
+- **Por qué no están cifradas ni en `.env`.** El bot necesita la clave original, así que no sirve un hash como el de las contraseñas. El `.env` está en la misma carpeta que la base: quien lee uno puede leer el otro.
+- **Pasar de una a otra.** Si una llegó a su límite, falla o tarda más de 15 segundos, sigue la próxima. La que falló queda para el final por 10 minutos, para no esperarla en cada mensaje. Si no queda otra, se prueba igual.
 - **Qué le llega al proveedor.** Los nombres del juego, los puntos, los finales, la pregunta y el mensaje al que responde. Nunca los teléfonos. Los finales van solo si quien pregunta los puede ver.
 - **Qué puede hacer una pregunta.** Solo obtener un texto: la IA no ejecuta comandos ni toca la base.
-- **Actualización de la base (versión 18).** Tablas `ia_modelos` e `ia_usos`. Los usos se borran a los 30 días.
+- **Actualización de la base (versiones 18 y 19).** Tablas `ia_modelos` e `ia_usos`. Los usos se borran a los 30 días.
 - **Lo que falta.** Probar los cuatro proveedores con claves de verdad: las pruebas usan respuestas simuladas.
 
 ## 29 de diciembre de 2026: la captura del Sysacad en los finales

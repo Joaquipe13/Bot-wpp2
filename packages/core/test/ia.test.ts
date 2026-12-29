@@ -1,7 +1,7 @@
 import assert from 'assert/strict';
 import { mock, test, type TestContext } from 'node:test';
 import {
-	abrirBase, agregarModelo, borrarModelo, buscarModelo, cambiarModelo, consultar, consultarModelo, contestar, crearEvento, crearTopero, crearUsuario, ErrorDeIa,
+	abrirBase, agregarModelo, borrarModelo, buscarModelo, cambiarModelo, consultar, consultarModelo, contestar, enOrdenDeUso, crearEvento, crearTopero, crearUsuario, ErrorDeIa,
 	guardarFinal, guardarTop, listarMaterias, listarModelos, modelosConClave, moverModelo, relatarTop, respuestasDeIa, type Proveedor,
 } from '../src';
 
@@ -41,8 +41,11 @@ test('la clave se guarda pero no se muestra ni queda en la auditoría', () => {
 	const { db, owner, agregar } = preparar();
 	const id = agregar('groq');
 	assert.equal(buscarModelo(db, id).clave, CLAVE);
-	assert.deepEqual(listarModelos(db), [{ id, proveedor: 'groq', modelo: 'modelo-x', termina: 'abcd', bien: 0, mal: 0, ultimo: null }]);
-	assert.throws(() => agregar('groq'), /ya está en la lista/);
+	assert.deepEqual(listarModelos(db), [{ id, proveedor: 'groq', modelo: 'modelo-x', termina: 'abcd', bien: 0, mal: 0, ultimo: null, descansaHasta: null }]);
+	assert.throws(() => agregar('groq'), /ya está cargada/);
+	const otra = agregar('groq', 'modelo-x', `${CLAVE}-2`); // otra clave del mismo modelo
+	assert.throws(() => cambiarModelo(db, owner, otra, { modelo: 'modelo-x', clave: CLAVE }), /ya está cargada/);
+	borrarModelo(db, owner, otra);
 	for (const mala of ['', 'corta', 'con espacios en el medio x', 'a\nb'.repeat(10)]) assert.throws(() => agregar('groq', 'otro', mala), /no parece válida/);
 	assert.throws(() => agregar('groq', '../<b>'), /nombre del modelo/);
 
@@ -53,7 +56,7 @@ test('la clave se guarda pero no se muestra ni queda en la auditoría', () => {
 	borrarModelo(db, owner, id);
 	assert.throws(() => buscarModelo(db, id), /ya no está/);
 	const auditoria = db.prepare("SELECT accion, detalle FROM auditoria WHERE accion LIKE 'ia.%' ORDER BY id").all() as Array<{ accion: string; detalle: string }>;
-	assert.deepEqual(auditoria.map((a) => a.accion), ['ia.agregar', 'ia.cambiar', 'ia.cambiar', 'ia.borrar']);
+	assert.deepEqual(auditoria.map((a) => a.accion), ['ia.agregar', 'ia.agregar', 'ia.borrar', 'ia.cambiar', 'ia.cambiar', 'ia.borrar']);
 	assert.ok(!JSON.stringify(auditoria).includes('secretisima'));
 });
 
@@ -94,6 +97,24 @@ test('si una falla sigue con la próxima, y queda anotado por qué', async (t) =
 		[ids[3], 1, 0, null],
 	]);
 	assert.equal(respuestasDeIa(db, 'ana'), 1); // los intentos fallidos no le cuentan
+});
+
+test('la que falló descansa un rato, y no se le hace esperar a nadie', async (t) => {
+	const { db, owner, agregar } = preparar();
+	const [a, b] = [agregar('groq'), agregar('groq', 'modelo-x', `${CLAVE}-2`)];
+	const pedidos = simular(t, 429, chat('uno'), chat('dos'), 429, chat('tres'));
+	const preguntar = () => consultar(db, { sistema: 's', mensaje: 'm' });
+	const orden = (ahora?: number) => enOrdenDeUso(db, ahora).map((m) => m.id);
+	assert.equal(await preguntar(), 'uno');
+	assert.deepEqual(orden(), [b, a]);
+	assert.ok(listarModelos(db)[0]!.descansaHasta! > Date.now() && listarModelos(db)[1]!.descansaHasta === null);
+	assert.equal(await preguntar(), 'dos'); // va directo a la que anda
+	assert.equal(pedidos.length, 3);
+	assert.equal(await preguntar(), 'tres'); // si no queda otra, prueba igual con la que descansaba
+	assert.deepEqual(orden(), [a, b]);
+	assert.deepEqual(orden(Date.now() + 11 * 60_000), [a, b]);
+	cambiarModelo(db, owner, b, { modelo: 'otro', clave: null }); // al cambiarla empieza de cero
+	assert.deepEqual([listarModelos(db)[1]!.descansaHasta, listarModelos(db)[1]!.mal], [null, 0]);
 });
 
 test('los errores no repiten lo que dijo el proveedor', async (t) => {

@@ -243,6 +243,8 @@ summary { cursor: pointer; }
 .modal .pie { margin-top: 1.25rem; }
 .relato { margin: 0.75rem 0; padding: 0.75rem 1rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--panel); white-space: pre-line; overflow-wrap: anywhere; }
 .modelo-ia { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.proveedor { margin-top: 1rem; }
+.panel.proveedor .relato { background: var(--fondo); }
 .modelo-ia p { margin: 0.2rem 0 0; }
 .captura label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; }
 .captura .ayuda { margin: 0.35rem 0; }

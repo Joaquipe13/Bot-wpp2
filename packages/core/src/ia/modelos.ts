@@ -3,8 +3,8 @@ import { ErrorDeNegocio } from '../base/errores';
 import type { Usuario } from '../personas/usuarios';
 
 /**
- * Las IA que puede usar el bot, cada una con su clave. Las carga el owner desde la web y se prueban
- * en orden. La clave se guarda en la base, que ya tiene la sesión de WhatsApp, y no vuelve a salir:
+ * Las IA que puede usar el bot, cada una con su clave. Las carga el owner desde la web y se usan en
+ * orden: si una falla sigue la próxima. Puede haber varias claves para el mismo modelo. La clave se guarda en la base, que ya tiene la sesión de WhatsApp, y no vuelve a salir:
  * a la web solo le llega cómo termina.
  */
 
@@ -32,6 +32,10 @@ export interface ModeloConClave {
 	modelo: string;
 	clave: string;
 }
+interface Uso {
+	momento: number;
+	error: string | null;
+}
 export interface ModeloIa extends Omit<ModeloConClave, 'clave'> {
 	/** Los últimos cuatro caracteres, para reconocerla. */
 	termina: string;
@@ -39,26 +43,39 @@ export interface ModeloIa extends Omit<ModeloConClave, 'clave'> {
 	bien: number;
 	mal: number;
 	/** Lo último que pasó. Null: todavía no se usó. */
-	ultimo: { momento: number; error: string | null } | null;
+	ultimo: Uso | null;
+	/** Hasta cuándo queda última en la fila por haber fallado. Null: está en su lugar. */
+	descansaHasta: number | null;
 }
 
 const DIA_MS = 24 * 60 * 60_000;
+/** Para no esperar en cada mensaje a una que no anda. */
+const DESCANSO_MS = 10 * 60_000;
 
 /** Con la clave: es para llamar a la IA, no para mostrar. */
 export const modelosConClave = (db: Db): ModeloConClave[] =>
 	db.prepare('SELECT id, proveedor, modelo, clave FROM ia_modelos ORDER BY orden, id').all() as ModeloConClave[];
 
+const ultimoUso = (db: Db, id: number): Uso | null =>
+	(db.prepare('SELECT momento, error FROM ia_usos WHERE modelo_id = ? ORDER BY id DESC LIMIT 1').get(id) as Uso | undefined) ?? null;
+const descanso = (uso: Uso | null, ahora: number): number | null => (uso?.error && uso.momento + DESCANSO_MS > ahora ? uso.momento + DESCANSO_MS : null);
+
+/** Como se van probando: las que fallaron hace poco, al final. Si no queda otra, se prueban igual. */
+export function enOrdenDeUso(db: Db, ahora = Date.now()): ModeloConClave[] {
+	const todos = modelosConClave(db);
+	const descansan = new Set(todos.filter((m) => descanso(ultimoUso(db, m.id), ahora) !== null));
+	return [...todos.filter((m) => !descansan.has(m)), ...descansan];
+}
+
 export const hayIa = (db: Db): boolean => db.prepare('SELECT 1 FROM ia_modelos LIMIT 1').get() !== undefined;
 
 export function listarModelos(db: Db, ahora = Date.now()): ModeloIa[] {
 	const cuenta = db.prepare('SELECT COUNT(CASE WHEN error IS NULL THEN 1 END) AS bien, COUNT(error) AS mal FROM ia_usos WHERE modelo_id = ? AND momento > ?');
-	const ultimo = db.prepare('SELECT momento, error FROM ia_usos WHERE modelo_id = ? ORDER BY id DESC LIMIT 1');
-	return modelosConClave(db).map(({ clave, ...m }) => ({
-		...m,
-		termina: clave.slice(-4),
-		...(cuenta.get(m.id, ahora - DIA_MS) as { bien: number; mal: number }),
-		ultimo: (ultimo.get(m.id) as ModeloIa['ultimo'] | undefined) ?? null,
-	}));
+	return modelosConClave(db).map(({ clave, ...m }) => {
+		const ultimo = ultimoUso(db, m.id);
+		const { bien, mal } = cuenta.get(m.id, ahora - DIA_MS) as { bien: number; mal: number };
+		return { ...m, termina: clave.slice(-4), bien, mal, ultimo, descansaHasta: descanso(ultimo, ahora) };
+	});
 }
 
 export function buscarModelo(db: Db, id: number): ModeloConClave {
@@ -78,9 +95,9 @@ function exigirClave(texto: string): string {
 	if (!/^[\x21-\x7e]{16,400}$/.test(clave)) throw new ErrorDeNegocio('Esa clave no parece válida. Copiala entera, sin espacios.');
 	return clave;
 }
-function exigirUnico(db: Db, proveedor: Proveedor, modelo: string, menos = 0): void {
-	if (db.prepare('SELECT 1 FROM ia_modelos WHERE proveedor = ? AND modelo = ? AND id <> ?').get(proveedor, modelo, menos)) {
-		throw new ErrorDeNegocio(`${modelo} ya está en la lista. Para poner otra clave, cambiala ahí.`, 409);
+function exigirUnico(db: Db, proveedor: Proveedor, modelo: string, clave: string, menos = 0): void {
+	if (db.prepare('SELECT 1 FROM ia_modelos WHERE proveedor = ? AND modelo = ? AND clave = ? AND id <> ?').get(proveedor, modelo, clave, menos)) {
+		throw new ErrorDeNegocio(`Esa clave ya está cargada para ${modelo}.`, 409);
 	}
 }
 
@@ -90,7 +107,7 @@ export function agregarModelo(db: Db, actor: Usuario, datos: { proveedor: Provee
 	const clave = exigirClave(datos.clave);
 	return db
 		.transaction(() => {
-			exigirUnico(db, datos.proveedor, modelo);
+			exigirUnico(db, datos.proveedor, modelo, clave);
 			const { lastInsertRowid } = db
 				.prepare('INSERT INTO ia_modelos (proveedor, modelo, clave, orden) VALUES (?, ?, ?, (SELECT COALESCE(MAX(orden), 0) + 1 FROM ia_modelos))')
 				.run(datos.proveedor, modelo, clave);
@@ -103,12 +120,14 @@ export function agregarModelo(db: Db, actor: Usuario, datos: { proveedor: Provee
 /** Sin clave, queda la que tenía. */
 export function cambiarModelo(db: Db, actor: Usuario, id: number, datos: { modelo: string; clave: string | null }): void {
 	const modelo = exigirModelo(datos.modelo);
-	const nueva = datos.clave === null ? null : exigirClave(datos.clave);
 	db.transaction(() => {
 		const antes = buscarModelo(db, id);
-		exigirUnico(db, antes.proveedor, modelo, id);
-		db.prepare('UPDATE ia_modelos SET modelo = ?, clave = ? WHERE id = ?').run(modelo, nueva ?? antes.clave, id);
-		auditar(db, actor.id, 'ia.cambiar', { proveedor: antes.proveedor, antes: antes.modelo, modelo, otraClave: nueva !== null });
+		const clave = datos.clave === null ? antes.clave : exigirClave(datos.clave);
+		exigirUnico(db, antes.proveedor, modelo, clave, id);
+		db.prepare('UPDATE ia_modelos SET modelo = ?, clave = ? WHERE id = ?').run(modelo, clave, id);
+		// Las fallas eran de lo que tenía antes.
+		db.prepare('DELETE FROM ia_usos WHERE modelo_id = ? AND error IS NOT NULL').run(id);
+		auditar(db, actor.id, 'ia.cambiar', { proveedor: antes.proveedor, antes: antes.modelo, modelo, otraClave: clave !== antes.clave });
 	}).immediate();
 }
 

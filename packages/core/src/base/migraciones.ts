@@ -417,4 +417,18 @@ export const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 	CREATE INDEX idx_ia_usos_modelo ON ia_usos(modelo_id, momento);
 	CREATE INDEX idx_ia_usos_quien ON ia_usos(quien, momento);
 	`,
+	// 19: varias claves para el mismo modelo.
+	`
+	CREATE TABLE ia_modelos_nueva (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		proveedor TEXT NOT NULL CHECK (proveedor IN ('groq', 'gemini', 'claude', 'grok')),
+		modelo TEXT NOT NULL,
+		clave TEXT NOT NULL,
+		orden INTEGER NOT NULL,
+		UNIQUE (proveedor, modelo, clave)
+	);
+	INSERT INTO ia_modelos_nueva (id, proveedor, modelo, clave, orden) SELECT id, proveedor, modelo, clave, orden FROM ia_modelos;
+	DROP TABLE ia_modelos;
+	ALTER TABLE ia_modelos_nueva RENAME TO ia_modelos;
+	`,
 ];

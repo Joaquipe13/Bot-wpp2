@@ -465,7 +465,7 @@ Todo lo que empieza con `/`, no es un comando ni el nombre de un topero y tiene 
 
 Si respondés a un mensaje, también lo lee. Cada persona tiene 10 preguntas en 24 horas; el número se cambia en la configuración de la web. No recuerda lo que se habló antes.
 
-Funciona solo si el owner cargó alguna clave en **Administrar → Inteligencia artificial**.
+Funciona solo si el owner cargó alguna clave en **Administrar → API Keys**.
 
 ---
 

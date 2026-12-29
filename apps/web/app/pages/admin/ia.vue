@@ -4,103 +4,123 @@ definePageMeta({ permiso: 'owner' });
 const { data, refresh } = await useFetch('/api/ia');
 const { ocupado, error, aviso, ejecutar } = useAccion(refresh);
 type Proveedor = keyof NonNullable<typeof data.value>['proveedores'];
-const modelos = computed(() => data.value?.modelos ?? []);
-type Modelo = (typeof modelos.value)[number];
-const proveedor = (clave: Proveedor) => data.value!.proveedores[clave];
+const claves = computed(() => data.value?.modelos ?? []);
+type Clave = (typeof claves.value)[number];
+const proveedor = (p: Proveedor) => data.value!.proveedores[p];
+const cual = (c: Clave) => `${c.modelo}, clave terminada en ${c.termina}`;
 
-const nuevo = ref({ proveedor: 'groq' as Proveedor, modelo: proveedor('groq').sugerido as string, clave: '' });
-const elegirProveedor = () => (nuevo.value.modelo = proveedor(nuevo.value.proveedor).sugerido);
-const editando = ref<{ id: number; modelo: string; clave: string } | null>(null);
-/** Lo que relató en la prueba. */
-const relato = ref<{ id: number; texto: string } | null>(null);
+/** En qué parte de la pantalla se muestra cómo salió. */
+const donde = ref<Proveedor | 'orden' | null>(null);
+/** Sin id, es una clave nueva. */
+const formulario = ref<{ proveedor: Proveedor; id: number | null; modelo: string; clave: string } | null>(null);
+const relato = ref('');
 
-const uso = (m: Modelo) => {
-	if (!m.ultimo) return 'Todavía no se usó.';
-	const fallas = m.mal ? ` y ${m.mal === 1 ? 'una falla' : `${m.mal} fallas`}` : '';
-	return `En 24 horas: ${m.bien === 1 ? 'una respuesta' : `${m.bien} respuestas`}${fallas}.`;
+function abrir(cual: typeof formulario.value) {
+	formulario.value = cual;
+	donde.value = null;
+}
+function hacer(lugar: Proveedor | 'orden', accion: () => Promise<string | void>) {
+	donde.value = lugar;
+	relato.value = '';
+	return ejecutar(accion);
+}
+const estado = (c: Clave) => {
+	if (c.descansaHasta) return `Falló: ${c.ultimo!.error} Queda para el final hasta ${momentoCorto(c.descansaHasta)}.`;
+	return c.ultimo?.error ? `La última vez falló, ${momentoCorto(c.ultimo.momento)}: ${c.ultimo.error}` : '';
 };
-async function probar(id: number): Promise<string> {
-	relato.value = null;
-	relato.value = { id, ...(await $fetch<{ texto: string }>(`/api/ia/${id}/relato`, { method: 'POST' })) };
+const uso = (c: Clave) => {
+	if (!c.ultimo) return 'Todavía no se usó.';
+	const fallas = c.mal ? ` y ${c.mal === 1 ? 'una falla' : `${c.mal} fallas`}` : '';
+	return `En 24 horas: ${c.bien === 1 ? 'una respuesta' : `${c.bien} respuestas`}${fallas}.`;
+};
+
+async function relatar(id: number): Promise<string> {
+	relato.value = (await $fetch<{ texto: string }>(`/api/ia/${id}/relato`, { method: 'POST' })).texto;
 	return 'Funciona. Así relató el último top:';
 }
-const agregar = () =>
-	ejecutar(async () => {
-		const { id } = await $fetch('/api/ia', { method: 'POST', body: nuevo.value });
-		nuevo.value.clave = '';
+const probar = (c: Clave) => hacer(c.proveedor, () => relatar(c.id));
+const guardar = () => {
+	const { id, proveedor, modelo, clave } = formulario.value!;
+	return hacer(proveedor, async () => {
+		let guardada = id;
+		if (id === null) guardada = (await $fetch<{ id: number }>('/api/ia', { method: 'POST', body: { proveedor, modelo, clave } })).id;
+		else await $fetch<unknown>(`/api/ia/${id}`, { method: 'PATCH', body: { modelo, clave: clave || null } });
+		formulario.value = null;
 		try {
-			return `Agregada. ${await probar(id)}`;
+			return `Guardada. ${await relatar(guardada!)}`;
 		} catch (e) {
 			return `Quedó guardada, pero al probarla falló: ${mensajeDeError(e)}`;
 		}
 	});
-const guardar = () =>
-	ejecutar(async () => {
-		const { id, modelo, clave } = editando.value!;
-		await $fetch<unknown>(`/api/ia/${id}`, { method: 'PATCH', body: { modelo, clave: clave || null } });
-		editando.value = null;
-		return 'Cambios guardados. Probala para ver si funciona.';
-	});
-const mover = (id: number, hacia: 'arriba' | 'abajo') => ejecutar(async () => void (await $fetch<unknown>(`/api/ia/${id}`, { method: 'PATCH', body: { mover: hacia } })));
-function borrar(m: Modelo) {
-	if (!confirm(`¿Quitar ${m.modelo} y su clave?`)) return;
-	return ejecutar(async () => {
-		await $fetch<unknown>(`/api/ia/${m.id}`, { method: 'DELETE' });
-		return `${m.modelo} se quitó de la lista.`;
+};
+const mover = (c: Clave, hacia: 'arriba' | 'abajo') => hacer('orden', async () => void (await $fetch<unknown>(`/api/ia/${c.id}`, { method: 'PATCH', body: { mover: hacia } })));
+function borrar(c: Clave) {
+	if (!confirm(`¿Quitar la clave de ${c.modelo} terminada en ${c.termina}?`)) return;
+	return hacer(c.proveedor, async () => {
+		await $fetch<unknown>(`/api/ia/${c.id}`, { method: 'DELETE' });
+		return 'Se quitó la clave.';
 	});
 }
 </script>
 
 <template>
 	<section v-if="data">
-		<h1>Inteligencia artificial</h1>
-		<p>Con al menos una clave, el bot relata cada top que se carga en el chat y contesta preguntas que empiecen con la barra, como <code>/¿quién viene mejor?</code></p>
-		<p class="ayuda">A la IA le llegan los nombres, los puntos, los finales, la pregunta y el mensaje al que responde. Nunca los teléfonos.</p>
+		<h1>API Keys</h1>
+		<p>Con al menos una, el bot relata cada top que se carga en el chat y contesta preguntas que empiecen con la barra, como <code>/¿quién viene mejor?</code></p>
+		<p class="ayuda">Una clave guardada no se vuelve a mostrar. A la IA le llegan los nombres, los puntos, los finales, la pregunta y el mensaje al que responde. Nunca los teléfonos.</p>
 
-		<h2>Claves</h2>
-		<p v-if="!modelos.length">Todavía no hay ninguna: el bot funciona como siempre, sin relatos ni respuestas.</p>
-		<p v-else class="ayuda">El bot usa la primera. Si falla o llegó a su límite, sigue con la de abajo.</p>
-		<ol v-if="modelos.length" class="lista">
-			<li v-for="(m, i) in modelos" :key="m.id">
-				<form v-if="editando?.id === m.id" class="linea" @submit.prevent="guardar">
-					<label>Modelo <input v-model="editando.modelo" required maxlength="100" autocapitalize="off" spellcheck="false" /></label>
-					<label>Clave nueva <input v-model="editando.clave" type="password" autocomplete="new-password" placeholder="Dejala vacía para no cambiarla" /></label>
-					<button :disabled="ocupado">Guardar</button>
-					<button type="button" class="discreto" @click="editando = null">Cancelar</button>
-				</form>
-				<template v-else>
+		<h2>Orden de uso</h2>
+		<p v-if="!claves.length">Todavía no hay ninguna clave: el bot funciona como siempre, sin relatos ni respuestas.</p>
+		<template v-else>
+			<p class="ayuda">El bot usa la primera. Si llegó a su límite, falla o tarda demasiado, pasa a la que sigue.</p>
+			<ol class="lista">
+				<li v-for="(c, i) in claves" :key="c.id">
 					<div class="modelo-ia">
-						<strong>{{ proveedor(m.proveedor).titulo }}</strong> · {{ m.modelo }}
-						<p class="ayuda">Clave terminada en {{ m.termina }}. {{ uso(m) }}</p>
-						<p v-if="m.ultimo?.error" class="etiqueta mal">La última vez falló, {{ momentoCorto(m.ultimo.momento) }}: {{ m.ultimo.error }}</p>
+						{{ i + 1 }}. <strong>{{ proveedor(c.proveedor).titulo }}</strong> · {{ c.modelo }} · …{{ c.termina }}
+						<p v-if="c.descansaHasta" class="etiqueta pendiente">Falló hace poco: queda para el final hasta {{ momentoCorto(c.descansaHasta) }}.</p>
+					</div>
+					<div v-if="claves.length > 1" class="linea derecha">
+						<button class="discreto chico" :disabled="ocupado || i === 0" :aria-label="`Subir ${cual(c)}`" @click="mover(c, 'arriba')">↑</button>
+						<button class="discreto chico" :disabled="ocupado || i === claves.length - 1" :aria-label="`Bajar ${cual(c)}`" @click="mover(c, 'abajo')">↓</button>
+					</div>
+				</li>
+			</ol>
+			<p v-if="error && donde === 'orden'" class="error" role="alert">{{ error }}</p>
+		</template>
+
+		<section v-for="(p, id) in data.proveedores" :key="id" class="panel proveedor">
+			<h2>{{ p.titulo }}</h2>
+			<p class="ayuda">{{ p.nota }} <a :href="p.claves" target="_blank" rel="noreferrer">Crear una clave</a></p>
+			<ul v-if="claves.some((c) => c.proveedor === id)" class="lista">
+				<li v-for="c in claves.filter((x) => x.proveedor === id)" :key="c.id">
+					<div class="modelo-ia">
+						<strong>{{ c.modelo }}</strong> · …{{ c.termina }}
+						<p class="ayuda">{{ uso(c) }}</p>
+						<p v-if="estado(c)" class="etiqueta mal">{{ estado(c) }}</p>
 					</div>
 					<div class="linea derecha">
-						<button class="chico" :disabled="ocupado" :aria-label="`Probar ${m.modelo}`" @click="ejecutar(() => probar(m.id))">Probar</button>
-						<button class="discreto chico" :disabled="ocupado || i === 0" :aria-label="`Subir ${m.modelo}`" @click="mover(m.id, 'arriba')">↑</button>
-						<button class="discreto chico" :disabled="ocupado || i === modelos.length - 1" :aria-label="`Bajar ${m.modelo}`" @click="mover(m.id, 'abajo')">↓</button>
-						<button class="discreto chico" :disabled="ocupado" :aria-label="`Cambiar ${m.modelo}`" @click="editando = { id: m.id, modelo: m.modelo, clave: '' }">Cambiar</button>
-						<button class="discreto chico" :disabled="ocupado" :aria-label="`Quitar ${m.modelo}`" @click="borrar(m)">Quitar</button>
+						<button class="chico" :disabled="ocupado" :aria-label="`Probar ${cual(c)}`" @click="probar(c)">Probar</button>
+						<button class="discreto chico" :disabled="ocupado" :aria-label="`Cambiar ${cual(c)}`" @click="abrir({ proveedor: id, id: c.id, modelo: c.modelo, clave: '' })">Cambiar</button>
+						<button class="discreto chico" :disabled="ocupado" :aria-label="`Quitar ${cual(c)}`" @click="borrar(c)">Quitar</button>
 					</div>
-				</template>
-			</li>
-		</ol>
-		<p v-if="ocupado" role="status">Un momento…</p>
-		<p v-else-if="aviso" role="status">{{ aviso }}</p>
-		<p v-if="error" class="error" role="alert">{{ error }}</p>
-		<blockquote v-if="relato && !ocupado" class="relato">{{ relato.texto }}</blockquote>
+				</li>
+			</ul>
+			<form v-if="formulario?.proveedor === id" class="linea" @submit.prevent="guardar">
+				<label>API Key <input v-model="formulario.clave" type="password" :required="formulario.id === null" autocomplete="new-password" :placeholder="formulario.id === null ? '' : 'Vacía: queda la que está'" /></label>
+				<label>Modelo <input v-model="formulario.modelo" required maxlength="100" autocapitalize="off" spellcheck="false" /></label>
+				<button :disabled="ocupado">Guardar y probar</button>
+				<button type="button" class="discreto" @click="abrir(null)">Cancelar</button>
+			</form>
+			<button v-else class="discreto" :disabled="ocupado" :aria-label="`Agregar API Key de ${p.titulo}`" @click="abrir({ proveedor: id, id: null, modelo: p.sugerido, clave: '' })">Agregar API Key</button>
+			<template v-if="donde === id">
+				<p v-if="ocupado" role="status">Un momento…</p>
+				<p v-else-if="aviso" role="status">{{ aviso }}</p>
+				<p v-if="error" class="error" role="alert">{{ error }}</p>
+				<blockquote v-if="relato && !ocupado" class="relato">{{ relato }}</blockquote>
+			</template>
+		</section>
 
-		<h2>Agregar una clave</h2>
-		<form class="linea" @submit.prevent="agregar">
-			<label>Proveedor
-				<select v-model="nuevo.proveedor" @change="elegirProveedor">
-					<option v-for="(p, clave) in data.proveedores" :key="clave" :value="clave">{{ p.titulo }}</option>
-				</select>
-			</label>
-			<label>Modelo <input v-model="nuevo.modelo" required maxlength="100" autocapitalize="off" spellcheck="false" /></label>
-			<label>Clave <input v-model="nuevo.clave" type="password" required autocomplete="new-password" /></label>
-			<button :disabled="ocupado">Agregar y probar</button>
-		</form>
-		<p class="ayuda">{{ proveedor(nuevo.proveedor).nota }} La clave se crea en <a :href="proveedor(nuevo.proveedor).claves" target="_blank" rel="noreferrer">la página de {{ proveedor(nuevo.proveedor).titulo }}</a>. Se puede agregar el mismo proveedor más de una vez, con otro modelo.</p>
+		<p class="ayuda">Se pueden cargar varias claves del mismo proveedor. El límite suele ser de la cuenta y no de la clave: para tener más, conviene sumar otro modelo u otro proveedor.</p>
 		<p class="ayuda">Los relatos y las preguntas se apagan en <NuxtLink to="/admin/configuracion">Configuración</NuxtLink>, y quién puede preguntar se elige en <NuxtLink to="/admin/permisos/chat">Permisos</NuxtLink>.</p>
 	</section>
 </template>
