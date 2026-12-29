@@ -4,11 +4,10 @@ import { diaDeSemana, exigirFecha, fechaLegible, type Fecha } from '../base/fech
 import { motivoSinTop } from '../facultad/calendario';
 import type { Usuario } from '../personas/usuarios';
 import { TAMANIOS_POSIBLES } from './calcular';
-import { puntosPala } from './tablas';
-import { exigirParticipantes, participantes, torneosDelAnio, tramoAnual, type Competidor } from './torneos';
+import { exigirParticipantes, type Competidor } from './torneos';
 
 /**
- * Carga y corrección de tops y finales. La usan el chat y la web, así las reglas son las mismas.
+ * Carga y corrección de los tops. La usan el chat y la web, así las reglas son las mismas.
  * Quien la llama ya controló el permiso.
  */
 
@@ -21,7 +20,7 @@ const SIN_TOP = {
 	receso: 'hay receso en el calendario',
 };
 
-function buscarToperos(db: Db, ids: number[]): Competidor[] {
+export function buscarToperos(db: Db, ids: number[]): Competidor[] {
 	const buscar = db.prepare('SELECT id, name AS nombre FROM toperos WHERE id = ?');
 	return ids.map((id) => {
 		const topero = buscar.get(id) as Competidor | undefined;
@@ -88,61 +87,4 @@ export function borrarTop(db: Db, actor: Usuario, fecha: Fecha): void {
 		db.prepare('DELETE FROM top_diarios WHERE date_top = ? AND nota IS NULL').run(fecha);
 		auditar(db, actor.id, 'top.borrar', { fecha, antes });
 	}).immediate();
-}
-
-export interface FinalRendido {
-	id: number;
-	fecha: Fecha;
-	/** No se sabe el día exacto: solo a qué torneo pertenece. */
-	fechaEstimada: boolean;
-	nombre: string;
-	materia: string | null;
-	/** Null: no aprobó, o solo se sabe el puntaje. */
-	nota: number | null;
-	puntos: number;
-}
-
-export function finalesDelAnio(db: Db, anio: number, hoy: Fecha): FinalRendido[] {
-	const tramo = tramoAnual(torneosDelAnio(db, anio, hoy));
-	if (!tramo) return [];
-	const filas = db
-		.prepare(
-			`SELECT f.id, f.topero_id AS toperoId, f.date_top AS fecha, f.fecha_estimada AS fechaEstimada, t.name AS nombre, m.nombre AS materia, f.nota, f.points AS puntos
-			FROM finales f JOIN toperos t ON t.id = f.topero_id LEFT JOIN materias m ON m.id = f.materia_id
-			WHERE f.date_top BETWEEN ? AND ? ORDER BY f.date_top, f.id`
-		)
-		.all(tramo.desde, tramo.hasta) as Array<Omit<FinalRendido, 'fechaEstimada'> & { fechaEstimada: number; toperoId: number }>;
-	const compiten = new Set(participantes(db, tramo).map((p) => p.id));
-	return filas.filter((f) => compiten.has(f.toperoId)).map(({ toperoId: _, ...f }) => ({ ...f, fechaEstimada: f.fechaEstimada === 1 }));
-}
-
-export function guardarFinal(
-	db: Db,
-	actor: Usuario,
-	{ toperoId, materiaId, nota, fecha }: { toperoId: number; materiaId: number; nota: number; fecha: Fecha },
-	hoy: Fecha
-): void {
-	exigirFecha(fecha);
-	if (fecha > hoy) throw new ErrorDeNegocio(`El ${fechaLegible(fecha)} todavía no llegó.`);
-	if (!Number.isInteger(nota) || nota < 1 || nota > 10) throw new ErrorDeNegocio('La nota va de 1 a 10.');
-	db.transaction(() => {
-		exigirParticipantes(db, buscarToperos(db, [toperoId]), fecha);
-		if (!db.prepare('SELECT 1 FROM materias WHERE id = ?').get(materiaId)) throw new ErrorDeNegocio('Elegí una materia de la lista.');
-		if (db.prepare('SELECT 1 FROM finales WHERE topero_id = ? AND materia_id = ? AND date_top = ?').get(toperoId, materiaId, fecha)) {
-			throw new ErrorDeNegocio('Ese final ya está cargado.', 409);
-		}
-		const { lastInsertRowid } = db
-			.prepare('INSERT INTO finales (topero_id, materia_id, date_top, nota, points) VALUES (?, ?, ?, ?, ?)')
-			.run(toperoId, materiaId, fecha, nota, puntosPala(nota));
-		auditar(db, actor.id, 'finales.cargar', { id: Number(lastInsertRowid), toperoId, materiaId, nota, fecha });
-	}).immediate();
-}
-
-export function borrarFinal(db: Db, actor: Usuario, id: number): void {
-	db.transaction(() => {
-		const final = db.prepare('SELECT * FROM finales WHERE id = ?').get(id);
-		if (!final) throw new ErrorDeNegocio('Ese final ya no existe.', 404);
-		db.prepare('DELETE FROM finales WHERE id = ?').run(id);
-		auditar(db, actor.id, 'finales.borrar', final);
-	})();
 }

@@ -27,6 +27,7 @@ export * from './top/campeones';
 export * from './top/cargas';
 export * from './top/dias';
 export * from './top/evolucion';
+export * from './top/finales';
 export * from './top/tablas';
 export * from './top/torneos';
 export * from './whatsapp/estado';

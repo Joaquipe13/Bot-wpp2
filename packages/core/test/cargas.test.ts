@@ -1,8 +1,8 @@
 import assert from 'assert/strict';
 import { test } from 'node:test';
 import {
-	abrirBase, borrarFinal, borrarTop, crearEvento, crearTopero, crearUsuario, finalesDelAnio, guardarFinal, guardarTop, listarMaterias,
-	tablasAntipala, ultimosTops,
+	abrirBase, borrarFinal, borrarTop, buscarFinal, crearEvento, crearTopero, crearUsuario, editarFinal, finalesDelAnio, guardarFinal, guardarTop,
+	listarMaterias, resultadoDeFinales, tablasAntipala, ultimosTops,
 } from '../src';
 
 const HOY = '2027-03-24';
@@ -67,4 +67,31 @@ test('finales: se cargan, no se repiten y se borran', () => {
 	}
 	borrarFinal(db, admin, final!.id);
 	assert.equal(finalesDelAnio(db, 2027, HOY).length, 0);
+});
+
+test('finales: se corrigen, y los del Excel se pueden completar de a poco', () => {
+	const { db, admin, ids } = preparar();
+	const [m1, m2] = listarMaterias(db).map((m) => m.id) as [number, number];
+	guardarFinal(db, admin, { toperoId: ids[0]!, materiaId: m1, nota: 4, fecha: '2027-03-18' }, HOY);
+	guardarFinal(db, admin, { toperoId: ids[0]!, materiaId: m2, nota: 8, fecha: '2027-03-18' }, HOY);
+	const [uno, dos] = finalesDelAnio(db, 2027, HOY);
+	const editar = (id: number, cambios: object) => editarFinal(db, admin, id, { materiaId: m1, nota: 4, fecha: '2027-03-18', ...cambios }, HOY);
+
+	editar(uno!.id, {}); // sin cambios no choca consigo mismo
+	editar(uno!.id, { nota: 10, fecha: '2027-03-19' });
+	const { nota, puntos, fecha } = buscarFinal(db, uno!.id);
+	assert.deepEqual([nota, puntos, fecha], [10, 5, '2027-03-19']);
+	assert.throws(() => editar(dos!.id, { fecha: '2027-03-19' }), /ya está cargado/);
+	for (const mal of [{ nota: null }, { nota: 11 }, { materiaId: null }, { materiaId: 9999 }, { fecha: null }, { fecha: '2027-04-01' }]) {
+		assert.throws(() => editar(uno!.id, mal), JSON.stringify(mal));
+	}
+	assert.throws(() => editar(999, {}), /ya no existe/);
+
+	const viejo = Number(db.prepare("INSERT INTO finales (topero_id, date_top, points, fecha_estimada) VALUES (?, '2027-03-15', 3, 1)").run(ids[1]).lastInsertRowid);
+	editar(viejo, { nota: null, fecha: null });
+	assert.deepEqual([buscarFinal(db, viejo).puntos, buscarFinal(db, viejo).fechaEstimada, buscarFinal(db, viejo).materiaId], [3, true, m1]);
+	editar(viejo, { nota: 2, fecha: '2027-03-17' });
+	assert.deepEqual([buscarFinal(db, viejo).puntos, buscarFinal(db, viejo).fechaEstimada], [1, false]);
+	assert.deepEqual(resultadoDeFinales(finalesDelAnio(db, 2027, HOY)), { aprobados: 2, desaprobados: 1 });
+	assert.deepEqual(db.prepare("SELECT COUNT(*) FROM auditoria WHERE accion = 'finales.editar'").pluck().get(), 4);
 });

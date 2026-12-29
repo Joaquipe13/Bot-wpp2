@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ permiso: 'web:juntadas.crear' });
+definePageMeta({ permiso: ['web:juntadas.editar', 'web:juntadasajenas.editar'] });
 
 const id = String((useRoute().params as { id: string }).id);
 interface Puerta { titulo: string; frase: string; cambiaEn: number; qr: string; llegaron: string[] }

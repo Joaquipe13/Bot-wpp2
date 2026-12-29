@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { puede } = useYo();
 const { data: chistes, refresh } = await useFetch('/api/chistes');
 const texto = ref('');
 const { ocupado, error, aviso, ejecutar } = useAccion(refresh);
@@ -20,7 +21,7 @@ function borrar(id: number) {
 
 <template>
 	<p class="ayuda">Los que cuenta el bot con /chiste.</p>
-	<form class="columna sugerir" @submit.prevent="guardar">
+	<form v-if="puede('web:chistes.crear')" class="columna sugerir" @submit.prevent="guardar">
 		<label>Chiste nuevo <textarea v-model="texto" required maxlength="2000" rows="3" /></label>
 		<button :disabled="ocupado">Guardar</button>
 	</form>
@@ -30,7 +31,7 @@ function borrar(id: number) {
 	<ul v-else class="lista">
 		<li v-for="c in chistes" :key="c.id">
 			<span class="nombre texto">{{ c.texto }}<span v-if="c.autor" class="ayuda"><br />{{ c.autor }}</span></span>
-			<button class="discreto chico" :disabled="ocupado" @click="borrar(c.id)">Borrar</button>
+			<button v-if="puede('web:chistes.borrar')" class="discreto chico" :disabled="ocupado" @click="borrar(c.id)">Borrar</button>
 		</li>
 	</ul>
 </template>

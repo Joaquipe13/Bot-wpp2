@@ -10,5 +10,5 @@ const pestana = (titulo: string, path: string) => ({
 </script>
 
 <template>
-	<PestanasPagina v-if="puede('web:horario.otros')" :pestanas="[pestana('Mi horario', '/horario'), pestana('Horarios', '/horario/todos')]" />
+	<PestanasPagina v-if="puede('web:horarios.ver')" :pestanas="[pestana('Mi horario', '/horario'), pestana('Horarios', '/horario/todos')]" />
 </template>

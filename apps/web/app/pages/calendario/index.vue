@@ -105,11 +105,11 @@ function borrarTop(d: Dia) {
 				<p v-if="!elegido.top.length && !elegido.seCursa && !elegido.motivos.length && !elegido.juntadas.length" class="ayuda">No hay clases ni nada agendado.</p>
 
 				<div class="linea">
-					<template v-if="puede('web:top.cargar')">
-						<button v-if="elegido.top.length" class="discreto chico" :disabled="ocupado" @click="modal?.abrir(elegido.fecha)">Corregir top</button>
-						<button v-if="elegido.top.length" class="discreto chico" :disabled="ocupado" @click="borrarTop(elegido)">Borrar top</button>
-						<button v-else-if="elegido.seCursa && elegido.fecha <= data.hoy" class="chico" :disabled="ocupado" @click="modal?.abrir(elegido.fecha)">Cargar top</button>
+					<template v-if="elegido.top.length">
+						<button v-if="puede('web:top.editar')" class="discreto chico" :disabled="ocupado" @click="modal?.abrir(elegido.fecha)">Corregir top</button>
+						<button v-if="puede('web:top.borrar')" class="discreto chico" :disabled="ocupado" @click="borrarTop(elegido)">Borrar top</button>
 					</template>
+					<button v-else-if="puede('web:top.crear') && elegido.seCursa && elegido.fecha <= data.hoy" class="chico" :disabled="ocupado" @click="modal?.abrir(elegido.fecha)">Cargar top</button>
 					<NuxtLink v-if="puede('web:juntadas.crear') && elegido.fecha >= data.hoy" class="boton discreto chico" :to="{ path: '/juntadas/nueva', query: { fecha: elegido.fecha } }">Armar juntada</NuxtLink>
 					<button v-if="puede('web:calendario.crear') && !marcando" class="discreto chico" @click="marcando = true">Marcar feriado o paro</button>
 				</div>
@@ -117,6 +117,6 @@ function borrarTop(d: Dia) {
 			</aside>
 			<p v-else class="ayuda">Tocá un día para ver el detalle.</p>
 		</div>
-		<ModalTop v-if="puede('web:top.cargar')" ref="modal" @guardado="guardado" />
+		<ModalTop v-if="puede('web:top.crear', 'web:top.editar')" ref="modal" @guardado="guardado" />
 	</section>
 </template>

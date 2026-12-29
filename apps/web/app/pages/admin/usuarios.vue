@@ -68,7 +68,7 @@ const crearTopero = () =>
 		<ul class="fichas">
 			<li v-for="t in toperos" :key="t.id">{{ t.nombre }}<span v-if="!t.usuarioId" class="ayuda"> sin usuario</span></li>
 		</ul>
-		<form v-if="puede('web:usuarios.toperos')" class="linea" @submit.prevent="crearTopero">
+		<form v-if="puede('web:toperos.crear')" class="linea" @submit.prevent="crearTopero">
 			<label>Nuevo topero <input v-model="nuevoTopero" required maxlength="60" /></label>
 			<button class="discreto" :disabled="ocupado">Crear</button>
 		</form>

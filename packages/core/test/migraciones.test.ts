@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { test } from 'node:test';
-import { abrirBase, borrarChiste, chisteAlAzar, crearUsuario, guardarChiste, importarChistes, listarChistes, migrar } from '../src';
+import { abrirBase, borrarChiste, chisteAlAzar, crearUsuario, guardarChiste, importarChistes, listarChistes, listarRoles, migrar } from '../src';
 import { MIGRACIONES } from '../src/base/migraciones';
 
 /** Una base como la que dejaba la versión anterior a la limpieza. */
@@ -47,6 +47,53 @@ test('una referencia rota no se deja pasar', () => {
 	db.exec("INSERT INTO finales (topero_id, date_top, points) VALUES (99, '2026-03-20', 1)");
 	assert.throws(() => migrar(db), /referencias rotas/);
 	assert.equal(db.pragma('user_version', { simple: true }), 12);
+});
+
+/** Los permisos de la web que había en la versión 15. */
+const WEB_15 = {
+	top: 'ver cargar finales',
+	campeones: 'ver',
+	horario: 'ver otros editar',
+	calendario: 'ver crear borrar',
+	juntadas: 'ver responder crear avisar administrar',
+	sugerencias: 'enviar',
+	recibidas: 'ver responder',
+	usuarios: 'ver estado editar banear roles toperos',
+	archivos: 'ver subir editar borrar chistes sincronizar',
+	whatsapp: 'ver',
+	configuracion: 'ver editar',
+};
+
+test('los permisos separados dejan a cada rol pudiendo lo mismo', () => {
+	const db = new Database(':memory:');
+	db.pragma('foreign_keys = OFF');
+	for (const m of MIGRACIONES.slice(0, 15)) typeof m === 'string' ? db.exec(m) : m(db);
+	db.pragma('user_version = 15');
+	// Un admin al que le sacaron los tops, y un rol propio que solo ve el top y carga su horario.
+	const ANTES: Record<string, string[]> = {
+		admin: ['web:top.ver', 'web:top.finales', 'web:archivos.ver', 'web:archivos.borrar', 'web:juntadas.ver', 'web:juntadas.administrar', 'chat:final.usar'],
+		propio: ['web:top.ver', 'web:horario.ver', 'web:horario.editar'],
+		invitado: ['web:horario.ver', 'web:horario.editar', 'web:sugerencias.enviar'],
+	};
+	db.exec("INSERT INTO roles (clave, nombre, orden) VALUES (NULL, 'propio', 9)");
+	const declarar = db.prepare('INSERT INTO permisos VALUES (?, ?, ?, ?)');
+	for (const [recurso, acciones] of Object.entries(WEB_15)) for (const a of acciones.split(' ')) declarar.run(`web:${recurso}.${a}`, 'web', recurso, a);
+	declarar.run('chat:final.usar', 'chat', 'final', 'usar');
+	for (const [rol, claves] of Object.entries(ANTES)) {
+		for (const clave of claves) db.prepare('INSERT INTO rol_permisos SELECT id, ? FROM roles WHERE nombre = ?').run(clave, rol);
+	}
+	migrar(db);
+
+	const web = (nombre: string) => listarRoles(db).find((r) => r.nombre.toLowerCase() === nombre)!.permisos.filter((p) => /top|finales|horario\.|archivos|stickers|ajenas|sugerencias/.test(p) && p.startsWith('web'));
+	assert.deepEqual(web('admin'), [
+		'web:top.ver', 'web:finales.ver', 'web:finales.crear', 'web:finales.editar', 'web:finales.borrar',
+		'web:juntadasajenas.ver', 'web:juntadasajenas.editar', 'web:juntadasajenas.borrar', 'web:archivos.ver', 'web:archivos.borrar', 'web:stickers.ver', 'web:stickers.borrar',
+	]);
+	const horario = ['web:horario.ver', 'web:horario.crear', 'web:horario.editar', 'web:horario.borrar'];
+	assert.deepEqual(web('propio'), ['web:top.ver', 'web:misfinales.ver', 'web:misfinales.crear', 'web:misfinales.editar', 'web:misfinales.borrar', 'web:finales.ver', ...horario]);
+	assert.deepEqual(web('invitado'), [...horario, 'web:sugerencias.ver', 'web:sugerencias.crear']); // sin ver el top no hay finales
+	assert.equal(db.prepare("SELECT COUNT(*) FROM permisos WHERE clave IN ('web:top.cargar', 'web:top.finales', 'web:juntadas.administrar')").pluck().get(), 0);
+	assert.deepEqual(db.pragma('foreign_key_check'), []);
 });
 
 test('chistes: pasan del archivo a la base una sola vez', () => {

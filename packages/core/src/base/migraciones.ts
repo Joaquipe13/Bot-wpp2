@@ -348,4 +348,42 @@ export const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 		mensaje_id TEXT UNIQUE
 	);
 	`,
+	// 16: los permisos de la web, separados en ver, crear, editar y borrar. Cada rol sigue pudiendo
+	// lo mismo que antes. En una base nueva todavía no hay ninguno y no hace nada.
+	(db) => {
+		const PARTIDOS: Record<string, string[]> = {
+			'top.ver': ['top.ver', 'finales.ver'],
+			'top.cargar': ['top.crear', 'top.editar', 'top.borrar'],
+			'top.finales': ['finales.crear', 'finales.editar', 'finales.borrar'],
+			// Lo nuevo, los finales propios, es para quien compite: el que carga su horario.
+			'horario.editar': ['horario.crear', 'horario.editar', 'horario.borrar', 'misfinales.ver', 'misfinales.crear', 'misfinales.editar', 'misfinales.borrar'],
+			'horario.otros': ['horarios.ver'],
+			'juntadas.crear': ['juntadas.crear', 'juntadas.editar', 'juntadas.borrar'],
+			'juntadas.administrar': ['juntadasajenas.ver', 'juntadasajenas.editar', 'juntadasajenas.borrar'],
+			'sugerencias.enviar': ['sugerencias.ver', 'sugerencias.crear'],
+			'recibidas.responder': ['recibidas.editar'],
+			'usuarios.toperos': ['toperos.crear'],
+			'archivos.ver': ['archivos.ver', 'stickers.ver'],
+			'archivos.subir': ['archivos.crear'],
+			'archivos.borrar': ['archivos.borrar', 'stickers.borrar'],
+			'archivos.chistes': ['chistes.ver', 'chistes.crear', 'chistes.borrar'],
+		};
+		const existe = db.prepare('SELECT 1 FROM permisos WHERE clave = ?');
+		const declarar = db.prepare("INSERT OR IGNORE INTO permisos (clave, ambito, recurso, accion) VALUES (?, 'web', ?, ?)");
+		const pasar = db.prepare('INSERT OR IGNORE INTO rol_permisos (rol_id, permiso) SELECT rol_id, ? FROM rol_permisos WHERE permiso = ?');
+		for (const [viejo, nuevos] of Object.entries(PARTIDOS)) {
+			if (!existe.get(`web:${viejo}`)) continue;
+			for (const nuevo of nuevos) {
+				const [recurso, accion] = nuevo.split('.');
+				declarar.run(`web:${nuevo}`, recurso, accion);
+				pasar.run(`web:${nuevo}`, `web:${viejo}`);
+			}
+			if (nuevos.includes(viejo)) continue;
+			db.prepare('DELETE FROM rol_permisos WHERE permiso = ?').run(`web:${viejo}`);
+			db.prepare('DELETE FROM permisos WHERE clave = ?').run(`web:${viejo}`);
+		}
+		// Los finales están adentro del top: sin verlo, no sirven.
+		db.exec(`DELETE FROM rol_permisos WHERE permiso LIKE 'web:misfinales.%'
+			AND rol_id NOT IN (SELECT rol_id FROM rol_permisos WHERE permiso = 'web:top.ver')`);
+	},
 ];

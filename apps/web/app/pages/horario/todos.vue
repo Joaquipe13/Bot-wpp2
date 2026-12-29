@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ permiso: 'web:horario.otros' });
+definePageMeta({ permiso: 'web:horarios.ver' });
 
 const route = useRoute();
 // El año, el cuatrimestre y la persona están en la dirección, para que recargar no los pierda.

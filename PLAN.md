@@ -25,13 +25,14 @@ Se ve por mes, con los tops, los días especiales y las juntadas juntos. Tocando
 
 ## Top, gráficos y campeones (hecho)
 
-- Tablas Antipala y Pala por torneo y del año, gráficos de puntos y de puestos, y conteo de paros, mesas y días sin top.
+- Tablas Antipala y Pala por torneo y del año, gráficos de puntos y de puestos, y estadísticas con tortas: días con top, sin top, paros, mesas y feriados, y finales aprobados y desaprobados de todo el grupo.
+- Cada uno carga, corrige y borra sus finales. Los de los demás, quien tenga ese permiso.
 - Un torneo termina cuando empieza el cuatrimestre siguiente: hasta ahí cuentan los finales. Los campeones se calculan solos.
 - Los tops de 2024 a 2026 se importaron de los Excel. Sus datos están solo en la base.
 
 ## Roles y permisos (hecho)
 
-El owner crea roles y elige qué puede hacer cada uno en cada pantalla de la web y con cada comando del chat. Una persona puede tener varios: le valen los permisos de todos, y en la jerarquía cuenta el más alto. La asistencia y las encuestas van a sumar los suyos cuando se hagan.
+El owner crea roles y elige qué puede hacer cada uno en cada pantalla de la web y con cada comando del chat. En la web, ver, crear, editar y borrar se eligen por separado. Una persona puede tener varios: le valen los permisos de todos, y en la jerarquía cuenta el más alto. La asistencia y las encuestas van a sumar los suyos cuando se hagan.
 
 ## Juntadas (hecho)
 

@@ -8,7 +8,9 @@ const Datos = z.strictObject({
 	fecha: z.string().max(10),
 });
 
-export default endpoint('web:top.finales', async (event, { db, usuario }) => {
-	guardarFinal(db, usuario, Datos.parse(await readBody(event)), fechaDe(new Date()));
+export default endpoint(PERMISOS_FINAL.crear, async (event, { db, usuario }) => {
+	const datos = Datos.parse(await readBody(event));
+	exigirFinal(db, usuario, 'crear', datos.toperoId);
+	guardarFinal(db, usuario, datos, fechaDe(new Date()));
 	return { ok: true };
 });

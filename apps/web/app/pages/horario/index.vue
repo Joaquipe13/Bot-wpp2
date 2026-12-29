@@ -7,8 +7,10 @@ const route = useRoute();
 const { data, refresh } = await useFetch('/api/horario', {
 	query: { anio: computed(() => route.query.anio), cuatri: computed(() => route.query.cuatri) },
 });
-const puedeCargar = computed(() => yo.value?.topero && puede('web:horario.editar'));
+const puedeCargar = computed(() => yo.value?.topero && puede('web:horario.crear', 'web:horario.editar', 'web:horario.borrar'));
 const editable = computed(() => (data.value?.editable && puedeCargar.value) || false);
+const seAgrega = computed(() => editable.value && puede('web:horario.crear'));
+const seCambia = computed(() => editable.value && puede('web:horario.editar', 'web:horario.borrar'));
 const clases = computed(() => data.value?.clases ?? []);
 
 const modal = useTemplateRef('modal');
@@ -31,7 +33,7 @@ const descolocadas = computed(() =>
 
 /** Las materias que cursa ahora, para poder dejarlas. */
 const cursadas = computed(() => {
-	if (!editable.value || data.value!.cuatrimestre !== data.value!.cuatrimestreActual) return [];
+	if (!editable.value || !puede('web:horario.editar') || data.value!.cuatrimestre !== data.value!.cuatrimestreActual) return [];
 	const porMateria = new Map<number, { id: number; nombre: string; dejadaEl: string | null; sugerida: string; horas: number }>();
 	for (const c of clases.value) {
 		const fecha = proximo(c.dia, data.value!.hoy);
@@ -65,18 +67,18 @@ const dejar = (id: number, fecha: string | null) =>
 			</p>
 			<p v-else-if="puedeCargar && !editable" class="ayuda">El primer cuatrimestre ya terminó: quedó como estaba.</p>
 			<p v-if="editable" class="ayuda">
-				Tocá una hora para agregar una clase, o una clase para cambiarla.
+				{{ [seAgrega && 'Tocá una hora para agregar una clase.', seCambia && 'Tocá una clase para cambiarla.'].filter(Boolean).join(' ') }}
 				{{ data.anio > data.actual ? 'Vale desde marzo.' : 'Los cambios valen desde hoy.' }}
 				Quien no carga su horario no participa del top.
 			</p>
 			<p v-if="aviso" role="status">{{ aviso }}</p>
-			<p v-if="editable && descolocadas.length" class="error">
+			<p v-if="seCambia && descolocadas.length" class="error">
 				Cambió el horario de la facultad y estas clases ya no coinciden:
 				<button v-for="c in descolocadas" :key="c.id" type="button" class="discreto" @click="modal?.cambiar(c)">{{ c.materia }}, {{ DIAS[c.dia - 1]!.toLowerCase() }} {{ c.inicio }}</button>
 			</p>
 
 			<GrillaHorario
-				v-if="editable || clases.length" :modulos="data.modulos" :clases="clases" :editable="editable"
+				v-if="editable || clases.length" :modulos="data.modulos" :clases="clases" :se-agrega="seAgrega" :se-cambia="seCambia"
 				@agregar="(dia, inicio) => modal?.agregar(dia, inicio)" @cambiar="(c) => modal?.cambiar(c)"
 			/>
 			<p v-else>No tenés clases cargadas en este cuatrimestre.</p>

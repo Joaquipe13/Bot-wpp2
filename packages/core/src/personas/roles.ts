@@ -139,7 +139,7 @@ export function guardarPermisos(db: Db, actor: Usuario, id: number, permisos: re
 			const declarado = PERMISOS.find((p) => p.clave === clave);
 			if (!declarado) throw new ErrorDeNegocio(`El permiso "${clave}" no existe.`);
 			if (declarado.requiere && !pedidos.has(declarado.requiere)) {
-				throw new ErrorDeNegocio(`Para "${declarado.titulo}" también hace falta poder ver esa pantalla.`);
+				throw new ErrorDeNegocio(`${declarado.pantalla}: para "${declarado.titulo}" también hace falta poder ver esa pantalla.`);
 			}
 		}
 		const antes = new Set<string>(listarRoles(db).find((r) => r.id === id)!.permisos);

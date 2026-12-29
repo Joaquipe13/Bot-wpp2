@@ -4,10 +4,13 @@ import type { ClaseGuardada, Materia, Modulo, Periodo } from '@top/core';
 const props = defineProps<{ modulos: Modulo[]; materias: Materia[]; cuatrimestre: '1C' | '2C'; primeroCerrado: boolean }>();
 const emit = defineEmits<{ guardada: [mensaje: string] }>();
 
+const { puede } = useYo();
 const modal = useTemplateRef('modal');
 const { ocupado, error, ejecutar } = useAccion();
 /** Null: es una clase nueva. */
 const id = ref<number | null>(null);
+/** Quien solo puede borrar ve la clase, pero no la cambia. */
+const permitido = computed(() => puede(id.value === null ? 'web:horario.crear' : 'web:horario.editar'));
 const dia = ref(1);
 const inicio = ref('');
 const cantidad = ref(1);
@@ -67,31 +70,33 @@ function borrar() {
 </script>
 
 <template>
-	<ModalBase ref="modal" :titulo="`${id === null ? 'Agregar clase' : 'Cambiar clase'}: ${DIAS[dia - 1]!.toLowerCase()}`" :error="error" :ocupado="ocupado" @guardar="guardar">
-		<div class="linea">
-			<label>Desde
-				<select v-model="inicio" required>
-					<option v-for="m in modulos" :key="m.inicio" :value="m.inicio">{{ m.inicio }}</option>
-				</select>
-			</label>
-			<label>Hasta
-				<select v-model="cantidad" required autofocus>
-					<option v-for="(fin, i) in finales" :key="fin" :value="i + 1">{{ fin }}</option>
-				</select>
-			</label>
-			<span class="ayuda horas">{{ cantidad }} h cátedra</span>
-		</div>
-		<div class="materia-y-periodo">
-			<ElegirMateria :key="vez" v-model="materiaId" :materias="materias" @elegir="proponerPeriodo" />
-			<fieldset>
-				<legend>Se cursa</legend>
-				<div class="segmentos">
-					<label v-for="p in periodos" :key="p" :title="PERIODO[p]"><input v-model="periodo" type="radio" name="periodo" :value="p" />{{ PERIODO_CORTO[p] }}</label>
-				</div>
-			</fieldset>
-		</div>
+	<ModalBase ref="modal" :titulo="`${id === null ? 'Agregar clase' : 'Cambiar clase'}: ${DIAS[dia - 1]!.toLowerCase()}`" :error="error" :ocupado="ocupado" :listo="permitido" @guardar="guardar">
+		<fieldset :disabled="!permitido">
+			<div class="linea">
+				<label>Desde
+					<select v-model="inicio" required>
+						<option v-for="m in modulos" :key="m.inicio" :value="m.inicio">{{ m.inicio }}</option>
+					</select>
+				</label>
+				<label>Hasta
+					<select v-model="cantidad" required autofocus>
+						<option v-for="(fin, i) in finales" :key="fin" :value="i + 1">{{ fin }}</option>
+					</select>
+				</label>
+				<span class="ayuda horas">{{ cantidad }} h cátedra</span>
+			</div>
+			<div class="materia-y-periodo">
+				<ElegirMateria :key="vez" v-model="materiaId" :materias="materias" @elegir="proponerPeriodo" />
+				<fieldset>
+					<legend>Se cursa</legend>
+					<div class="segmentos">
+						<label v-for="p in periodos" :key="p" :title="PERIODO[p]"><input v-model="periodo" type="radio" name="periodo" :value="p" />{{ PERIODO_CORTO[p] }}</label>
+					</div>
+				</fieldset>
+			</div>
+		</fieldset>
 		<template #acciones>
-			<button v-if="id !== null" type="button" class="discreto derecha" :disabled="ocupado" @click="borrar">Borrar</button>
+			<button v-if="id !== null && puede('web:horario.borrar')" type="button" class="discreto derecha" :disabled="ocupado" @click="borrar">Borrar</button>
 		</template>
 	</ModalBase>
 </template>

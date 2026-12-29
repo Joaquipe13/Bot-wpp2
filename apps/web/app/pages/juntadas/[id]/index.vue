@@ -21,7 +21,7 @@ const grupos = computed(() => {
 	].filter((g) => g.gente.length);
 });
 /** Desde que se abre la puerta y para siempre, para corregir. */
-const seMarca = computed(() => juntada.value?.organizo && juntada.value.estado !== 'suspendida' && (juntada.value.puerta || juntada.value.pasada));
+const seMarca = computed(() => juntada.value?.puedeEditar && juntada.value.estado !== 'suspendida' && (juntada.value.puerta || juntada.value.pasada));
 
 const marcar = (usuarioId: number, llego: boolean) => ejecutar(async () => void (await $fetch<unknown>(`${ruta}/llegada`, { method: 'PUT', body: { usuarioId, llego } })));
 
@@ -37,8 +37,8 @@ const cambiarEstado = (estado: EstadoJuntada) =>
 	});
 
 const AVISOS: Record<TipoAviso, string> = { invitacion: 'Invitación', recordatorio: 'Recordatorio', cambio: 'Cambio', suspension: 'Suspensión' };
-const pendiente = computed(() => juntada.value?.organizo?.avisos.find((a) => a.estado === 'pendiente'));
-const seInvito = computed(() => juntada.value?.organizo?.avisos.some((a) => a.tipo === 'invitacion' && a.estado === 'enviado'));
+const pendiente = computed(() => juntada.value?.avisos?.lista.find((a) => a.estado === 'pendiente'));
+const seInvito = computed(() => juntada.value?.avisos?.lista.some((a) => a.tipo === 'invitacion' && a.estado === 'enviado'));
 const avisar = (tipo: TipoAviso) =>
 	ejecutar(async () => {
 		await $fetch<unknown>(`${ruta}/aviso`, { method: 'POST', body: { tipo } });
@@ -86,7 +86,7 @@ async function borrar() {
 		</template>
 
 		<div class="linea separada-arriba">
-			<NuxtLink v-if="juntada.organizo && juntada.puerta" class="boton" :to="`/juntadas/${id}/puerta`">Abrir la puerta</NuxtLink>
+			<NuxtLink v-if="juntada.puedeEditar && juntada.puerta" class="boton" :to="`/juntadas/${id}/puerta`">Abrir la puerta</NuxtLink>
 			<a v-if="!juntada.pasada && juntada.estado !== 'suspendida'" class="boton discreto" :href="compartir" target="_blank" rel="noopener">Mandar por WhatsApp</a>
 		</div>
 
@@ -102,39 +102,41 @@ async function borrar() {
 		</template>
 		<p v-if="seMarca" class="ayuda">Tildá a quien haya venido y no se haya registrado.</p>
 
-		<template v-if="juntada.organizo">
+		<template v-if="juntada.puedeEditar || juntada.puedeBorrar">
 			<h2>Organizar</h2>
 			<div class="linea">
-				<button v-if="!juntada.pasada && juntada.estado === 'abierta'" :disabled="ocupado" @click="cambiarEstado('confirmada')">Confirmar que se hace</button>
-				<button v-if="!juntada.pasada && juntada.estado !== 'abierta'" class="discreto" :disabled="ocupado" @click="cambiarEstado('abierta')">{{ juntada.estado === 'suspendida' ? 'Ya no está suspendida' : 'Volver a "por confirmar"' }}</button>
-				<button v-if="!juntada.pasada && juntada.estado !== 'suspendida' && !juntada.llegaron && !suspendiendo" class="discreto" :disabled="ocupado" @click="suspendiendo = true">Suspender</button>
-				<NuxtLink class="boton discreto" :to="`/juntadas/${id}/editar`">Editar</NuxtLink>
-				<button v-if="!juntada.llegaron || puede('web:juntadas.administrar')" class="discreto" :disabled="ocupado" @click="borrar">Borrar</button>
+				<template v-if="juntada.puedeEditar">
+					<button v-if="!juntada.pasada && juntada.estado === 'abierta'" :disabled="ocupado" @click="cambiarEstado('confirmada')">Confirmar que se hace</button>
+					<button v-if="!juntada.pasada && juntada.estado !== 'abierta'" class="discreto" :disabled="ocupado" @click="cambiarEstado('abierta')">{{ juntada.estado === 'suspendida' ? 'Ya no está suspendida' : 'Volver a "por confirmar"' }}</button>
+					<button v-if="!juntada.pasada && juntada.estado !== 'suspendida' && !juntada.llegaron && !suspendiendo" class="discreto" :disabled="ocupado" @click="suspendiendo = true">Suspender</button>
+					<NuxtLink class="boton discreto" :to="`/juntadas/${id}/editar`">Editar</NuxtLink>
+				</template>
+				<button v-if="juntada.puedeBorrar" class="discreto" :disabled="ocupado" @click="borrar">Borrar</button>
 			</div>
 			<form v-if="suspendiendo" class="linea" @submit.prevent="cambiarEstado('suspendida')">
 				<label>Por qué (opcional) <input v-model="motivo" maxlength="200" placeholder="Llueve" /></label>
 				<button :disabled="ocupado">Suspender</button>
 				<button type="button" class="discreto" @click="suspendiendo = false">Cancelar</button>
 			</form>
+		</template>
 
-			<template v-if="juntada.organizo.puedeAvisar && (!juntada.pasada || juntada.organizo.avisos.length)">
-				<h2>Avisos en el grupo</h2>
-				<p v-if="!juntada.organizo.grupo">Todavía no se sabe en qué grupo avisar: se elige en Configuración.</p>
-				<template v-else-if="!juntada.pasada && juntada.estado !== 'suspendida'">
-					<p v-if="pendiente">
-						{{ AVISOS[pendiente.tipo] }} esperando. {{ juntada.organizo.espera ?? 'El bot la manda en menos de un minuto.' }}
-						<button class="discreto chico" :disabled="ocupado" @click="cancelarAviso">No avisar</button>
-					</p>
-					<div v-else class="linea">
-						<button v-if="!seInvito" class="discreto" :disabled="ocupado" @click="avisar('invitacion')">Invitar en «{{ juntada.organizo.grupo }}»</button>
-						<button v-else class="discreto" :disabled="ocupado" @click="avisar('recordatorio')">Recordarles a los que no contestaron</button>
-					</div>
-				</template>
-				<p v-else-if="pendiente">{{ AVISOS[pendiente.tipo] }} esperando. {{ juntada.organizo.espera ?? 'El bot la manda en menos de un minuto.' }}</p>
-				<ul v-if="juntada.organizo.avisos.some((a) => a.estado !== 'pendiente')" class="ayuda">
-					<li v-for="a in juntada.organizo.avisos.filter((x) => x.estado !== 'pendiente')" :key="a.id">{{ AVISOS[a.tipo] }}: {{ a.estado }}, {{ momentoCorto(a.enviadoEn ?? a.creadoEn) }}</li>
-				</ul>
+		<template v-if="juntada.avisos && (!juntada.pasada || juntada.avisos.lista.length)">
+			<h2>Avisos en el grupo</h2>
+			<p v-if="!juntada.avisos.grupo">Todavía no se sabe en qué grupo avisar: se elige en Configuración.</p>
+			<template v-else-if="!juntada.pasada && juntada.estado !== 'suspendida'">
+				<p v-if="pendiente">
+					{{ AVISOS[pendiente.tipo] }} esperando. {{ juntada.avisos.espera ?? 'El bot la manda en menos de un minuto.' }}
+					<button class="discreto chico" :disabled="ocupado" @click="cancelarAviso">No avisar</button>
+				</p>
+				<div v-else class="linea">
+					<button v-if="!seInvito" class="discreto" :disabled="ocupado" @click="avisar('invitacion')">Invitar en «{{ juntada.avisos.grupo }}»</button>
+					<button v-else class="discreto" :disabled="ocupado" @click="avisar('recordatorio')">Recordarles a los que no contestaron</button>
+				</div>
 			</template>
+			<p v-else-if="pendiente">{{ AVISOS[pendiente.tipo] }} esperando. {{ juntada.avisos.espera ?? 'El bot la manda en menos de un minuto.' }}</p>
+			<ul v-if="juntada.avisos.lista.some((a) => a.estado !== 'pendiente')" class="ayuda">
+				<li v-for="a in juntada.avisos.lista.filter((x) => x.estado !== 'pendiente')" :key="a.id">{{ AVISOS[a.tipo] }}: {{ a.estado }}, {{ momentoCorto(a.enviadoEn ?? a.creadoEn) }}</li>
+			</ul>
 		</template>
 	</section>
 	<section v-else>

@@ -2,8 +2,8 @@ import { abrirPuerta, buscarJuntada } from '@top/core';
 import QRCode from 'qrcode';
 
 /** Lo que se ve ahora en la puerta. Es POST porque quien la abre queda como que llegó. */
-export default endpoint('web:juntadas.crear', async (event, { db, usuario }) => {
-	const quien = quienPide(db, usuario);
+export default endpoint(PERMISOS_JUNTADA.editar, async (event, { db, usuario }) => {
+	const quien = quienPide(db, usuario, 'editar');
 	const id = idPedido(event);
 	const { codigo, frase, cambiaEn } = abrirPuerta(db, quien, id);
 	const { titulo, invitados } = buscarJuntada(db, quien, id);

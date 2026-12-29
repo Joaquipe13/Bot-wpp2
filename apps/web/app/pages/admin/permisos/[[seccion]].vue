@@ -20,10 +20,8 @@ const NOTAS: Record<RolBase, string> = {
 	miembro: 'Es el de quien se registra en la web.',
 	invitado: 'En el chat también vale para quien no tiene usuario o espera aprobación.',
 };
-interface Pantalla {
-	titulo: string;
-	acciones: Record<string, { titulo: string }>;
-}
+/** Las columnas de la web. Lo que no es ninguna de las cuatro va abajo. */
+const COLUMNAS = ['ver', 'crear', 'editar', 'borrar'];
 
 const route = useRoute();
 const { data, refresh } = await useFetch('/api/permisos');
@@ -44,18 +42,24 @@ const cambios = computed(() => {
 	const antes = new Set<string>(rol.value.permisos);
 	return [...elegidos.value].filter((p) => !antes.has(p)).length + [...antes].filter((p) => !elegidos.value.has(p)).length;
 });
-const pantallasDe = (ambito: 'web' | 'chat') =>
-	Object.entries((data.value?.catalogo[ambito] ?? {}) as Record<string, Pantalla>).map(([recurso, { titulo, acciones }]) => ({
-		recurso,
-		titulo,
-		ver: 'ver' in acciones ? `${ambito}:${recurso}.ver` : null,
-		permisos: Object.entries(acciones).map(([accion, a]) => ({ clave: `${ambito}:${recurso}.${accion}`, titulo: a.titulo })),
+const permisos = computed(() => data.value?.permisos ?? []);
+type Permiso = (typeof permisos.value)[number];
+const pantallas = computed(() => {
+	const filas = new Map<string, { recurso: string; titulo: string; permisos: Permiso[] }>();
+	for (const p of permisos.value.filter((x) => x.ambito === pestana.value)) {
+		if (!filas.has(p.recurso)) filas.set(p.recurso, { recurso: p.recurso, titulo: p.pantalla, permisos: [] });
+		filas.get(p.recurso)!.permisos.push(p);
+	}
+	return [...filas.values()].map((f) => ({
+		...f,
+		columnas: COLUMNAS.map((accion) => f.permisos.find((p) => p.accion === accion)),
+		otras: f.permisos.filter((p) => pestana.value === 'chat' || !COLUMNAS.includes(p.accion)),
 	}));
-type Fila = ReturnType<typeof pantallasDe>[number];
-const pantallas = computed(() => (pestana.value === 'roles' ? [] : pantallasDe(pestana.value)));
+});
+type Fila = (typeof pantallas.value)[number];
 const cuenta = (ambito: 'web' | 'chat') => {
-	const claves = pantallasDe(ambito).flatMap((p) => p.permisos.map((x) => x.clave));
-	return `${claves.filter((c) => elegidos.value.has(c)).length} de ${claves.length}`;
+	const suyos = permisos.value.filter((p) => p.ambito === ambito);
+	return `${suyos.filter((p) => elegidos.value.has(p.clave)).length} de ${suyos.length}`;
 };
 const completa = (p: Fila) => p.permisos.every((x) => elegidos.value.has(x.clave));
 
@@ -63,18 +67,21 @@ const guardando = ref(false);
 const aviso = ref('');
 const error = ref('');
 
-/** Para hacer algo en una pantalla hay que poder verla, así que las dos cosas van juntas. */
-function tildar(p: Fila, clave: string, si: boolean) {
+/** Para hacer algo en una pantalla hay que poder verla: al tildar se agrega lo que necesita, y al destildar se va lo que dependía. */
+function tildar(clave: string, si: boolean) {
 	aviso.value = '';
 	if (si) {
 		elegidos.value.add(clave);
-		if (p.ver) elegidos.value.add(p.ver);
-	} else if (clave === p.ver) for (const x of p.permisos) elegidos.value.delete(x.clave);
-	else elegidos.value.delete(clave);
+		const { requiere } = permisos.value.find((p) => p.clave === clave)!;
+		if (requiere) tildar(requiere, true);
+	} else {
+		elegidos.value.delete(clave);
+		for (const p of permisos.value) if (p.requiere === clave && elegidos.value.has(p.clave)) tildar(p.clave, false);
+	}
 }
 function tildarTodo(p: Fila) {
 	const si = !completa(p);
-	for (const x of p.permisos) tildar(p, x.clave, si);
+	for (const x of p.permisos) tildar(x.clave, si);
 }
 
 async function ejecutar(accion: () => Promise<string>) {
@@ -165,26 +172,24 @@ onBeforeRouteUpdate((to) => (rolDe(to.query.rol).id === rol.value.id ? true : se
 				<p class="ayuda nota-rol">Lo {{ rol.usuarios === 1 ? 'tiene' : 'tienen' }} {{ personas(rol.usuarios) }}. {{ rol.clave ? NOTAS[rol.clave] : '' }}</p>
 			</div>
 
-			<div class="permisos">
+			<div class="permisos" :class="pestana">
 				<div v-for="p in pantallas" :key="p.recurso" class="permiso" role="group" :aria-labelledby="`p-${p.recurso}`">
 					<strong :id="`p-${p.recurso}`">{{ p.titulo }}</strong>
-					<div class="tildes">
-						<label v-for="x in p.permisos" :key="x.clave" class="tilde">
-							<input
-								type="checkbox"
-								:checked="elegidos.has(x.clave)"
-								:disabled="bloqueado || guardando"
-								@change="tildar(p, x.clave, ($event.target as HTMLInputElement).checked)"
-							/>
-							{{ x.titulo }}
-						</label>
+					<div v-if="pestana === 'web'" class="cuatro">
+						<template v-for="(x, i) in p.columnas" :key="i">
+							<TildePermiso v-if="x" :permiso="x" :puesto="elegidos.has(x.clave)" :fijo="bloqueado || guardando" @cambiar="(si) => tildar(x.clave, si)" />
+							<span v-else class="ayuda nada" :title="`En la web no hay forma de ${COLUMNAS[i]} esto`">–</span>
+						</template>
+					</div>
+					<div v-if="p.otras.length" class="tildes">
+						<TildePermiso v-for="x in p.otras" :key="x.clave" :permiso="x" :puesto="elegidos.has(x.clave)" :fijo="bloqueado || guardando" @cambiar="(si) => tildar(x.clave, si)" />
 					</div>
 					<button v-if="p.permisos.length > 1 && !bloqueado" type="button" class="discreto" :disabled="guardando" :aria-label="`${completa(p) ? 'Quitar' : 'Marcar'} todo en ${p.titulo}`" @click="tildarTodo(p)">
 						{{ completa(p) ? 'Quitar todo' : 'Marcar todo' }}
 					</button>
 				</div>
 			</div>
-			<p class="ayuda">{{ SIEMPRE[pestana] }}</p>
+			<p class="ayuda">{{ SIEMPRE[pestana] }}{{ pestana === 'web' ? ' El guion es algo que hoy la web no permite hacer.' : '' }}</p>
 		</template>
 
 		<template v-else>

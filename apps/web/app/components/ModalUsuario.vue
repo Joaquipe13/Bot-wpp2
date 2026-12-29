@@ -64,7 +64,7 @@ async function guardar() {
 				<label>Topero
 					<select v-model="datos.topero">
 						<option value="">Ninguno: no compite en el top</option>
-						<option v-if="puede('web:usuarios.toperos') && !persona?.topero" value="nuevo">Crear uno nuevo con su nombre</option>
+						<option v-if="puede('web:toperos.crear') && !persona?.topero" value="nuevo">Crear uno nuevo con su nombre</option>
 						<option v-for="t in libres" :key="t.id" :value="t.id">{{ t.nombre }}</option>
 					</select>
 				</label>

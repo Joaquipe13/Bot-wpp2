@@ -349,7 +349,7 @@ Ejemplos:
 
 ## `/final <nombre> materia:<texto> nota:<número> fecha:dd/mm/aaaa` — Admin
 
-Carga un final rendido para un topero que ya existe. El formato es estricto, tiene que respetarse tal cual (con `materia:`, `nota:` y `fecha:` pegados al valor, sin espacio después de los dos puntos).
+Carga un final rendido para un topero que ya existe. En la web, cada uno puede cargar los suyos en Top → Pala. El formato es estricto, tiene que respetarse tal cual (con `materia:`, `nota:` y `fecha:` pegados al valor, sin espacio después de los dos puntos).
 
 ```
 /final [nombre] materia:[materia] nota:[nota] fecha:[dd/mm/aaaa]

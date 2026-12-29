@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ClaseGuardada, Modulo } from '@top/core';
 
-const props = defineProps<{ modulos: Modulo[]; clases: ClaseGuardada[]; editable?: boolean }>();
+const props = defineProps<{ modulos: Modulo[]; clases: ClaseGuardada[]; seAgrega?: boolean; seCambia?: boolean }>();
 const emit = defineEmits<{ agregar: [dia: number, inicio: string]; cambiar: [clase: ClaseGuardada] }>();
 
 interface Bloque {
@@ -41,16 +41,16 @@ const detalle = (b: Bloque, i: number) =>
 					<template v-for="(b, j) in filas[i]" :key="j">
 						<td v-if="b" :rowspan="b.alto">
 							<component
-								:is="editable ? 'button' : 'div'" :type="editable ? 'button' : undefined"
+								:is="seCambia ? 'button' : 'div'" :type="seCambia ? 'button' : undefined"
 								class="bloque materia" :style="color(b.clase)" :title="detalle(b, i)"
-								:aria-label="editable ? `Cambiar ${detalle(b, i)}` : undefined" @click="editable && emit('cambiar', b.clase)"
+								:aria-label="seCambia ? `Cambiar ${detalle(b, i)}` : undefined" @click="seCambia && emit('cambiar', b.clase)"
 							>
 								<span>{{ b.clase.materia }}</span>
 								<small v-if="b.alto > 1 && b.clase.periodo !== 'anual'">{{ b.clase.periodo }}</small>
 							</component>
 						</td>
 						<td v-else-if="b === null">
-							<button v-if="editable" type="button" class="libre" :aria-label="`Agregar una clase el ${DIAS[j]} a las ${m.inicio}`" @click="emit('agregar', j + 1, m.inicio)" />
+							<button v-if="seAgrega" type="button" class="libre" :aria-label="`Agregar una clase el ${DIAS[j]} a las ${m.inicio}`" @click="emit('agregar', j + 1, m.inicio)" />
 						</td>
 					</template>
 				</tr>

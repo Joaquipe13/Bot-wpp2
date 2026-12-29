@@ -1,3 +1,3 @@
 import { listarChistes } from '@top/core';
 
-export default endpoint('web:archivos.chistes', (_event, { db }) => listarChistes(db));
+export default endpoint('web:chistes.ver', (_event, { db }) => listarChistes(db));

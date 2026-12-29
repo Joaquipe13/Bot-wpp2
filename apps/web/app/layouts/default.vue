@@ -42,7 +42,7 @@ async function salir() {
 			</MenuBarra>
 			<MenuBarra :titulo="yo.nombre" :activo="route.path === '/cuenta' || route.path === '/sugerencias'">
 				<NuxtLink to="/cuenta">Mi cuenta</NuxtLink>
-				<NuxtLink v-if="puede('web:sugerencias.enviar')" to="/sugerencias">Sugerencias</NuxtLink>
+				<NuxtLink v-if="puede('web:sugerencias.ver')" to="/sugerencias">Sugerencias</NuxtLink>
 				<button type="button" @click="salir">Salir</button>
 			</MenuBarra>
 		</div>

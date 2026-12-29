@@ -1,6 +1,6 @@
 import { borrarChiste } from '@top/core';
 
-export default endpoint('web:archivos.chistes', (event, { db, usuario }) => {
+export default endpoint('web:chistes.borrar', (event, { db, usuario }) => {
 	borrarChiste(db, usuario, idPedido(event));
 	return { ok: true };
 });

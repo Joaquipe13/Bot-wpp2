@@ -2,6 +2,15 @@
 
 Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 
+## 29 de diciembre de 2026: permisos separados, finales propios y tortas
+
+- **Permisos de la web.** Ver, crear, editar y borrar se eligen por separado. Antes "Cargar, corregir y borrar tops" era un solo permiso. Los del chat quedaron igual.
+- **Lo propio y lo de todos.** Los finales y las juntadas tienen permisos distintos para lo de cada uno y lo de los demás.
+- **Lo que no tiene permiso.** Donde la web no permite hacer algo, como editar un feriado, la pantalla muestra un guion.
+- **Actualización de la base (versión 16).** Cada rol sigue pudiendo lo mismo que antes, también los que creó el owner. Lo único que se suma son los finales propios, para los roles que ya podían cargar su horario.
+- **Finales.** Cada uno carga, corrige y borra los suyos. Editar es nuevo: antes había que borrar y cargar de nuevo. A los que vinieron del Excel sin día, nota o materia se les puede completar solo lo que se sepa.
+- **Estadísticas.** La pestaña "Paros y días" pasó a llamarse así y suma tortas: los días de cada cuatrimestre, y los finales aprobados y desaprobados de todo el grupo, del año y desde siempre. Las tablas siguen abajo.
+
 ## Diciembre de 2026: revisión total, juntadas y cuidado del número
 
 Se revisó todo el proyecto, se optimizó, se volvió a revisar y se volvió a optimizar. En el medio se agregaron las juntadas y el control del riesgo de baneo.

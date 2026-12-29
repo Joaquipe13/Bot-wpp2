@@ -18,11 +18,15 @@ test('permisos por defecto de cada rol', () => {
 	assert.deepEqual(faltan, ['web:usuarios.roles', 'chat:admin.usar']);
 	assert.ok(PERMISOS.every((p) => puede(db, owner, p.clave)));
 	assert.deepEqual(permisosWeb(db, miembro), [
-		'web:top.ver', 'web:campeones.ver', 'web:horario.ver', 'web:horario.otros', 'web:horario.editar', 'web:calendario.ver',
-		'web:juntadas.ver', 'web:juntadas.responder', 'web:juntadas.crear', 'web:juntadas.avisar', 'web:sugerencias.enviar',
+		'web:top.ver', 'web:misfinales.ver', 'web:misfinales.crear', 'web:misfinales.editar', 'web:misfinales.borrar', 'web:finales.ver', 'web:campeones.ver',
+		'web:horario.ver', 'web:horario.crear', 'web:horario.editar', 'web:horario.borrar', 'web:horarios.ver', 'web:calendario.ver',
+		'web:juntadas.ver', 'web:juntadas.crear', 'web:juntadas.editar', 'web:juntadas.borrar', 'web:juntadas.responder', 'web:juntadas.avisar',
+		'web:sugerencias.ver', 'web:sugerencias.crear',
 	]);
 	assert.deepEqual(permisosWeb(db, crear('nuevo', 'admin', 'pendiente')), []);
 	assert.throws(() => exigir(db, miembro, 'web:usuarios.ver'), /permiso/);
+	exigir(db, miembro, 'web:finales.crear', 'web:misfinales.crear'); // con uno alcanza
+	assert.throws(() => exigir(db, miembro, 'web:finales.crear', 'web:finales.editar'), /permiso/);
 });
 
 test('chat: sin usuario o pendiente vale lo del rol invitado', () => {
@@ -36,11 +40,11 @@ test('chat: sin usuario o pendiente vale lo del rol invitado', () => {
 
 test('guardar permisos: reemplaza, vale enseguida y queda anotado', () => {
 	const { db, owner, miembro } = preparar();
-	guardarPermisos(db, owner, miembro.roles[0]!.id, ['web:archivos.ver', 'web:archivos.subir', 'chat:guardar.audio', 'chat:guardar.audio']);
-	assert.ok(puede(db, miembro, 'web:archivos.subir') && puede(db, miembro, 'chat:guardar.audio'));
+	guardarPermisos(db, owner, miembro.roles[0]!.id, ['web:archivos.ver', 'web:archivos.crear', 'chat:guardar.audio', 'chat:guardar.audio']);
+	assert.ok(puede(db, miembro, 'web:archivos.crear') && puede(db, miembro, 'chat:guardar.audio'));
 	assert.ok(!puede(db, miembro, 'web:top.ver') && !puede(db, miembro, 'web:archivos.borrar') && !puede(db, miembro, 'chat:guardar.imagen'));
 	const { detalle } = db.prepare("SELECT detalle FROM auditoria WHERE accion = 'roles.permisos'").get() as { detalle: string };
-	assert.deepEqual(JSON.parse(detalle).dados, ['web:archivos.ver', 'web:archivos.subir', 'chat:guardar.audio']);
+	assert.deepEqual(JSON.parse(detalle).dados, ['web:archivos.ver', 'web:archivos.crear', 'chat:guardar.audio']);
 });
 
 test('guardar permisos: rechaza los que no existen, los que no se ven y el owner', () => {
@@ -48,9 +52,23 @@ test('guardar permisos: rechaza los que no existen, los que no se ven y el owner
 	const antes = permisosDe(miembro.roles[0]!.id);
 	assert.throws(() => guardarPermisos(db, owner, miembro.roles[0]!.id, ['web:top.ver', 'web:nada.ver']), /no existe/);
 	assert.throws(() => guardarPermisos(db, owner, miembro.roles[0]!.id, ['web:usuarios.banear']), /poder ver/);
+	// Los finales están adentro del top: hace falta ver las dos cosas.
+	assert.throws(() => guardarPermisos(db, owner, miembro.roles[0]!.id, ['web:finales.ver']), /Finales de todos: para "Ver"/);
+	assert.throws(() => guardarPermisos(db, owner, miembro.roles[0]!.id, ['web:top.ver', 'web:finales.crear']), /poder ver/);
 	assert.throws(() => guardarPermisos(db, owner, owner.roles[0]!.id, []), /owner/);
 	assert.throws(() => guardarPermisos(db, owner, 999, []), /no existe/);
 	assert.deepEqual(permisosDe(miembro.roles[0]!.id), antes);
+});
+
+test('cada requisito existe y no hay vueltas', () => {
+	for (const p of PERMISOS) {
+		const pasos = [p.clave];
+		for (let r = p.requiere; r; r = PERMISOS.find((x) => x.clave === r)!.requiere) {
+			assert.ok(PERMISOS.some((x) => x.clave === r), r);
+			assert.ok(!pasos.includes(r), `${pasos.join(' → ')} → ${r}`);
+			pasos.push(r);
+		}
+	}
 });
 
 test('una actualización agrega permisos nuevos sin pisar lo elegido', () => {

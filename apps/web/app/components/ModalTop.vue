@@ -2,6 +2,7 @@
 /** Carga o corrige el top de un día: se tocan los nombres en orden, del primero al último. */
 const emit = defineEmits<{ guardado: [mensaje: string] }>();
 
+const { puede } = useYo();
 const modal = useTemplateRef('modal');
 const { ocupado, error, ejecutar } = useAccion();
 const fecha = ref('');
@@ -31,6 +32,8 @@ defineExpose({
 });
 
 const nombre = (id: number) => datos.value.toperos.find((t) => t.id === id)?.nombre ?? '';
+/** Según el día, se carga uno nuevo o se corrige el que está. */
+const permitido = computed(() => puede(habia.value ? 'web:top.editar' : 'web:top.crear'));
 const faltan = computed(() => datos.value.toperos.filter((t) => !elegidos.value.includes(t.id)));
 const posibles = computed(() => new Intl.ListFormat('es', { type: 'disjunction' }).format(datos.value.tamanios.map(String)));
 
@@ -45,17 +48,18 @@ async function guardar() {
 </script>
 
 <template>
-	<ModalBase ref="modal" :titulo="habia ? 'Corregir el top' : 'Cargar el top'" :error="error" :ocupado="ocupado" :listo="elegidos.length > 0" @guardar="guardar">
+	<ModalBase ref="modal" :titulo="habia ? 'Corregir el top' : 'Cargar el top'" :error="error" :ocupado="ocupado" :listo="permitido && elegidos.length > 0" @guardar="guardar">
 		<div class="linea"><label>Día <input v-model="fecha" type="date" required :max="hoy()" @change="traer" /></label></div>
-		<p class="ayuda">Tocá los nombres en orden, del primero al último. Tocá uno elegido para sacarlo.</p>
+		<p v-if="!permitido" role="status">{{ habia ? 'Ese día ya tiene su top y no tenés permiso para corregirlo.' : 'Ese día no tiene un top cargado y no tenés permiso para cargarlo.' }}</p>
+		<p v-else class="ayuda">Tocá los nombres en orden, del primero al último. Tocá uno elegido para sacarlo.</p>
 		<ol v-if="elegidos.length" class="puestos" aria-label="Elegidos">
 			<li v-for="(id, i) in elegidos" :key="id">
-				<button type="button" class="discreto" :aria-label="`Sacar a ${nombre(id)}, ${i + 1}.º`" @click="elegidos.splice(i, 1)">{{ i + 1 }}.º {{ nombre(id) }}</button>
+				<button type="button" class="discreto" :disabled="!permitido" :aria-label="`Sacar a ${nombre(id)}, ${i + 1}.º`" @click="elegidos.splice(i, 1)">{{ i + 1 }}.º {{ nombre(id) }}</button>
 			</li>
 		</ol>
-		<div class="linea separada" role="group" aria-label="Para agregar">
+		<div v-if="permitido" class="linea separada" role="group" aria-label="Para agregar">
 			<button v-for="t in faltan" :key="t.id" type="button" class="discreto" @click="elegidos.push(t.id)">{{ t.nombre }}</button>
 		</div>
-		<p v-if="datos.tamanios.length" class="ayuda" role="status">Elegiste {{ elegidos.length }}. Tienen que ser {{ posibles }}.</p>
+		<p v-if="permitido && datos.tamanios.length" class="ayuda" role="status">Elegiste {{ elegidos.length }}. Tienen que ser {{ posibles }}.</p>
 	</ModalBase>
 </template>

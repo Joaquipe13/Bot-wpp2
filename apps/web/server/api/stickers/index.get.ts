@@ -1,1 +1,1 @@
-export default endpoint('web:archivos.ver', () => useBiblioteca().listarStickers());
+export default endpoint('web:stickers.ver', () => useBiblioteca().listarStickers());

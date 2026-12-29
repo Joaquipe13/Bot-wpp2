@@ -1,7 +1,7 @@
 <script setup lang="ts">
-definePageMeta({ permiso: 'web:sugerencias.enviar' });
+definePageMeta({ permiso: 'web:sugerencias.ver' });
 
-const { yo } = useYo();
+const { yo, puede } = useYo();
 const { data: sugerencias, refresh } = await useFetch('/api/sugerencias');
 const texto = ref('');
 const anonima = ref(false);
@@ -18,7 +18,7 @@ const enviar = () =>
 <template>
 	<section>
 		<h1>Sugerencias</h1>
-		<form class="columna sugerir" @submit.prevent="enviar">
+		<form v-if="puede('web:sugerencias.crear')" class="columna sugerir" @submit.prevent="enviar">
 			<label>Tu sugerencia <textarea v-model="texto" required maxlength="2000" rows="4" /></label>
 			<fieldset>
 				<legend class="oculto">Cómo mandarla</legend>

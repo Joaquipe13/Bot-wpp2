@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DatosJuntada } from '@top/core';
 
-definePageMeta({ permiso: 'web:juntadas.crear' });
+definePageMeta({ permiso: ['web:juntadas.editar', 'web:juntadasajenas.editar'] });
 
 const { id, ruta, pedido } = useJuntada();
 const [{ data: juntada, refresh }, { data }] = await Promise.all([pedido, useFetch('/api/juntadas/gente')]);
@@ -12,7 +12,7 @@ const inicial = computed((): DatosJuntada => {
 	return { titulo, fecha, hora, lugar, detalle, paraTodos, organizadores: organizadores.map((o) => o.id), invitados: paraTodos ? [] : invitados.map((i) => i.id) };
 });
 /** Solo hace falta avisar el cambio si ya se había avisado. */
-const seAviso = computed(() => juntada.value?.organizo?.avisos.some((a) => a.estado === 'enviado') && juntada.value.estado !== 'suspendida');
+const seAviso = computed(() => juntada.value?.avisos?.lista.some((a) => a.estado === 'enviado') && juntada.value.estado !== 'suspendida');
 
 const guardar = (datos: DatosJuntada, avisar: boolean) =>
 	ejecutar(async () => {
@@ -24,7 +24,7 @@ const guardar = (datos: DatosJuntada, avisar: boolean) =>
 </script>
 
 <template>
-	<section v-if="juntada?.organizo && data">
+	<section v-if="juntada?.puedeEditar && data">
 		<h1>Editar {{ juntada.titulo }}</h1>
 		<JuntadasFormulario :inicial="inicial" :gente="data.gente" :grupo="data.grupo" :aviso="seAviso ? 'cambio' : null" boton="Guardar" :error="error" :ocupado="ocupado" @guardar="guardar">
 			<NuxtLink class="boton discreto" :to="`/juntadas/${id}`">Cancelar</NuxtLink>

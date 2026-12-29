@@ -14,7 +14,7 @@ function guardado(mensaje: string) {
 <template>
 	<div class="linea">
 		<p class="ayuda">Puntos de los tops diarios menos los puntos pala.</p>
-		<button v-if="puede('web:top.cargar')" class="derecha" @click="modal?.abrir()">Cargar el top de un día</button>
+		<button v-if="puede('web:top.crear')" class="derecha" @click="modal?.abrir()">Cargar el top de un día</button>
 	</div>
 	<p v-if="aviso" role="status">{{ aviso }}</p>
 	<div class="tablas">
@@ -28,5 +28,5 @@ function guardado(mensaje: string) {
 			</table></div>
 		</div>
 	</div>
-	<ModalTop v-if="puede('web:top.cargar')" ref="modal" @guardado="guardado" />
+	<ModalTop v-if="puede('web:top.crear')" ref="modal" @guardado="guardado" />
 </template>

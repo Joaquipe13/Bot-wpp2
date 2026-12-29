@@ -8,10 +8,11 @@ definePageMeta({
 		const campeones = to.params.seccion === 'campeones';
 		if (campeones && !puede('web:campeones.ver')) return navigateTo('/top');
 		if (!campeones && !puede('web:top.ver')) return navigateTo('/top/campeones');
+		if (to.params.seccion === 'pala' && !puede('web:finales.ver', 'web:misfinales.ver')) return navigateTo('/top');
 	},
 });
 
-const SECCIONES = { antipala: 'Antipala', pala: 'Pala', graficos: 'Gráficos', numeros: 'Paros y días' };
+const SECCIONES = { antipala: 'Antipala', pala: 'Pala', graficos: 'Gráficos', numeros: 'Estadísticas' };
 type Seccion = keyof typeof SECCIONES;
 
 const { puede } = useYo();
@@ -30,11 +31,13 @@ const pestanas = computed(() => {
 	const { anio } = route.query;
 	return [
 		...(puede('web:top.ver')
-			? Object.entries(SECCIONES).map(([s, titulo]) => ({
-					titulo,
-					a: { path: s === 'antipala' ? '/top' : `/top/${s}`, query: { anio } },
-					activa: !enCampeones.value && s === seccion.value,
-				}))
+			? Object.entries(SECCIONES)
+					.filter(([s]) => s !== 'pala' || puede('web:finales.ver', 'web:misfinales.ver'))
+					.map(([s, titulo]) => ({
+						titulo,
+						a: { path: s === 'antipala' ? '/top' : `/top/${s}`, query: { anio } },
+						activa: !enCampeones.value && s === seccion.value,
+					}))
 			: []),
 		...(puede('web:campeones.ver') ? [{ titulo: 'Campeones', a: { path: '/top/campeones', query: { anio } }, activa: enCampeones.value }] : []),
 	];
@@ -53,7 +56,7 @@ const pestanas = computed(() => {
 				<TopAntipala v-if="data.seccion === 'antipala'" :top="data" @cambio="refresh()" />
 				<TopPala v-else-if="data.pala" :top="data" :pala="data.pala" @cambio="refresh()" />
 				<TopGraficos v-else-if="data.evolucion" :top="data" :evolucion="data.evolucion" />
-				<TopNumeros v-else-if="data.numeros" :numeros="data.numeros" />
+				<TopNumeros v-else-if="data.numeros" :anio="data.anio" :numeros="data.numeros" />
 			</template>
 		</template>
 	</section>

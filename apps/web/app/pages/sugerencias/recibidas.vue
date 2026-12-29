@@ -58,7 +58,7 @@ const responder = (estado?: EstadoSugerencia) =>
 				</form>
 				<template v-else>
 					<p v-if="s.respuesta" class="texto respuesta"><strong>{{ s.respondidaPor }}:</strong> {{ s.respuesta }}</p>
-					<button v-if="puede('web:recibidas.responder')" class="discreto" @click="respondiendo = { id: s.id, texto: s.respuesta ?? '' }; error = ''">
+					<button v-if="puede('web:recibidas.editar')" class="discreto" @click="respondiendo = { id: s.id, texto: s.respuesta ?? '' }; error = ''">
 						{{ s.respondidaPor ? 'Cambiar respuesta' : 'Responder' }}
 					</button>
 				</template>

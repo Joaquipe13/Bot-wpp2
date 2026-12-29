@@ -24,11 +24,11 @@ const seccion = computed<keyof typeof SECCIONES>(() => {
 const { puede } = useYo();
 const pestanas = computed(() =>
 	Object.entries(SECCIONES)
-		.filter(([s]) => s !== 'chistes' || puede('web:archivos.chistes'))
+		.filter(([s]) => (s !== 'chistes' && s !== 'stickers') || puede(`web:${s}.ver`))
 		.map(([s, { titulo, url: a }]) => ({ titulo, a, activa: seccion.value === s }))
 );
 const { data, refresh } = await useFetch('/api/archivos');
-const { data: stickers, execute: traerStickers, status: estadoStickers, error: errorStickers } = useFetch('/api/stickers', { immediate: seccion.value === 'stickers', server: false });
+const { data: stickers, execute: traerStickers, status: estadoStickers, error: errorStickers } = useFetch('/api/stickers', { immediate: seccion.value === 'stickers' && puede('web:stickers.ver'), server: false });
 
 const busqueda = ref('');
 const cuantos = ref(DE_A);
@@ -53,7 +53,7 @@ watch(seccion, (s) => {
 	carpetaNueva.value = '';
 	cuantos.value = DE_A;
 	carpeta.value = carpetaInicial();
-	if (s === 'stickers' && !stickers.value) traerStickers();
+	if (s === 'stickers' && !stickers.value && puede('web:stickers.ver')) traerStickers();
 });
 
 watch(carpeta, (ruta) => {
@@ -190,7 +190,7 @@ const sincronizar = () =>
 				<button :disabled="ocupado">Guardar</button>
 				<button type="button" class="discreto" @click="editando = null">Cancelar</button>
 			</form>
-			<form v-if="puede('web:archivos.subir')" class="linea" @submit.prevent="crearCarpeta">
+			<form v-if="puede('web:archivos.crear')" class="linea" @submit.prevent="crearCarpeta">
 				<label>Carpeta nueva <input v-model="carpetaNueva" required maxlength="80" /></label>
 				<button class="discreto" :disabled="ocupado">Crear</button>
 			</form>
@@ -198,7 +198,7 @@ const sincronizar = () =>
 
 		<template v-if="conCarpetas && actual">
 			<div class="linea">
-				<label v-if="puede('web:archivos.subir')">
+				<label v-if="puede('web:archivos.crear')">
 					Subir {{ CONTENIDO[conCarpetas] }} a {{ actual.nombre }}
 					<input
 						:key="seccion"
@@ -211,7 +211,7 @@ const sincronizar = () =>
 				</label>
 				<label>Buscar <input v-model="busqueda" type="search" /></label>
 			</div>
-			<p v-if="puede('web:archivos.subir')" class="ayuda">
+			<p v-if="puede('web:archivos.crear')" class="ayuda">
 				{{ seccion === 'audios' ? 'mp3, m4a, ogg, wav o un video: se pasa solo a nota de voz.' : 'jpg, png o webp.' }}
 				Hasta 25 MB. El nombre del archivo es el que se usa en el comando.
 			</p>
@@ -268,8 +268,8 @@ const sincronizar = () =>
 			<button v-if="archivos.length > cuantos" class="discreto" @click="cuantos += DE_A">Ver más</button>
 		</template>
 
-		<ListaChistes v-if="seccion === 'chistes' && puede('web:archivos.chistes')" />
-		<template v-if="seccion === 'stickers'">
+		<ListaChistes v-if="seccion === 'chistes' && puede('web:chistes.ver')" />
+		<template v-if="seccion === 'stickers' && puede('web:stickers.ver')">
 			<p class="ayuda">Los que se crearon con /s, del más nuevo al más viejo.</p>
 			<p v-if="estadoStickers === 'pending' || estadoStickers === 'idle'" role="status">Cargando…</p>
 			<p v-else-if="errorStickers" class="error" role="alert">{{ mensajeDeError(errorStickers) }}</p>
@@ -280,7 +280,7 @@ const sincronizar = () =>
 					<span class="ayuda">{{ fechaCorta(s.creado.slice(0, 10)) }} · {{ peso(s.bytes) }}{{ s.sonido ? ' · con sonido' : '' }}</span>
 					<span class="acciones">
 						<a class="boton discreto" :href="`${urlSticker(s.nombre)}?descargar`" download>Descargar</a>
-						<button v-if="puede('web:archivos.borrar')" class="discreto" :disabled="ocupado" @click="borrarSticker(s.nombre)">Borrar</button>
+						<button v-if="puede('web:stickers.borrar')" class="discreto" :disabled="ocupado" @click="borrarSticker(s.nombre)">Borrar</button>
 					</span>
 				</li>
 			</ul>

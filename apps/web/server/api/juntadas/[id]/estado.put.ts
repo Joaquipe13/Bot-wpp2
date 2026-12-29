@@ -4,9 +4,9 @@ import { z } from 'zod';
 const Datos = z.strictObject({ estado: z.enum(ESTADOS_JUNTADA), motivo: z.string().max(500).default('') });
 
 /** Si se había avisado en el grupo, suspenderla también se avisa. */
-export default endpoint('web:juntadas.crear', async (event, { db, usuario }) => {
+export default endpoint(PERMISOS_JUNTADA.editar, async (event, { db, usuario }) => {
 	const { estado, motivo } = Datos.parse(await readBody(event));
-	const quien = quienPide(db, usuario);
+	const quien = quienPide(db, usuario, 'editar');
 	return db.transaction(() => {
 		cambiarEstadoJuntada(db, quien, idPedido(event), estado, motivo);
 		const avisa = estado === 'suspendida' && puede(db, usuario, 'web:juntadas.avisar');

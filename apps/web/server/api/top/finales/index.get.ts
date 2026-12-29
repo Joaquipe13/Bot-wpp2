@@ -1,7 +1,7 @@
-import { fechaDe, habilitados, listarMaterias } from '@top/core';
+import { fechaDe, habilitados, listarMaterias, puede } from '@top/core';
 
-/** Para cargar un final: quiénes compiten y las materias. */
-export default endpoint('web:top.finales', (_event, { db }) => {
+/** Para cargar o cambiar un final: las materias y, si puede cargar los de otros, quiénes compiten. */
+export default endpoint([...PERMISOS_FINAL.crear, ...PERMISOS_FINAL.editar], (_event, { db, usuario }) => {
 	const hoy = fechaDe(new Date());
-	return { hoy, toperos: habilitados(db, hoy), materias: listarMaterias(db) };
+	return { hoy, toperos: puede(db, usuario, 'web:finales.crear') ? habilitados(db, hoy) : [], materias: listarMaterias(db) };
 });

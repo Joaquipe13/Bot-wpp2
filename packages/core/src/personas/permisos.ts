@@ -17,11 +17,15 @@ export type RolBase = (typeof ROLES_BASE)[number];
 
 interface Accion {
 	titulo: string;
+	/** Qué abarca, si el título no alcanza. */
+	detalle?: string;
 	/** Quiénes lo tienen cuando el permiso aparece por primera vez. El owner tiene todos siempre. */
 	para: readonly RolBase[];
 }
 interface Recurso {
 	titulo: string;
+	/** Está adentro de esa otra pantalla, así que también hace falta poder verla. */
+	en?: string;
 	/** Si hay una acción `ver`, las demás la necesitan. */
 	acciones: Record<string, Accion>;
 }
@@ -31,79 +35,85 @@ const MIEMBROS = ['admin', 'miembro'] as const;
 const ADMINS = ['admin'] as const;
 const NADIE = [] as const;
 
+type Para = readonly RolBase[];
+const otra = (titulo: string, para: Para, detalle = ''): Accion => ({ titulo, detalle, para });
+// Las cuatro de la web, siempre con el mismo nombre. Va solo la que existe: lo que la web no
+// permite hacer no tiene permiso.
+const ver = (para: Para, detalle?: string) => otra('Ver', para, detalle);
+const crear = (para: Para, detalle?: string) => otra('Crear', para, detalle);
+const editar = (para: Para, detalle?: string) => otra('Editar', para, detalle);
+const borrar = (para: Para, detalle?: string) => otra('Borrar', para, detalle);
+
 export const CATALOGO = {
 	/** Inicio y Mi cuenta las tiene cualquiera que inició sesión, y Permisos solo el owner. */
 	web: {
 		top: {
-			titulo: 'Top',
-			acciones: {
-				ver: { titulo: 'Ver tablas, gráficos y estadísticas', para: TODOS },
-				cargar: { titulo: 'Cargar, corregir y borrar tops diarios', para: ADMINS },
-				finales: { titulo: 'Cargar y borrar finales', para: ADMINS },
-			},
+			titulo: 'Tops diarios',
+			acciones: { ver: ver(TODOS, 'Tablas, gráficos y estadísticas'), crear: crear(ADMINS), editar: editar(ADMINS), borrar: borrar(ADMINS) },
 		},
-		campeones: { titulo: 'Campeones', acciones: { ver: { titulo: 'Ver', para: TODOS } } },
+		misfinales: {
+			titulo: 'Finales propios',
+			en: 'top',
+			acciones: { ver: ver(MIEMBROS), crear: crear(MIEMBROS), editar: editar(MIEMBROS), borrar: borrar(MIEMBROS) },
+		},
+		finales: {
+			titulo: 'Finales de todos',
+			en: 'top',
+			acciones: { ver: ver(TODOS, 'También la tabla Pala'), crear: crear(ADMINS), editar: editar(ADMINS), borrar: borrar(ADMINS) },
+		},
+		campeones: { titulo: 'Campeones', acciones: { ver: ver(TODOS) } },
 		horario: {
-			titulo: 'Horario',
-			acciones: {
-				ver: { titulo: 'Ver el propio', para: MIEMBROS },
-				otros: { titulo: 'Ver el de los demás', para: MIEMBROS },
-				editar: { titulo: 'Cargar el propio y dejar materias', para: MIEMBROS },
-			},
+			titulo: 'Horario propio',
+			acciones: { ver: ver(MIEMBROS), crear: crear(MIEMBROS), editar: editar(MIEMBROS, 'También dejar materias'), borrar: borrar(MIEMBROS) },
 		},
+		horarios: { titulo: 'Horarios de los demás', en: 'horario', acciones: { ver: ver(MIEMBROS) } },
 		calendario: {
 			titulo: 'Calendario',
-			acciones: {
-				ver: { titulo: 'Ver', para: TODOS },
-				crear: { titulo: 'Agregar feriados, paros y mesas', para: ADMINS },
-				borrar: { titulo: 'Borrar', para: ADMINS },
-			},
+			acciones: { ver: ver(TODOS), crear: crear(ADMINS, 'Cuatrimestres, feriados, paros y mesas'), borrar: borrar(ADMINS) },
 		},
 		juntadas: {
 			titulo: 'Juntadas',
 			acciones: {
-				ver: { titulo: 'Ver', para: MIEMBROS },
-				responder: { titulo: 'Decir si va y registrar que llegó', para: MIEMBROS },
-				crear: { titulo: 'Organizar', para: MIEMBROS },
-				avisar: { titulo: 'Avisar en el grupo las que organiza', para: MIEMBROS },
-				administrar: { titulo: 'Editar, suspender y borrar las de otros', para: ADMINS },
+				ver: ver(MIEMBROS),
+				crear: crear(MIEMBROS),
+				editar: editar(MIEMBROS, 'Las que organiza. También confirmar, suspender y abrir la puerta'),
+				borrar: borrar(MIEMBROS, 'Las que organiza'),
+				responder: otra('Decir si va y registrar que llegó', MIEMBROS),
+				avisar: otra('Avisar en el grupo', MIEMBROS),
 			},
 		},
-		sugerencias: { titulo: 'Sugerencias', acciones: { enviar: { titulo: 'Mandar y ver las propias', para: TODOS } } },
-		recibidas: {
-			titulo: 'Sugerencias recibidas',
-			acciones: {
-				ver: { titulo: 'Ver las de todos', para: ADMINS },
-				responder: { titulo: 'Responder, aceptar y rechazar', para: ADMINS },
-			},
+		juntadasajenas: {
+			titulo: 'Juntadas de los demás',
+			en: 'juntadas',
+			acciones: { ver: ver(ADMINS, 'También las privadas'), editar: editar(ADMINS), borrar: borrar(ADMINS, 'Aunque ya haya ido gente') },
 		},
+		sugerencias: { titulo: 'Sugerencias propias', acciones: { ver: ver(TODOS), crear: crear(TODOS) } },
+		recibidas: { titulo: 'Sugerencias de todos', acciones: { ver: ver(ADMINS), editar: editar(ADMINS, 'Responder, aceptar y rechazar') } },
 		usuarios: {
 			titulo: 'Usuarios',
 			acciones: {
-				ver: { titulo: 'Ver usuarios y teléfonos', para: ADMINS },
-				estado: { titulo: 'Aprobar, activar y desactivar', para: ADMINS },
-				editar: { titulo: 'Cambiar el nombre y el topero', para: ADMINS },
-				banear: { titulo: 'Banear y desbanear', para: ADMINS },
-				roles: { titulo: 'Cambiar el rol', para: NADIE },
-				toperos: { titulo: 'Crear toperos', para: ADMINS },
+				ver: ver(ADMINS, 'Con su teléfono'),
+				editar: editar(ADMINS, 'El nombre y el topero'),
+				estado: otra('Aprobar, activar y desactivar', ADMINS),
+				banear: otra('Banear y desbanear', ADMINS),
+				roles: otra('Cambiar los roles', NADIE),
 			},
 		},
+		toperos: { titulo: 'Toperos', en: 'usuarios', acciones: { crear: crear(ADMINS) } },
 		archivos: {
-			titulo: 'Archivos',
+			titulo: 'Audios e imágenes',
 			acciones: {
-				ver: { titulo: 'Ver y descargar', para: ADMINS },
-				subir: { titulo: 'Subir y crear carpetas', para: ADMINS },
-				editar: { titulo: 'Renombrar y mover', para: ADMINS },
-				borrar: { titulo: 'Borrar', para: ADMINS },
-				chistes: { titulo: 'Ver y borrar chistes', para: ADMINS },
-				sincronizar: { titulo: 'Sincronizar con Drive', para: ADMINS },
+				ver: ver(ADMINS, 'También descargar'),
+				crear: crear(ADMINS, 'Subir y hacer carpetas'),
+				editar: editar(ADMINS, 'Renombrar y mover'),
+				borrar: borrar(ADMINS),
+				sincronizar: otra('Sincronizar con Drive', ADMINS),
 			},
 		},
-		whatsapp: { titulo: 'WhatsApp', acciones: { ver: { titulo: 'Ver el riesgo de baneo y los avisos', para: ADMINS } } },
-		configuracion: {
-			titulo: 'Configuración',
-			acciones: { ver: { titulo: 'Ver', para: ADMINS }, editar: { titulo: 'Modificar', para: ADMINS } },
-		},
+		stickers: { titulo: 'Stickers', en: 'archivos', acciones: { ver: ver(ADMINS), borrar: borrar(ADMINS) } },
+		chistes: { titulo: 'Chistes', en: 'archivos', acciones: { ver: ver(ADMINS), crear: crear(ADMINS), borrar: borrar(ADMINS) } },
+		whatsapp: { titulo: 'WhatsApp', acciones: { ver: ver(ADMINS, 'El riesgo de baneo y los avisos') } },
+		configuracion: { titulo: 'Configuración', acciones: { ver: ver(ADMINS), editar: editar(ADMINS) } },
 	},
 	/** /help, /login y /register no están: los puede usar cualquiera. */
 	chat: {
@@ -174,21 +184,27 @@ interface Declarado extends Accion {
 	ambito: Ambito;
 	recurso: string;
 	accion: string;
-	/** El permiso de ver esa misma pantalla, si hace falta. */
+	/** El título de la pantalla o del comando. */
+	pantalla: string;
+	/** El permiso de ver esa pantalla o la que la contiene, si hace falta. */
 	requiere: Permiso | null;
 }
 
 export const PERMISOS: readonly Declarado[] = Object.entries(CATALOGO as Record<string, Record<string, Recurso>>).flatMap(
 	([ambito, recursos]) =>
-		Object.entries(recursos).flatMap(([recurso, { acciones }]) =>
-			Object.entries(acciones).map(([accion, datos]) => ({
-				...datos,
-				clave: `${ambito}:${recurso}.${accion}` as Permiso,
-				ambito: ambito as Ambito,
-				recurso,
-				accion,
-				requiere: accion !== 'ver' && 'ver' in acciones ? (`${ambito}:${recurso}.ver` as Permiso) : null,
-			}))
+		Object.entries(recursos).flatMap(([recurso, { titulo, acciones, en }]) =>
+			Object.entries(acciones).map(([accion, datos]) => {
+				const seVeEn = accion !== 'ver' && 'ver' in acciones ? recurso : en;
+				return {
+					...datos,
+					clave: `${ambito}:${recurso}.${accion}` as Permiso,
+					ambito: ambito as Ambito,
+					recurso,
+					accion,
+					pantalla: titulo,
+					requiere: seVeEn ? (`${ambito}:${seVeEn}.ver` as Permiso) : null,
+				};
+			})
 		)
 );
 
@@ -235,6 +251,7 @@ export function permisosWeb(db: Db, usuario: ConRoles): PermisoWeb[] {
 	return PERMISOS.filter((p) => p.ambito === 'web' && puede(db, usuario, p.clave)).map((p) => p.clave as PermisoWeb);
 }
 
-export function exigir(db: Db, usuario: ConRoles, permiso: Permiso): void {
-	if (!puede(db, usuario, permiso)) throw new ErrorDeNegocio('No tenés permiso para hacer eso.', 403);
+/** Con varios, alcanza con uno. */
+export function exigir(db: Db, usuario: ConRoles, ...permisos: Permiso[]): void {
+	if (!permisos.some((p) => puede(db, usuario, p))) throw new ErrorDeNegocio('No tenés permiso para hacer eso.', 403);
 }

@@ -11,7 +11,7 @@ export default endpoint('sesion', (_event, { db, usuario }) => {
 
 	const cursada = () => {
 		const ciclo = cicloACargar(db, fecha);
-		const falta = puedo('web:horario.editar') && !toperosConHorario(db, ciclo).some((t) => t.id === yo!.id);
+		const falta = puedo('web:horario.crear') && !toperosConHorario(db, ciclo).some((t) => t.id === yo!.id);
 		return {
 			sinTop: motivoSinTop(db, fecha),
 			/** Año cuyo horario todavía no cargó, y sin eso no participa. */
@@ -38,7 +38,7 @@ export default endpoint('sesion', (_event, { db, usuario }) => {
 		juntadas: puedo('web:juntadas.ver') ? proximasJuntadas(db, quienPide(db, usuario)).filter((j) => j.estado !== 'suspendida').slice(0, 3) : [],
 		paraResolver: {
 			usuarios: puedo('web:usuarios.estado') ? listarUsuarios(db).filter((u) => u.estado === 'pendiente').length : 0,
-			sugerencias: puedo('web:recibidas.responder') ? listarSugerencias(db).filter((s) => s.estado === 'pendiente').length : 0,
+			sugerencias: puedo('web:recibidas.editar') ? listarSugerencias(db).filter((s) => s.estado === 'pendiente').length : 0,
 			whatsapp: puedo('web:whatsapp.ver') ? whatsapp() : null,
 		},
 	};
