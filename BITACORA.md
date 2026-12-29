@@ -2,6 +2,14 @@
 
 Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 
+## 29 de diciembre de 2026: la captura del Sysacad en los finales
+
+- **La regla.** Un final propio se carga con la captura del Sysacad, o con el permiso "Cargar sin captura", que al principio tiene solo el owner. Mira de quién es el final y no por dónde se carga: vale en la web, con `/final` y también para quien puede cargar los de todos.
+- **Al corregirlo** queda la captura que tenía, salvo que se adjunte otra. Uno viejo sin captura la pide al editarlo.
+- **Quién la ve.** Su dueño y quien tenga "Ver las capturas". Los demás solo ven que está: una captura puede mostrar más que ese final.
+- **Dónde se guarda.** En la base, en `final_capturas`: entra en el mismo backup y se borra con el final.
+- **La imagen se achica en el navegador** antes de subirla, así pesa menos y pierde la ubicación y los demás datos del celular. El tope es por superficie, para que una captura larga se siga leyendo.
+
 ## 29 de diciembre de 2026: permisos separados, finales propios y tortas
 
 - **Permisos de la web.** Ver, crear, editar y borrar se eligen por separado. Antes "Cargar, corregir y borrar tops" era un solo permiso. Los del chat quedaron igual.

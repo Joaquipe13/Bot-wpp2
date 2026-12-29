@@ -34,7 +34,7 @@ export default endpoint('web:top.ver', (event, { db, usuario }) => {
 			tablas: veTodos ? tablasPala(db, anio, hoy) : null,
 			finales: finalesDelAnio(db, anio, hoy)
 				.filter((f) => veTodos || f.toperoId === usuario.topero?.id)
-				.map((f) => ({ ...f, editable: puedo(f, 'editar'), borrable: puedo(f, 'borrar') })),
+				.map((f) => ({ ...f, verCaptura: f.tieneCaptura && veCaptura(db, usuario, f.toperoId), editable: puedo(f, 'editar'), borrable: puedo(f, 'borrar') })),
 		};
 	};
 	const finales = () => {

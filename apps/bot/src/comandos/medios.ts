@@ -50,6 +50,9 @@ export async function listarMedios(tipo: Tipo, carpeta?: string): Promise<string
 	return `${icono} ${plural.charAt(0).toUpperCase()}${plural.slice(1)} en "${carpeta}":\n${archivos.map(sinExtension).join('\n')}`;
 }
 
+/** La foto que trae el mensaje o la que está respondiendo. */
+export const fotoDe = ({ datos }: Pedido) => datos.mensaje.imageMessage ?? datos.citado?.mensaje.imageMessage ?? null;
+
 /** Corta si pesa más de `maximo`: el tamaño declarado lo pone quien manda el mensaje. */
 export async function descargar(media: Parameters<typeof downloadContentFromMessage>[0], tipo: 'audio' | 'image' | 'video', maximo: number): Promise<Buffer | null> {
 	const partes: Buffer[] = [];

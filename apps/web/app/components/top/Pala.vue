@@ -14,6 +14,7 @@ function guardado(mensaje: string) {
 	aviso.value = mensaje;
 	emit('cambio');
 }
+const conCapturas = computed(() => props.pala.finales.some((f) => f.tieneCaptura));
 const conAcciones = computed(() => props.pala.finales.some((f) => f.editable || f.borrable));
 function borrar(f: Pala['finales'][number]) {
 	if (!confirm(`¿Borrar el final de ${f.materia ?? 'materia desconocida'} de ${f.nombre}?`)) return;
@@ -46,9 +47,13 @@ function borrar(f: Pala['finales'][number]) {
 	<h2>{{ pala.tablas ? 'Finales rendidos' : 'Mis finales' }}</h2>
 	<p v-if="pala.finales.some((f) => f.fechaEstimada)" class="ayuda">Los que no tienen día vienen del Excel, que solo guardaba el puntaje.</p>
 	<div v-if="pala.finales.length" class="tabla"><table>
-		<thead><tr><th scope="col">Día</th><th scope="col">Nombre</th><th scope="col">Materia</th><th scope="col" class="numero">Nota</th><th v-if="conAcciones" scope="col"><span class="oculto">Acciones</span></th></tr></thead>
+		<thead><tr><th scope="col">Día</th><th scope="col">Nombre</th><th scope="col">Materia</th><th scope="col" class="numero">Nota</th><th v-if="conCapturas" scope="col">Captura</th><th v-if="conAcciones" scope="col"><span class="oculto">Acciones</span></th></tr></thead>
 		<tbody><tr v-for="f in pala.finales" :key="f.id">
 			<td>{{ f.fechaEstimada ? '–' : fechaCorta(f.fecha) }}</td><td>{{ f.nombre }}</td><td>{{ f.materia ?? '–' }}</td><td class="numero">{{ nota(f) }}</td>
+			<td v-if="conCapturas">
+				<a v-if="f.verCaptura" :href="`/api/top/finales/${f.id}/captura`" target="_blank" :aria-label="`Ver la captura de ${f.materia ?? 'el final'} de ${f.nombre}`">Ver</a>
+				<template v-else>{{ f.tieneCaptura ? 'Sí' : '–' }}</template>
+			</td>
 			<td v-if="conAcciones" class="acciones">
 				<button v-if="f.editable" class="discreto" :disabled="ocupado" :aria-label="`Editar ${f.materia ?? 'el final'} de ${f.nombre}`" @click="modal?.abrir(f)">Editar</button>
 				<button v-if="f.borrable" class="discreto" :disabled="ocupado" :aria-label="`Borrar ${f.materia ?? 'el final'} de ${f.nombre}`" @click="borrar(f)">Borrar</button>

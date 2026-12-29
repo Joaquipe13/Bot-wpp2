@@ -1,11 +1,12 @@
 import {
-	buscarMaterias, ErrorDeNegocio, esFecha, fechaDe, guardarFinal, guardarTop, listarToperos, listarTorneos, tablaDelTorneo, torneoActual, ultimosTops,
+	buscarMaterias, ErrorDeNegocio, esFecha, FALTA_CAPTURA, fechaDe, guardarFinal, guardarTop, listarToperos, listarTorneos, MAXIMO_CAPTURA, necesitaCaptura, tablaDelTorneo, torneoActual, ultimosTops,
 	buscarToperoPorNombre, type Materia,
 } from '@top/core';
 import { db } from '../db';
 import { leerDia } from '../dias';
 import { capitalizar } from '../personas';
 import type { Comando, Pedido } from './comando';
+import { descargar, fotoDe } from './medios';
 
 /** Cuántos días muestra /topdiario. La historia completa está en el calendario de la web. */
 const ULTIMOS_TOPS = 10;
@@ -55,7 +56,19 @@ function buscarMateria(texto: string): Materia {
 	throw new ErrorDeNegocio(`"${texto.trim()}" puede ser más de una materia. Escribila completa:\n${materias.slice(0, 8).map((m) => `• ${m.nombre}`).join('\n')}`);
 }
 
-function cargarFinal(pedido: Pedido): string {
+async function capturaDe(pedido: Pedido, toperoId: number): Promise<Buffer | null> {
+	const foto = fotoDe(pedido);
+	if (!foto) {
+		if (!necesitaCaptura(db, pedido.actor(), toperoId)) return null;
+		throw new ErrorDeNegocio(`${FALTA_CAPTURA}\n\nMandá la captura con el comando como texto, o respondé a la captura con el comando.`);
+	}
+	if (foto.viewOnce) throw new ErrorDeNegocio('La captura no puede ser una foto de una sola vez.');
+	const captura = await descargar(foto, 'image', MAXIMO_CAPTURA);
+	if (!captura) throw new ErrorDeNegocio('La captura es muy pesada (máximo 5 MB).');
+	return captura;
+}
+
+async function cargarFinal(pedido: Pedido): Promise<string> {
 	const partes = /^\S+\s+(\S+)\s+materia:\s*(.+?)\s+nota:\s*(\d+)\s+fecha:\s*(\d{1,2})\/(\d{1,2})\/(\d{4})$/is.exec(pedido.datos.texto);
 	if (!partes) throw new ErrorDeNegocio('Formato inválido. Usá:\n/final <nombre> materia:<texto> nota:<número> fecha:dd/mm/aaaa');
 	const [, nombre = '', textoMateria = '', textoNota, d = '', m = '', anio] = partes;
@@ -65,7 +78,8 @@ function cargarFinal(pedido: Pedido): string {
 	if (!topero) throw new ErrorDeNegocio(`No se encontró el topero ${nombre}.`);
 	const materia = buscarMateria(textoMateria);
 	const nota = Number(textoNota);
-	guardarFinal(db, pedido.actor(), { toperoId: topero.id, materiaId: materia.id, nota, fecha }, fechaDe(new Date()));
+	const captura = await capturaDe(pedido, topero.id);
+	guardarFinal(db, pedido.actor(), { toperoId: topero.id, materiaId: materia.id, nota, fecha, captura }, fechaDe(new Date()));
 	const quien = capitalizar(topero.nombre);
 	const saludo = nota < 6 ? `Lo siento ${quien}, la proxima sera, a estudiar 💪.` : `Felicidades ${quien} por aprobar ${materia.nombre} 🥳.`;
 	return `${saludo}\n${verTop()}`;
@@ -92,7 +106,7 @@ export const tops: Comando[] = [
 	{
 		nombre: 'final',
 		permisos: ['chat:final.usar'],
-		ayuda: '/final [nombre] materia:[texto] nota:[número] fecha:dd/mm/aaaa — carga un final rendido.',
+		ayuda: '/final [nombre] materia:[texto] nota:[número] fecha:dd/mm/aaaa — carga un final rendido.\nSi es tuyo, mandalo como texto de la captura del Sysacad, o respondiendo a la captura.',
 		ejecutar: cargarFinal,
 	},
 ];

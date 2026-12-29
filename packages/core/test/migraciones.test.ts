@@ -86,7 +86,7 @@ test('los permisos separados dejan a cada rol pudiendo lo mismo', () => {
 
 	const web = (nombre: string) => listarRoles(db).find((r) => r.nombre.toLowerCase() === nombre)!.permisos.filter((p) => /top|finales|horario\.|archivos|stickers|ajenas|sugerencias/.test(p) && p.startsWith('web'));
 	assert.deepEqual(web('admin'), [
-		'web:top.ver', 'web:finales.ver', 'web:finales.crear', 'web:finales.editar', 'web:finales.borrar',
+		'web:top.ver', 'web:finales.ver', 'web:finales.crear', 'web:finales.editar', 'web:finales.borrar', 'web:finales.capturas',
 		'web:juntadasajenas.ver', 'web:juntadasajenas.editar', 'web:juntadasajenas.borrar', 'web:archivos.ver', 'web:archivos.borrar', 'web:stickers.ver', 'web:stickers.borrar',
 	]);
 	const horario = ['web:horario.ver', 'web:horario.crear', 'web:horario.editar', 'web:horario.borrar'];

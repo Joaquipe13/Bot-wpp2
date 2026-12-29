@@ -1,8 +1,8 @@
 import assert from 'assert/strict';
 import { test } from 'node:test';
 import {
-	abrirBase, borrarFinal, borrarTop, buscarFinal, crearEvento, crearTopero, crearUsuario, editarFinal, finalesDelAnio, guardarFinal, guardarTop,
-	listarMaterias, resultadoDeFinales, tablasAntipala, ultimosTops,
+	abrirBase, asignarTopero, borrarFinal, borrarTop, buscarFinal, buscarUsuario, crearEvento, crearTopero, crearUsuario, editarFinal, finalesDelAnio, guardarFinal, guardarTop,
+	guardarPermisos, leerCaptura, listarMaterias, resultadoDeFinales, tablasAntipala, ultimosTops,
 } from '../src';
 
 const HOY = '2027-03-24';
@@ -94,4 +94,46 @@ test('finales: se corrigen, y los del Excel se pueden completar de a poco', () =
 	assert.deepEqual([buscarFinal(db, viejo).puntos, buscarFinal(db, viejo).fechaEstimada], [1, false]);
 	assert.deepEqual(resultadoDeFinales(finalesDelAnio(db, 2027, HOY)), { aprobados: 2, desaprobados: 1 });
 	assert.deepEqual(db.prepare("SELECT COUNT(*) FROM auditoria WHERE accion = 'finales.editar'").pluck().get(), 4);
+});
+
+test('un final propio necesita la captura del Sysacad, salvo con permiso', () => {
+	const { db, admin, ids } = preparar();
+	const [ana, beto] = ids as [number, number];
+	const [m1, m2, m3] = listarMaterias(db).map((m) => m.id) as [number, number, number];
+	const png = (relleno: string) => Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.from(relleno)]);
+	const { id } = crearUsuario(db, { nombre: 'ana', jid: 'b', rol: 'miembro', estado: 'activo' });
+	asignarTopero(db, id, ana);
+	const yo = () => buscarUsuario(db, { id })!;
+	const cargar = (toperoId: number, materiaId: number, captura?: Buffer) =>
+		guardarFinal(db, yo(), { toperoId, materiaId, nota: 8, fecha: '2027-03-18', captura }, HOY);
+	const capturas = () => db.prepare('SELECT COUNT(*) FROM final_capturas').pluck().get();
+
+	assert.throws(() => cargar(ana, m1), /Falta la captura del Sysacad/);
+	assert.throws(() => cargar(ana, m1, Buffer.from('<svg onload=alert(1)>')), /no es una imagen/);
+	assert.throws(() => cargar(ana, m1, png('x'.repeat(5 * 1024 * 1024))), /muy pesada/);
+	assert.deepEqual([finalesDelAnio(db, 2027, HOY).length, capturas()], [0, 0]); // no quedó nada a medias
+	cargar(ana, m1, png('uno'));
+	cargar(beto, m1); // el de otro no la pide
+	const [mio, ajeno] = finalesDelAnio(db, 2027, HOY);
+	assert.deepEqual([mio!.tieneCaptura, ajeno!.tieneCaptura], [true, false]);
+	assert.deepEqual(leerCaptura(db, mio!.id), { imagen: png('uno'), mimetype: 'image/png' });
+	assert.throws(() => leerCaptura(db, ajeno!.id), /no tiene captura/);
+
+	// Al corregirlo queda la que tenía, salvo que se mande otra. Uno viejo sin captura la pide.
+	const editar = (final: number, captura?: Buffer) => editarFinal(db, yo(), final, { materiaId: m1, nota: 9, fecha: '2027-03-18', captura }, HOY);
+	editar(mio!.id);
+	assert.deepEqual(leerCaptura(db, mio!.id).imagen, png('uno'));
+	editar(mio!.id, png('dos'));
+	assert.deepEqual([leerCaptura(db, mio!.id).imagen, capturas()], [png('dos'), 1]);
+	guardarFinal(db, admin, { toperoId: ana, materiaId: m2, nota: 4, fecha: '2027-03-17' }, HOY);
+	const viejo = finalesDelAnio(db, 2027, HOY).find((f) => f.materiaId === m2)!;
+	const corregir = () => editarFinal(db, yo(), viejo.id, { materiaId: m2, nota: 5, fecha: '2027-03-17' }, HOY);
+	assert.throws(corregir, /Falta la captura/);
+
+	const owner = crearUsuario(db, { nombre: 'owner', jid: 'o', rol: 'owner', estado: 'activo' });
+	guardarPermisos(db, owner, yo().roles[0]!.id, ['web:top.ver', 'web:misfinales.ver', 'web:misfinales.crear', 'web:misfinales.sincaptura']);
+	corregir();
+	cargar(ana, m3);
+	borrarFinal(db, yo(), mio!.id);
+	assert.equal(capturas(), 0); // se va con el final
 });

@@ -386,4 +386,14 @@ export const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 		db.exec(`DELETE FROM rol_permisos WHERE permiso LIKE 'web:misfinales.%'
 			AND rol_id NOT IN (SELECT rol_id FROM rol_permisos WHERE permiso = 'web:top.ver')`);
 	},
+	// 17: la captura del Sysacad de cada final. La imagen va última: así se puede leer el resto de
+	// la fila sin recorrerla.
+	`
+	CREATE TABLE final_capturas (
+		final_id INTEGER PRIMARY KEY REFERENCES finales(id) ON DELETE CASCADE,
+		subida_por INTEGER NOT NULL REFERENCES usuarios(id),
+		subida_en TEXT NOT NULL DEFAULT (datetime('now')),
+		imagen BLOB NOT NULL
+	);
+	`,
 ];

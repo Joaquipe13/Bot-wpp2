@@ -1,6 +1,8 @@
+import { tipoDeImagen } from '../archivos/biblioteca';
 import { auditar, type Db } from '../base/db';
 import { ErrorDeNegocio } from '../base/errores';
 import { exigirFecha, fechaLegible, type Fecha } from '../base/fechas';
+import { puede } from '../personas/permisos';
 import type { Usuario } from '../personas/usuarios';
 import { buscarToperos } from './cargas';
 import { puntosPala } from './tablas';
@@ -20,12 +22,14 @@ export interface FinalRendido {
 	/** Null: no aprobó, o solo se sabe el puntaje. */
 	nota: number | null;
 	puntos: number;
+	tieneCaptura: boolean;
 }
 
 const SELECT = `SELECT f.id, f.topero_id AS toperoId, t.name AS nombre, f.date_top AS fecha, f.fecha_estimada AS fechaEstimada,
-	f.materia_id AS materiaId, m.nombre AS materia, f.nota, f.points AS puntos
+	f.materia_id AS materiaId, m.nombre AS materia, f.nota, f.points AS puntos,
+	EXISTS (SELECT 1 FROM final_capturas c WHERE c.final_id = f.id) AS tieneCaptura
 	FROM finales f JOIN toperos t ON t.id = f.topero_id LEFT JOIN materias m ON m.id = f.materia_id`;
-const desdeFila = (fila: any): FinalRendido => ({ ...fila, fechaEstimada: fila.fechaEstimada === 1 });
+const desdeFila = (fila: any): FinalRendido => ({ ...fila, fechaEstimada: fila.fechaEstimada === 1, tieneCaptura: fila.tieneCaptura === 1 });
 
 export function finalesDelAnio(db: Db, anio: number, hoy: Fecha): FinalRendido[] {
 	const tramo = tramoAnual(torneosDelAnio(db, anio, hoy));
@@ -70,10 +74,29 @@ function exigirUnico(db: Db, toperoId: number, materiaId: number, fecha: Fecha, 
 	if (otro) throw new ErrorDeNegocio('Ese final ya está cargado.', 409);
 }
 
+export const MAXIMO_CAPTURA = 5 * 1024 * 1024;
+export const FALTA_CAPTURA = 'Falta la captura del Sysacad. Para cargar un final tuyo, adjuntá una donde se vean la materia, la nota y la fecha.';
+
+/** Cada uno muestra la captura de sus finales, salvo quien tiene permiso para cargarlos sin ella. */
+export const necesitaCaptura = (db: Db, actor: Usuario, toperoId: number): boolean =>
+	actor.topero?.id === toperoId && !puede(db, actor, 'web:misfinales.sincaptura');
+
+function guardarCaptura(db: Db, actor: Usuario, finalId: number, imagen: Buffer): void {
+	if (imagen.length > MAXIMO_CAPTURA) throw new ErrorDeNegocio('La captura es muy pesada (máximo 5 MB).', 413);
+	tipoDeImagen(imagen); // corta si no es una imagen
+	db.prepare('INSERT OR REPLACE INTO final_capturas (final_id, subida_por, imagen) VALUES (?, ?, ?)').run(finalId, actor.id, imagen);
+}
+
+export function leerCaptura(db: Db, finalId: number): { imagen: Buffer; mimetype: string } {
+	const imagen = db.prepare('SELECT imagen FROM final_capturas WHERE final_id = ?').pluck().get(finalId) as Buffer | undefined;
+	if (!imagen) throw new ErrorDeNegocio('Ese final no tiene captura.', 404);
+	return { imagen, mimetype: tipoDeImagen(imagen).mimetype };
+}
+
 export function guardarFinal(
 	db: Db,
 	actor: Usuario,
-	{ toperoId, materiaId, nota, fecha }: { toperoId: number; materiaId: number; nota: number; fecha: Fecha },
+	{ toperoId, materiaId, nota, fecha, captura = null }: { toperoId: number; materiaId: number; nota: number; fecha: Fecha; captura?: Buffer | null },
 	hoy: Fecha
 ): void {
 	exigirRendido(fecha, hoy);
@@ -82,10 +105,12 @@ export function guardarFinal(
 		exigirParticipantes(db, buscarToperos(db, [toperoId]), fecha);
 		exigirMateria(db, materiaId);
 		exigirUnico(db, toperoId, materiaId, fecha);
+		if (!captura && necesitaCaptura(db, actor, toperoId)) throw new ErrorDeNegocio(FALTA_CAPTURA);
 		const { lastInsertRowid } = db
 			.prepare('INSERT INTO finales (topero_id, materia_id, date_top, nota, points) VALUES (?, ?, ?, ?, ?)')
 			.run(toperoId, materiaId, fecha, nota, puntosPala(nota));
-		auditar(db, actor.id, 'finales.cargar', { id: Number(lastInsertRowid), toperoId, materiaId, nota, fecha });
+		if (captura) guardarCaptura(db, actor, Number(lastInsertRowid), captura);
+		auditar(db, actor.id, 'finales.cargar', { id: Number(lastInsertRowid), toperoId, materiaId, nota, fecha, captura: !!captura });
 	}).immediate();
 }
 
@@ -93,10 +118,12 @@ export interface CambiosFinal {
 	materiaId: number | null;
 	nota: number | null;
 	fecha: Fecha | null;
+	/** Sin una nueva, queda la que tenía. */
+	captura?: Buffer | null;
 }
 
 /** Lo que no se sabía de un final viejo puede seguir en null: así se completa de a una cosa. */
-export function editarFinal(db: Db, actor: Usuario, id: number, { materiaId, nota, fecha }: CambiosFinal, hoy: Fecha): void {
+export function editarFinal(db: Db, actor: Usuario, id: number, { materiaId, nota, fecha, captura = null }: CambiosFinal, hoy: Fecha): void {
 	db.transaction(() => {
 		const antes = buscarFinal(db, id);
 		if (materiaId !== null) exigirMateria(db, materiaId);
@@ -110,6 +137,7 @@ export function editarFinal(db: Db, actor: Usuario, id: number, { materiaId, not
 			exigirParticipantes(db, buscarToperos(db, [antes.toperoId]), dia);
 		}
 		if (materiaId !== null) exigirUnico(db, antes.toperoId, materiaId, dia, id);
+		if (!captura && !antes.tieneCaptura && necesitaCaptura(db, actor, antes.toperoId)) throw new ErrorDeNegocio(FALTA_CAPTURA);
 		db.prepare('UPDATE finales SET materia_id = ?, nota = ?, points = ?, date_top = ?, fecha_estimada = ? WHERE id = ?').run(
 			materiaId,
 			nota,
@@ -118,7 +146,8 @@ export function editarFinal(db: Db, actor: Usuario, id: number, { materiaId, not
 			fecha === null ? 1 : 0,
 			id
 		);
-		auditar(db, actor.id, 'finales.editar', { antes, materiaId, nota, fecha });
+		if (captura) guardarCaptura(db, actor, id, captura);
+		auditar(db, actor.id, 'finales.editar', { antes, materiaId, nota, fecha, captura: !!captura });
 	}).immediate();
 }
 

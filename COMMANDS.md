@@ -362,6 +362,8 @@ Ejemplo:
 
 La nota va de 1 a 10 y no se puede cargar dos veces el mismo final. La materia tiene que ser del plan de estudios. Alcanza con el comienzo del nombre o la sigla (`redes`, `AM2`, `SO`); si puede ser más de una, el bot muestra cuáles y no guarda nada.
 
+**Si el final es tuyo, va con la captura del Sysacad**, donde se vean la materia, la nota y la fecha. Mandá la captura con el comando como texto, o respondé a la captura con el comando. Quien tiene el permiso "Cargar sin captura" no la necesita. Para el final de otra persona es opcional.
+
 Después de cargarlo, el bot responde con un mensaje según si aprobó o no, y muestra el Top Antipala actualizado. Si la persona no cargó su horario de ese año, no participa y el bot no lo acepta.
 
 ---

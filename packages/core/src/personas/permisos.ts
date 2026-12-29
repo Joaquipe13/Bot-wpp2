@@ -54,12 +54,24 @@ export const CATALOGO = {
 		misfinales: {
 			titulo: 'Finales propios',
 			en: 'top',
-			acciones: { ver: ver(MIEMBROS), crear: crear(MIEMBROS), editar: editar(MIEMBROS), borrar: borrar(MIEMBROS) },
+			acciones: {
+				ver: ver(MIEMBROS),
+				crear: crear(MIEMBROS),
+				editar: editar(MIEMBROS),
+				borrar: borrar(MIEMBROS),
+				sincaptura: otra('Cargar sin captura', NADIE, 'Sin esto hay que adjuntar la del Sysacad. También vale para /final'),
+			},
 		},
 		finales: {
 			titulo: 'Finales de todos',
 			en: 'top',
-			acciones: { ver: ver(TODOS, 'También la tabla Pala'), crear: crear(ADMINS), editar: editar(ADMINS), borrar: borrar(ADMINS) },
+			acciones: {
+				ver: ver(TODOS, 'También la tabla Pala'),
+				crear: crear(ADMINS),
+				editar: editar(ADMINS),
+				borrar: borrar(ADMINS),
+				capturas: otra('Ver las capturas', ADMINS, 'Cada uno ve siempre las suyas'),
+			},
 		},
 		campeones: { titulo: 'Campeones', acciones: { ver: ver(TODOS) } },
 		horario: {

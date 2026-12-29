@@ -109,6 +109,28 @@ test('/llegue con la frase de la puerta', async () => {
 	assert.equal(listarJuntadas(db, como(memo), fechaDe(ahora), fechaDe(ahora))[0]!.llegaron, 2);
 });
 
+test('/final: el propio pide la captura del Sysacad y el de otro no', async () => {
+	const { asignarTopero, crearEvento, crearTopero, fechaDe, finalesDelAnio } = await import('@top/core');
+	const hoy = fechaDe(new Date());
+	const [anio, mes, dia] = hoy.split('-');
+	crearEvento(db, ada, { tipo: 'cuatrimestre', desde: hoy, hasta: hoy, descripcion: '' });
+	asignarTopero(db, ada.id, crearTopero(db, 'Adita').id);
+	crearTopero(db, 'Otro');
+	const final = (quien: string) => `/final ${quien} materia:Sintaxis nota:8 fecha:${dia}/${mes}/${anio}`;
+	assert.match(await decir('900', final('Adita')), /Falta la captura del Sysacad[^]*respondé a la captura/);
+	assert.match(await decir('900', final('Otro')), /Felicidades Otro/);
+
+	const mandar = async (message: object) => {
+		ultimo = [];
+		await recibir({ key: { remoteJid: GRUPO, participant: '900@lid' }, message } as WAMessage, [], emisor);
+		return ultimo[0]!.texto;
+	};
+	const unaVez = { imageMessage: { viewOnce: true } };
+	assert.match(await mandar({ imageMessage: { ...unaVez.imageMessage, caption: final('Adita') } }), /una sola vez/);
+	assert.match(await mandar({ extendedTextMessage: { text: final('Adita'), contextInfo: { quotedMessage: unaVez, participant: '901@lid' } } }), /una sola vez/);
+	assert.equal(finalesDelAnio(db, Number(anio), hoy).filter((f) => f.nombre === 'Adita').length, 0);
+});
+
 test('avisos: van al grupo, una vez, y las reacciones cuentan', async () => {
 	guardarGrupos(db, [{ jid: GRUPO, nombre: 'Antipala', personas: 4 }]);
 	anotarEstado(db, 'conexion', { estado: 'conectada', desde: 0, motivo: null });

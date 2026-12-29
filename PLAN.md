@@ -27,6 +27,7 @@ Se ve por mes, con los tops, los días especiales y las juntadas juntos. Tocando
 
 - Tablas Antipala y Pala por torneo y del año, gráficos de puntos y de puestos, y estadísticas con tortas: días con top, sin top, paros, mesas y feriados, y finales aprobados y desaprobados de todo el grupo.
 - Cada uno carga, corrige y borra sus finales. Los de los demás, quien tenga ese permiso.
+- Los propios se cargan con la captura del Sysacad, salvo para quien puede hacerlo sin ella. La ven su dueño y quien tenga permiso de ver las de todos.
 - Un torneo termina cuando empieza el cuatrimestre siguiente: hasta ahí cuentan los finales. Los campeones se calculan solos.
 - Los tops de 2024 a 2026 se importaron de los Excel. Sus datos están solo en la base.
 
