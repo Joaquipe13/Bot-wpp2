@@ -75,13 +75,6 @@ const LLAMAR: Record<Proveedor, Llamar> = {
 		...(/^openai\/gpt-oss-\d+b$/.test(modelo) && { reasoning_effort: 'low' }),
 	})),
 	gemini: chat('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', () => ({ reasoning_effort: 'low' })),
-	async grok({ modelo, clave }, consulta) {
-		// store: si no, guarda cada conversación 30 días.
-		const cuerpo = { model: modelo, input: turnos(consulta), max_output_tokens: MAX_TOKENS, store: false };
-		const { output } = (await postear('https://api.grok.com/v1/responses', clave, cuerpo)) ?? {};
-		const partes = (Array.isArray(output) ? output : []).filter((o) => o?.type === 'message').flatMap((o) => o.content ?? []);
-		return partes.filter((p) => p?.type === 'output_text').map((p) => p.text).join('');
-	},
 	async claude({ modelo, clave }, { sistema, mensaje }) {
 		const cliente = new Anthropic({ apiKey: clave, authToken: null, timeout: ESPERA_MS, maxRetries: 0 });
 		try {

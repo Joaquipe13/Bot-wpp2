@@ -22,7 +22,7 @@ Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 - **Qué le llega al proveedor.** Los nombres del juego, los puntos, los finales, la pregunta y el mensaje al que responde. Nunca los teléfonos. Los finales van solo si quien pregunta los puede ver.
 - **Qué puede hacer una pregunta.** Solo obtener un texto: la IA no ejecuta comandos ni toca la base.
 - **Actualización de la base (versiones 18 y 19).** Tablas `ia_modelos` e `ia_usos`. Los usos se borran a los 30 días.
-- **Lo que falta.** Probar los cuatro proveedores con claves de verdad: las pruebas usan respuestas simuladas.
+- **Lo que falta.** Probar los tres proveedores con claves de verdad: las pruebas usan respuestas simuladas.
 
 ## 29 de diciembre de 2026: la captura del Sysacad en los finales
 

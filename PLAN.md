@@ -51,7 +51,7 @@ El bot escribe dentro de límites y mide el riesgo de baneo. Las invitaciones va
 
 - Al cargar un top por el chat, el bot manda la tabla y después el relato del día con la tendencia.
 - Contesta lo que empieza con la barra, no es un comando y tiene más de 10 letras.
-- El owner carga las claves en **Administrar → API Keys**, separadas por proveedor: Groq, Gemini, Claude y Grok. Puede haber varias del mismo modelo.
+- El owner carga las claves en **Administrar → API Keys**, separadas por proveedor: Groq, Gemini y Claude. Puede haber varias del mismo modelo.
 - El bot usa la primera. Si llegó a su límite, falla o tarda más de 15 segundos, pasa a la que sigue, y la que falló queda para el final por 10 minutos. Sin claves, todo funciona como antes.
 - Falta probarlo con claves de verdad.
 

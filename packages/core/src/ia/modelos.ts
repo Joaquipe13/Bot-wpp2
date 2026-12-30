@@ -22,7 +22,6 @@ export const PROVEEDORES = {
 		nota: 'Tiene plan gratis. En ese plan, Google usa lo que recibe para mejorar sus productos y lo puede leer una persona.',
 	},
 	claude: { titulo: 'Claude (Anthropic)', sugerido: 'claude-opus-5-6', claves: 'https://platform.claude.com/keys/api-keys', nota: 'Se paga por uso.' },
-	grok: { titulo: 'Grok (xAI)', sugerido: 'grok-4.7', claves: 'https://console.x.ai/team/default/api-keys', nota: 'Se paga por uso. No es lo mismo que Groq.' },
 } as const;
 export type Proveedor = keyof typeof PROVEEDORES;
 

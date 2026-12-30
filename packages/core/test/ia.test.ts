@@ -35,7 +35,6 @@ function simular(t: TestContext, ...respuestas: Array<number | object | 'sin con
 }
 const chat = (content: string) => ({ choices: [{ message: { role: 'assistant', content } }] });
 const claude = (text: string, stop_reason = 'end_turn') => ({ id: 'm', type: 'message', role: 'assistant', content: [{ type: 'thinking', thinking: '', signature: 'x' }, { type: 'text', text }], stop_reason });
-const grok = (text: string) => ({ output: [{ type: 'reasoning' }, { type: 'message', content: [{ type: 'output_text', text }] }] });
 
 test('la clave se guarda pero no se muestra ni queda en la auditoría', () => {
 	const { db, owner, agregar } = preparar();
@@ -72,23 +71,23 @@ test('se ordenan', () => {
 
 test('a cada proveedor se le habla en su formato', async (t) => {
 	const { db, agregar } = preparar();
-	const pedidos = simular(t, chat('<think>mmm</think>**Hola** Groq'), chat('Hola Gemini'), claude('Hola Claude'), grok('Hola Grok'));
+	const pedidos = simular(t, chat('<think>mmm</think>**Hola** Groq'), chat('Hola Gemini'), claude('Hola Claude'));
 	const consulta = { sistema: 'S', mensaje: 'M' };
 	const textos: string[] = [];
-	for (const [p, modelo] of [['groq', 'openai/gpt-oss-120b'], ['gemini', 'gem-1'], ['claude', 'c-1'], ['grok', 'grok-1']] as const) textos.push(await consultarModelo(db, buscarModelo(db, agregar(p, modelo)), consulta));
-	assert.deepEqual(textos, ['*Hola* Groq', 'Hola Gemini', 'Hola Claude', 'Hola Grok']);
-	assert.deepEqual(pedidos.map((p) => new URL(p.url).host), ['api.groq.com', 'generativelanguage.googleapis.com', 'api.anthropic.com', 'api.grok.com']);
+	for (const [p, modelo] of [['groq', 'openai/gpt-oss-120b'], ['gemini', 'gem-1'], ['claude', 'c-1']] as const) textos.push(await consultarModelo(db, buscarModelo(db, agregar(p, modelo)), consulta));
+	assert.deepEqual(textos, ['*Hola* Groq', 'Hola Gemini', 'Hola Claude']);
+	assert.deepEqual(pedidos.map((p) => new URL(p.url).host), ['api.groq.com', 'generativelanguage.googleapis.com', 'api.anthropic.com']);
 	assert.ok(pedidos.every((p) => p.encabezados.get('authorization') === `Bearer ${CLAVE}`));
 	assert.ok(pedidos.every((p) => !p.url.includes(CLAVE)));
 	const turnos = [{ role: 'system', content: 'S' }, { role: 'user', content: 'M' }];
-	assert.deepEqual(pedidos.map((p) => p.cuerpo.messages ?? p.cuerpo.input), [turnos, turnos, [turnos[1]], turnos]);
-	assert.deepEqual([pedidos[0]!.cuerpo.reasoning_effort, pedidos[2]!.cuerpo.system, pedidos[3]!.cuerpo.store], ['low', 'S', false]);
+	assert.deepEqual(pedidos.map((p) => p.cuerpo.messages), [turnos, turnos, [turnos[1]]]);
+	assert.deepEqual([pedidos[0]!.cuerpo.reasoning_effort, pedidos[2]!.cuerpo.system], ['low', 'S']);
 });
 
 test('si una falla sigue con la próxima, y queda anotado por qué', async (t) => {
 	const { db, agregar } = preparar();
-	const ids = [agregar('groq'), agregar('gemini'), agregar('claude'), agregar('grok')];
-	assert.equal(simular(t, 429, 'sin conexión', claude('', 'refusal'), grok('Acá estoy')).length, 0);
+	const ids = [agregar('groq'), agregar('gemini'), agregar('claude'), agregar('groq', 'modelo-y')];
+	assert.equal(simular(t, 429, 'sin conexión', claude('', 'refusal'), chat('Acá estoy')).length, 0);
 	assert.equal(await consultar(db, { sistema: 's', mensaje: 'm' }, 'ana'), 'Acá estoy');
 	assert.deepEqual(listarModelos(db).map((m) => [m.id, m.bien, m.mal, m.ultimo?.error]), [
 		[ids[0], 0, 1, 'Llegó a su límite de uso.'],
