@@ -1,3 +1,4 @@
+import { leerAdjunto, type Db } from '@top/core';
 import type { H3Event } from 'h3';
 
 const TIPOS: Record<string, string> = {
@@ -29,4 +30,16 @@ export function enviarArchivo(event: H3Event, nombre: string, contenido: Buffer)
 	setResponseStatus(event, 206);
 	setHeader(event, 'Content-Range', `bytes ${desde}-${hasta}/${contenido.length}`);
 	return contenido.subarray(desde, hasta + 1);
+}
+
+/** Las imágenes se ven en la página. Lo demás es una página ajena: solo se descarga, nunca se abre acá. */
+export async function enviarAdjunto(event: H3Event, db: Db, id: number): Promise<Buffer> {
+	const { nombre, mimetype, contenido } = await leerAdjunto(db, useBiblioteca(), id);
+	const esImagen = mimetype.startsWith('image/');
+	setHeader(event, 'Content-Type', esImagen ? mimetype : 'application/octet-stream');
+	setHeader(event, 'X-Content-Type-Options', 'nosniff');
+	// Que no quede en el navegador: los permisos para verlo pueden cambiar.
+	setHeader(event, 'Cache-Control', 'no-store');
+	if (!esImagen) setHeader(event, 'Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(nombre)}`);
+	return contenido;
 }

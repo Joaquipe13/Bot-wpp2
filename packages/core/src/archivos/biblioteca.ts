@@ -12,7 +12,7 @@ import { type ArchivoDrive, FOLDER_MIME, GoogleDrive } from './drive';
  *
  * Las rutas son como en Drive: "audios/<carpeta>/<archivo>.ogg" y "memes/<carpeta>/<archivo>".
  * Lo que esté suelto, fuera de una carpeta, no se toma en cuenta.
- * Los stickers no se espejan, porque ningún comando los vuelve a leer.
+ * Los stickers y los adjuntos no se espejan: están solo en Drive, cada uno en su carpeta.
  */
 
 const EXTENSIONES = { audios: ['.ogg'], memes: ['.jpg', '.jpeg', '.png', '.webp'] };
@@ -95,7 +95,7 @@ export class Biblioteca {
 	readonly audiosDir: string;
 	readonly memesDir: string;
 	private cola: Promise<unknown> = Promise.resolve();
-	private carpetaStickers: Promise<string> | null = null;
+	private readonly carpetas = new Map<string, Promise<string>>();
 
 	constructor(private readonly opciones: OpcionesBiblioteca) {
 		this.drive = new GoogleDrive(opciones.credenciales);
@@ -297,17 +297,30 @@ export class Biblioteca {
 		});
 	}
 
-	private idStickers(): Promise<string> {
-		// Se guarda la promesa para que dos stickers simultáneos no creen dos carpetas.
-		this.carpetaStickers ??= (async () => {
-			const { carpetaDrive } = this.opciones;
-			if (!(await this.drive.listar(carpetaDrive, 'stickers')).some(esCarpeta)) {
-				await this.drive.crearCarpeta(carpetaDrive, 'stickers');
-			}
-			return this.idDeCarpeta('stickers');
-		})();
-		this.carpetaStickers.catch(() => (this.carpetaStickers = null));
-		return this.carpetaStickers;
+	/** Una carpeta que está solo en Drive. Si falta, la crea. */
+	private idPropia(nombre: string): Promise<string> {
+		// Se guarda la promesa para que dos archivos simultáneos no creen dos carpetas.
+		const id =
+			this.carpetas.get(nombre) ??
+			(async () => {
+				const { carpetaDrive } = this.opciones;
+				if (!(await this.drive.listar(carpetaDrive, nombre)).some(esCarpeta)) await this.drive.crearCarpeta(carpetaDrive, nombre);
+				return this.idDeCarpeta(nombre);
+			})();
+		this.carpetas.set(nombre, id);
+		id.catch(() => this.carpetas.delete(nombre));
+		return id;
+	}
+
+	/** Si ya había uno con ese nombre no lo repite: el pase anterior se cortó a la mitad. */
+	async subirAdjunto(carpeta: string, nombre: string, mimetype: string, contenido: Buffer): Promise<string> {
+		try {
+			const id = await this.idPropia(carpeta);
+			return (await this.drive.listar(id, nombre))[0]?.id ?? (await this.drive.subir(id, nombre, mimetype, contenido));
+		} catch (error) {
+			this.carpetas.delete(carpeta); // por si borraron la carpeta en Drive
+			throw error;
+		}
 	}
 
 	/** No falla: el sticker ya se mandó y archivarlo es secundario. */
@@ -316,11 +329,11 @@ export class Biblioteca {
 		const fecha = new Date().toLocaleString('sv-SE').replace(/[: ]/g, '-');
 		const nombre = `sticker-${fecha}-${crypto.randomBytes(3).toString('hex')}`;
 		try {
-			const carpeta = await this.idStickers();
+			const carpeta = await this.idPropia('stickers');
 			await this.drive.subir(carpeta, `${nombre}.webp`, 'image/webp', sticker.webp);
 			if (sticker.sonido) await this.drive.subir(carpeta, `${nombre}.ogg`, 'audio/ogg', sticker.sonido);
 		} catch (error) {
-			this.carpetaStickers = null; // por si borraron la carpeta en Drive
+			this.carpetas.delete('stickers'); // por si borraron la carpeta en Drive
 			console.error('❌ Drive: no se pudo guardar el sticker:', error);
 		}
 	}
@@ -328,10 +341,10 @@ export class Biblioteca {
 	private async enStickers<T>(operacion: (carpeta: string) => Promise<T>): Promise<T> {
 		if (!this.usaDrive) throw new ErrorDeNegocio('Los stickers se guardan en Google Drive, que no está configurado.', 503);
 		try {
-			return await operacion(await this.idStickers());
+			return await operacion(await this.idPropia('stickers'));
 		} catch (error) {
 			if (error instanceof ErrorDeNegocio) throw error;
-			this.carpetaStickers = null;
+			this.carpetas.delete('stickers');
 			console.error('❌ Drive: falló el acceso a los stickers:', error);
 			throw errorDeDrive(error);
 		}

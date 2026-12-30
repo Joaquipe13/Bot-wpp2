@@ -1,4 +1,4 @@
-import { tipoDeImagen } from '../archivos/biblioteca';
+import { adjuntar } from '../archivos/adjuntos';
 import { auditar, preparar, type Db } from '../base/db';
 import { ErrorDeNegocio } from '../base/errores';
 import { cicloDe, diaDeSemana, exigirFecha, fechaDe, fechaLegible, sumarDias, type Fecha } from '../base/fechas';
@@ -19,7 +19,6 @@ export type EstadoClase = (typeof ESTADOS_CLASE)[number];
 export const PRIMER_DIA: Fecha = '2026-12-29';
 /** La asistencia de un día se carga hasta esta hora del siguiente. */
 const HORA_LIMITE = 20;
-export const MAXIMO_PRUEBA = 5 * 1024 * 1024;
 
 export interface ClaseRegistrada {
 	materiaId: number;
@@ -109,23 +108,26 @@ export function marcarAsistencia(
 
 /** La foto o la captura que muestra que una clase propia se suspendió. */
 export function guardarPrueba(db: Db, actor: Usuario, { fecha, inicio, imagen }: { fecha: Fecha; inicio: string; imagen: Buffer }, ahora = new Date()): void {
-	if (imagen.length > MAXIMO_PRUEBA) throw new ErrorDeNegocio('La imagen es muy pesada (máximo 5 MB).', 413);
-	tipoDeImagen(imagen); // corta si no es una imagen
 	if (!asistenciaAbierta(fecha, ahora)) throw new ErrorDeNegocio('La asistencia de ese día ya cerró.');
-	const id = db
-		.prepare("SELECT id FROM asistencias WHERE topero_id = ? AND fecha = ? AND inicio = ? AND estado = 'suspendida'")
-		.pluck()
-		.get(actor.topero?.id ?? 0, fecha, inicio);
-	if (!id) throw new ErrorDeNegocio('Primero marcá esa clase como suspendida.', 404);
-	db.prepare('INSERT OR REPLACE INTO asistencia_pruebas (asistencia_id, imagen) VALUES (?, ?)').run(id, imagen);
+	db.transaction(() => {
+		const clase = db
+			.prepare(
+				`SELECT a.id, m.nombre AS materia FROM asistencias a JOIN materias m ON m.id = a.materia_id
+				WHERE a.topero_id = ? AND a.fecha = ? AND a.inicio = ? AND a.estado = 'suspendida'`
+			)
+			.get(actor.topero?.id ?? 0, fecha, inicio) as { id: number; materia: string } | undefined;
+		if (!clase) throw new ErrorDeNegocio('Primero marcá esa clase como suspendida.', 404);
+		const adjunto = adjuntar(db, actor, { carpeta: 'clases', nombre: `${fecha} ${actor.topero!.nombre} - ${clase.materia}`, contenido: imagen });
+		db.prepare('INSERT OR REPLACE INTO asistencia_pruebas (asistencia_id, adjunto_id) VALUES (?, ?)').run(clase.id, adjunto);
+	}).immediate();
 }
 
-export function leerPrueba(db: Db, id: number): { toperoId: number; imagen: Buffer; mimetype: string } {
+export function buscarPrueba(db: Db, id: number): { toperoId: number; adjuntoId: number } {
 	const prueba = db
-		.prepare('SELECT a.topero_id AS toperoId, p.imagen FROM asistencia_pruebas p JOIN asistencias a ON a.id = p.asistencia_id WHERE a.id = ?')
-		.get(id) as { toperoId: number; imagen: Buffer } | undefined;
+		.prepare('SELECT a.topero_id AS toperoId, p.adjunto_id AS adjuntoId FROM asistencia_pruebas p JOIN asistencias a ON a.id = p.asistencia_id WHERE a.id = ?')
+		.get(id) as { toperoId: number; adjuntoId: number } | undefined;
 	if (!prueba) throw new ErrorDeNegocio('Esa clase no tiene prueba.', 404);
-	return { ...prueba, mimetype: tipoDeImagen(prueba.imagen).mimetype };
+	return prueba;
 }
 
 /** Una clase de una persona, ya definida. */

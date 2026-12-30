@@ -22,6 +22,13 @@ const resolver = computed(() => {
 			<ul class="lista"><li v-for="r in resolver" :key="r.a"><span>{{ r.texto }}</span><NuxtLink class="boton discreto chico" :to="r.a">Ver</NuxtLink></li></ul>
 		</template>
 
+		<template v-if="data.eventos.length">
+			<h2>Eventos</h2>
+			<ul class="lista">
+				<li v-for="e in data.eventos" :key="e.texto"><span>{{ e.texto }}</span><NuxtLink class="boton chico" :to="e.a">{{ e.boton }}</NuxtLink></li>
+			</ul>
+		</template>
+
 		<p v-if="data.cursada?.faltaHorario" class="recuadro">
 			Para participar del top {{ data.cursada.faltaHorario }} tenés que
 			<NuxtLink :to="{ path: '/horario', query: { anio: data.cursada.faltaHorario } }">cargar tu horario</NuxtLink>.

@@ -1,5 +1,5 @@
 import {
-	buscarMaterias, ErrorDeNegocio, esFecha, FALTA_CAPTURA, fechaDe, guardarFinal, guardarTop, listarToperos, listarTorneos, MAXIMO_CAPTURA, necesitaCaptura, tablaDelTorneo, torneoActual, ultimosTops,
+	buscarMaterias, ErrorDeNegocio, esFecha, FALTA_CAPTURA, fechaDe, guardarFinal, guardarTop, listarToperos, listarTorneos, MAXIMO_ADJUNTO, necesitaCaptura, tablaDelTorneo, torneoActual, ultimosTops,
 	buscarToperoPorNombre, type Materia,
 } from '@top/core';
 import { db } from '../db';
@@ -64,7 +64,7 @@ async function capturaDe(pedido: Pedido, toperoId: number): Promise<Buffer | nul
 		throw new ErrorDeNegocio(`${FALTA_CAPTURA}\n\nMandá la captura con el comando como texto, o respondé a la captura con el comando.`);
 	}
 	if (foto.viewOnce) throw new ErrorDeNegocio('La captura no puede ser una foto de una sola vez.');
-	const captura = await descargar(foto, 'image', MAXIMO_CAPTURA);
+	const captura = await descargar(foto, 'image', MAXIMO_ADJUNTO);
 	if (!captura) throw new ErrorDeNegocio('La captura es muy pesada (máximo 5 MB).');
 	return captura;
 }

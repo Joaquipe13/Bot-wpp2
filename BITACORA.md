@@ -2,6 +2,32 @@
 
 Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 
+## 30 de diciembre de 2026: respuestas de la IA con más gracia
+
+- **Qué cambió.** Contesta con una ocurrencia sobre lo que le preguntaron. Si no tiene que ver con el top, contesta un chiste en lugar de decir que no sabe. El relato de cada top sigue igual.
+- **Lo que cambia con el tiempo.** Ante un precio, un resultado o el clima, el modelo daba un número viejo que parecía cierto. Ahora tiene que contestar algo que se note que es en joda. Le llegan la fecha y la hora.
+- **Preguntas cortas.** Antes hacían falta más de 10 letras, y `/que onda` decía que ese comando no existía. Ahora alcanza con dos palabras o un signo de pregunta.
+- **Cómo se probó.** Con Gemini y Groq de verdad, sobre una copia de la base.
+
+## 30 de diciembre de 2026: awards, FIM y Pokémon
+
+- **Permisos.** Los tiene solo el owner hasta que los reparta. En FIM, "Ser jurado" solo hace que alguien aparezca para elegirlo en cada concurso.
+- **El voto secreto de los awards.** Cada voto se guarda cifrado, con la clave y el método en la misma edición. Es para que nadie lo vea sin querer, no para que sea imposible: quien entra a la base lo puede abrir.
+- **Quién votó a quién.** Mientras se vota hay que saberlo, para poder cambiar el voto. Al cerrar, el bot borra de quién es cada uno, los mezcla y los cifra de nuevo. Un backup hecho durante la votación sí lo dice.
+- **Por qué no se reabre una votación cerrada.** Sin saber quién votó, alguien podría votar dos veces.
+- **FIM sin adelantos.** La página pide cada puesto recién al tocar el botón, así que lo que falta mostrar no llega al navegador. El resultado se guarda al llegar al primero: si se corta antes, se empieza de nuevo.
+- **Llaves con cantidades que no son justas.** Los que sobran pasan directo a la segunda ronda, repartidos por todo el cuadro. Con las llaves armadas, el que se suma entra contra uno de ellos.
+- **Las repeticiones de Showdown son páginas web.** Se descargan y nunca se abren desde la web, porque podrían traer código. Se acepta solo el archivo con el formato de Showdown.
+- **Actualización de la base (versión 22).** Las tablas de los tres eventos.
+
+## 30 de diciembre de 2026: lo que sube la gente va a Drive
+
+- **Qué cambió.** Las capturas de los finales y las pruebas de clases suspendidas estaban en la base. Ahora están en Drive, en las carpetas `finales` y `clases`, junto con las de `pokemon`. Las que ya había se pasan solas.
+- **El camino.** El archivo entra primero a la base y el bot lo pasa a Drive en menos de un minuto. Así, si Drive no responde o venció el permiso, no se pierde nada: espera y reintenta cada media hora.
+- **Los permisos no cambian.** La web lo busca en Drive y lo muestra solo a quien puede verlo. No queda guardado en el navegador.
+- **Al borrar** el final, la clase o el combate, el archivo va a la papelera de Drive.
+- **Actualización de la base (versión 21).** Tabla `adjuntos`.
+
 ## 29 de diciembre de 2026: asistencia
 
 - **Qué se guarda.** Una fila por clase marcada: quién, qué día, qué materia, a qué hora, si fue, faltó o se suspendió, y quién la cargó. De antes no hay datos: solo están los puestos de cada top.
@@ -22,14 +48,13 @@ Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 - **Qué le llega al proveedor.** Los nombres del juego, los puntos, los finales, la pregunta y el mensaje al que responde. Nunca los teléfonos. Los finales van solo si quien pregunta los puede ver.
 - **Qué puede hacer una pregunta.** Solo obtener un texto: la IA no ejecuta comandos ni toca la base.
 - **Actualización de la base (versiones 18 y 19).** Tablas `ia_modelos` e `ia_usos`. Los usos se borran a los 30 días.
-- **Lo que falta.** Probar los tres proveedores con claves de verdad: las pruebas usan respuestas simuladas.
 
 ## 29 de diciembre de 2026: la captura del Sysacad en los finales
 
 - **La regla.** Un final propio se carga con la captura del Sysacad, o con el permiso "Cargar sin captura", que al principio tiene solo el owner. Mira de quién es el final y no por dónde se carga: vale en la web, con `/final` y también para quien puede cargar los de todos.
 - **Al corregirlo** queda la captura que tenía, salvo que se adjunte otra. Uno viejo sin captura la pide al editarlo.
 - **Quién la ve.** Su dueño y quien tenga "Ver las capturas". Los demás solo ven que está: una captura puede mostrar más que ese final.
-- **Dónde se guarda.** En la base, en `final_capturas`: entra en el mismo backup y se borra con el final.
+- **Dónde se guarda.** Al principio, en la base. Desde el 30 de diciembre, en Drive.
 - **La imagen se achica en el navegador** antes de subirla, así pesa menos y pierde la ubicación y los demás datos del celular. El tope es por superficie, para que una captura larga se siga leyendo.
 
 ## 29 de diciembre de 2026: permisos separados, finales propios y tortas

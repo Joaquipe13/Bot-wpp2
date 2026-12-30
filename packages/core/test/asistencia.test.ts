@@ -1,8 +1,8 @@
 import assert from 'assert/strict';
 import { test } from 'node:test';
 import {
-	abrirBase, asignarTopero, asistenciaDelDia, borrarClase, buscarUsuario, crearEvento, crearTopero, crearUsuario, diasSinCargar, faltasPorDia, faltasPorMateria,
-	faltasPorPersona, guardarClase, guardarPrueba, horarioVigente, leerPrueba, marcarAsistencia, registroDeAsistencia, type EstadoClase, type Usuario,
+	abrirBase, asignarTopero, asistenciaDelDia, borrarClase, buscarPrueba, buscarUsuario, crearEvento, crearTopero, crearUsuario, diasSinCargar, faltasPorDia, faltasPorMateria,
+	faltasPorPersona, guardarClase, guardarPrueba, horarioVigente, marcarAsistencia, registroDeAsistencia, type EstadoClase, type Usuario,
 } from '../src';
 
 // 2027-03-15 es lunes. Ana y Beto cursan Física los lunes y miércoles, y Álgebra los lunes.
@@ -67,11 +67,12 @@ test('la prueba de una suspendida se borra si deja de estarlo', () => {
 	assert.throws(() => adjuntar(PNG, a(LUNES), beto), /Primero marcá/);
 	adjuntar();
 	const { prueba } = asistenciaDelDia(db, ana.topero!.id, LUNES)[0]!;
-	assert.deepEqual([leerPrueba(db, prueba!).toperoId, leerPrueba(db, prueba!).mimetype], [ana.topero!.id, 'image/png']);
+	assert.equal(buscarPrueba(db, prueba!).toperoId, ana.topero!.id);
+	assert.match(String(db.prepare('SELECT nombre FROM adjuntos WHERE id = ?').pluck().get(buscarPrueba(db, prueba!).adjuntoId)), /^2027-03-15 Ana - Física I$/);
 	marcar(ana, LUNES, { '08:00': 'suspendida' });
 	assert.equal(asistenciaDelDia(db, ana.topero!.id, LUNES)[0]!.prueba, prueba);
 	marcar(ana, LUNES, { '08:00': 'asistida' });
-	assert.throws(() => leerPrueba(db, prueba!), /no tiene prueba/);
+	assert.throws(() => buscarPrueba(db, prueba!), /no tiene prueba/);
 });
 
 test('lo que nadie marcó a tiempo es falta; un paro cargado después lo corrige', () => {

@@ -109,10 +109,11 @@ export class GoogleDrive {
 		return Buffer.from(await res.arrayBuffer());
 	}
 
-	async subir(parentId: string, name: string, mimeType: string, buffer: Buffer): Promise<void> {
+	/** Devuelve el id con que quedó en Drive. */
+	async subir(parentId: string, name: string, mimeType: string, buffer: Buffer): Promise<string> {
 		const boundary = `bot-wpp-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 		const metadata = JSON.stringify({ name, parents: [parentId] });
-		await this.request(`${UPLOAD_API}?uploadType=multipart`, {
+		const res = await this.request(`${UPLOAD_API}?uploadType=multipart`, {
 			method: 'POST',
 			headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
 			body: Buffer.concat([
@@ -124,6 +125,7 @@ export class GoogleDrive {
 				Buffer.from(`\r\n--${boundary}--`),
 			]),
 		});
+		return ((await res.json()) as { id: string }).id;
 	}
 
 	async crearCarpeta(parentId: string, name: string): Promise<void> {

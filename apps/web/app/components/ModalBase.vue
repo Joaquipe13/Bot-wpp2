@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Un diálogo con formulario. Se cierra con Esc o Cancelar, y solo si salió bien al guardar. */
-defineProps<{ titulo: string; error?: string; ocupado?: boolean; listo?: boolean; boton?: string }>();
+withDefaults(defineProps<{ titulo: string; error?: string; ocupado?: boolean; listo?: boolean; boton?: string }>(), { listo: true });
 const emit = defineEmits<{ guardar: [] }>();
 const dialogo = ref<HTMLDialogElement>();
 const id = useId();
@@ -14,7 +14,7 @@ defineExpose({ abrir: () => nextTick(() => dialogo.value?.showModal()), cerrar: 
 			<slot />
 			<p v-if="error" class="error" role="alert">{{ error }}</p>
 			<div class="linea pie">
-				<button :disabled="ocupado || listo === false">{{ boton ?? 'Guardar' }}</button>
+				<button :disabled="ocupado || !listo">{{ boton ?? 'Guardar' }}</button>
 				<button type="button" class="discreto" @click="dialogo?.close()">Cancelar</button>
 				<slot name="acciones" />
 			</div>

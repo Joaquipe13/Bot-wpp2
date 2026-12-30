@@ -1,3 +1,4 @@
+export * from './archivos/adjuntos';
 export * from './archivos/biblioteca';
 export * from './archivos/chistes';
 export * from './archivos/drive';
@@ -8,6 +9,11 @@ export * from './base/errores';
 export * from './base/fechas';
 export * from './base/limite';
 export * from './base/texto';
+export * from './eventos/awards';
+export * from './eventos/fim';
+export * from './eventos/pendientes';
+export * from './eventos/personas';
+export * from './eventos/pokemon';
 export * from './facultad/asistencia';
 export * from './facultad/calendario';
 export * from './facultad/horarios';

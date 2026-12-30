@@ -105,6 +105,37 @@ export const CATALOGO = {
 			en: 'juntadas',
 			acciones: { ver: ver(ADMINS, 'También las privadas'), editar: editar(ADMINS), borrar: borrar(ADMINS, 'Aunque ya haya ido gente') },
 		},
+		awards: {
+			titulo: 'Awards',
+			acciones: {
+				ver: ver(NADIE),
+				editar: editar(NADIE, 'Abrir la edición de cada año, sus fechas, y qué categorías entran con sus opciones'),
+				borrar: borrar(NADIE, 'La edición entera, con sus votos'),
+				proponer: otra('Proponer categorías', NADIE),
+				votar: otra('Votar', NADIE, 'Las categorías y los ganadores'),
+			},
+		},
+		fim: {
+			titulo: 'FIM',
+			acciones: {
+				ver: ver(NADIE),
+				editar: editar(NADIE, 'Crearlo, sus criterios, quiénes son jurado y abrir la puntuación'),
+				borrar: borrar(NADIE, 'El concurso entero, con sus puntajes'),
+				anotar: otra('Anotar gente', NADIE),
+				puntuar: otra('Ser jurado', NADIE, 'Aparece para elegirlo en cada concurso'),
+			},
+		},
+		pokemon: {
+			titulo: 'Pokémon',
+			acciones: {
+				ver: ver(NADIE),
+				editar: editar(NADIE, 'Crearlo, sortear, cambiar cruces y definir un ganador sin jugar'),
+				borrar: borrar(NADIE, 'El torneo entero, con sus pruebas'),
+				participar: otra('Participar', NADIE, 'Anotarse y cargar los resultados propios'),
+				validar: otra('Validar combates', NADIE, 'Los que no juega'),
+			},
+		},
+		historico: { titulo: 'Histórico de eventos', acciones: { ver: ver(NADIE, 'Los resultados de awards, FIM y Pokémon de cada año') } },
 		sugerencias: { titulo: 'Sugerencias propias', acciones: { ver: ver(TODOS), crear: crear(TODOS) } },
 		recibidas: { titulo: 'Sugerencias de todos', acciones: { ver: ver(ADMINS), editar: editar(ADMINS, 'Responder, aceptar y rechazar') } },
 		usuarios: {

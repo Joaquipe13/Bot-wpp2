@@ -1,5 +1,5 @@
 import {
-	calcularRiesgo, cicloACargar, clasesDelDia, diasSinCargar, estaVivo, fechaDe, leerEstado, listarSugerencias, listarUsuarios, motivoSinTop, proximasJuntadas, puede,
+	calcularRiesgo, cicloACargar, clasesDelDia, diasSinCargar, estaVivo, fechaDe, leerEstado, listarSugerencias, listarUsuarios, motivoSinTop, pendientesDeEventos, proximasJuntadas, puede,
 	tablaDelTorneo, torneoActual, toperosConHorario, type PermisoWeb,
 } from '@top/core';
 
@@ -38,6 +38,7 @@ export default endpoint('sesion', (_event, { db, usuario }) => {
 		cursada: yo && puedo('web:horario.ver') ? cursada() : null,
 		puesto: yo && puedo('web:top.ver') ? puesto() : null,
 		juntadas: puedo('web:juntadas.ver') ? proximasJuntadas(db, quienPide(db, usuario)).filter((j) => j.estado !== 'suspendida').slice(0, 3) : [],
+		eventos: pendientesDeEventos(db, usuario, fecha),
 		paraResolver: {
 			usuarios: puedo('web:usuarios.estado') ? listarUsuarios(db).filter((u) => u.estado === 'pendiente').length : 0,
 			sugerencias: puedo('web:recibidas.editar') ? listarSugerencias(db).filter((s) => s.estado === 'pendiente').length : 0,

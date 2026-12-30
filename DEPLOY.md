@@ -23,9 +23,11 @@ cp .env.example .env
 # editar .env: DB_PATH ya apunta a /app/data/data.db; completar DRIVE_FOLDER_ID si se usa Drive
 ```
 
-### Google Drive (audios e imágenes)
+### Google Drive
 
 Drive es la fuente de verdad: al arrancar, y sin dejar de contestar, el bot descarga a `./data` lo que falte o haya cambiado y borra lo que se haya sacado de Drive. Los audios van en `audios/<carpeta>/` y las imágenes en `memes/<carpeta>/`; lo que quede suelto se ignora. `/guardar`, `/crear` y `/editar` escriben en Drive y en el disco. Si Drive no responde al arrancar, sigue con lo que ya tenía descargado. Desde la web, la pestaña Archivos hace lo mismo. Los cambios hechos a mano en Drive se toman con su botón "Sincronizar con Drive" o al reiniciar (`bot reiniciar`); usá nombres en minúscula y sin espacios, si no los comandos no los encuentran.
+
+Lo que adjunta la gente en la web va a las carpetas `finales`, `clases` y `pokemon`. Entra primero a la base y el bot lo pasa en menos de un minuto; sin Drive configurado, queda en la base. No mover ni borrar esos archivos a mano: la web los busca por su id.
 
 1. En Google Cloud: habilitar la Google Drive API, publicar la app ("En producción", si no el permiso vence a los 7 días) y crear un cliente OAuth de tipo "App de escritorio". Guardar el JSON como `data/google-oauth.json`.
 2. En una PC con navegador, con `DRIVE_FOLDER_ID` en `.env`: `pnpm install --production=false --ignore-scripts && pnpm drive:auth`. Genera `data/google-token.json`.
@@ -150,6 +152,16 @@ docker compose ps               # estado
 `bot backup` deja la copia en `data/backups` y se puede correr con el bot prendido. Incluye la sesión de WhatsApp, así que no hay que compartirla.
 
 No copiar solo `data.db`: los últimos datos pueden estar todavía en `data.db-wal`.
+
+## Resultados de los awards
+
+La web no los muestra hasta que el owner los publica. Con la votación cerrada, esto da los ternados de cada categoría con sus puntos:
+
+```bash
+docker exec bot-wpp node -e 'const c=require("/app/packages/core");console.log(JSON.stringify(c.resultadosDeAwards(c.abrirBase(process.env.DB_PATH),c.fechaDe(new Date())),null,2))'
+```
+
+Para abrir los votos a mano: la tabla `awards` tiene la clave de cada edición en `clave` y cómo se descifran en `metodo`. Los votos están en `award_votos`.
 
 ## Sesión de WhatsApp
 

@@ -114,3 +114,25 @@ test('chistes: pasan del archivo a la base una sola vez', () => {
 	for (const { id } of listarChistes(db)) borrarChiste(db, ana, id);
 	assert.equal(chisteAlAzar(db), null);
 });
+
+test('las capturas y las pruebas que estaban en la base pasan a ser adjuntos, sin perder ninguna', () => {
+	const db = new Database(':memory:');
+	db.pragma('foreign_keys = OFF');
+	for (const m of MIGRACIONES.slice(0, 20)) typeof m === 'string' ? db.exec(m) : m(db);
+	db.pragma('user_version = 20');
+	const [png, jpg] = [Buffer.from('\x89PNG\r\n\x1a\nuno', 'latin1'), Buffer.from([0xff, 0xd8, 0xff, 1, 2])];
+	db.exec(`INSERT INTO usuarios (id, nombre, jid, estado) VALUES (5, 'Ana', 'a', 'activo'); INSERT INTO toperos (id, name, usuario_id) VALUES (7, 'Anita', 5);
+		INSERT INTO finales (id, topero_id, date_top, points, materia_id) VALUES (3, 7, '2026-12-01', 3, (SELECT MIN(id) FROM materias)), (4, 7, '2026-12-02', 1, NULL);
+		INSERT INTO asistencias (id, topero_id, fecha, inicio, materia_id, estado, cargada_por) VALUES (9, 7, '2026-12-29', '08:00', (SELECT MIN(id) FROM materias), 'suspendida', 5)`);
+	db.prepare("INSERT INTO final_capturas (final_id, subida_por, subida_en, imagen) VALUES (3, 5, '2026-12-03 10:00:00', ?), (4, 5, '2026-12-04 10:00:00', ?)").run(png, jpg);
+	db.prepare('INSERT INTO asistencia_pruebas (asistencia_id, imagen) VALUES (9, ?)').run(jpg);
+	migrar(db);
+	const materia = db.prepare('SELECT nombre FROM materias ORDER BY id LIMIT 1').pluck().get();
+	const adjunto = (tabla: string, columna: string, id: number) => db.prepare(`SELECT carpeta, nombre, mimetype, subido_por, subido_en, drive_id, contenido FROM adjuntos WHERE id = (SELECT adjunto_id FROM ${tabla} WHERE ${columna} = ?)`).raw().get(id);
+	assert.deepEqual(adjunto('final_capturas', 'final_id', 3), ['finales', `2026-12-01 Anita - ${materia}`, 'image/png', 5, '2026-12-03 10:00:00', null, png]);
+	assert.deepEqual(adjunto('final_capturas', 'final_id', 4), ['finales', '2026-12-02 Anita - final', 'image/jpeg', 5, '2026-12-04 10:00:00', null, jpg]);
+	assert.deepEqual((adjunto('asistencia_pruebas', 'asistencia_id', 9) as unknown[]).slice(0, 3), ['clases', `2026-12-29 Anita - ${materia}`, 'image/jpeg']);
+	assert.deepEqual(db.pragma('foreign_key_check'), []);
+	db.exec('DELETE FROM finales WHERE id = 3');
+	assert.equal(db.prepare('SELECT COUNT(*) FROM final_capturas').pluck().get(), 1); // se sigue yendo con el final
+});

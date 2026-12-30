@@ -33,7 +33,7 @@ Se ve por mes, con los tops, los días especiales y las juntadas juntos. Tocando
 
 ## Roles y permisos (hecho)
 
-El owner crea roles y elige qué puede hacer cada uno en cada pantalla de la web y con cada comando del chat. En la web, ver, crear, editar y borrar se eligen por separado. Una persona puede tener varios: le valen los permisos de todos, y en la jerarquía cuenta el más alto. La asistencia y las encuestas van a sumar los suyos cuando se hagan.
+El owner crea roles y elige qué puede hacer cada uno en cada pantalla de la web y con cada comando del chat. En la web, ver, crear, editar y borrar se eligen por separado. Una persona puede tener varios: le valen los permisos de todos, y en la jerarquía cuenta el más alto. Las encuestas van a sumar los suyos cuando se hagan.
 
 ## Juntadas (hecho)
 
@@ -50,10 +50,9 @@ El bot escribe dentro de límites y mide el riesgo de baneo. Las invitaciones va
 ## Inteligencia artificial (hecho)
 
 - Al cargar un top por el chat, el bot manda la tabla y después el relato del día con la tendencia.
-- Contesta lo que empieza con la barra, no es un comando y tiene más de 10 letras.
+- Contesta lo que empieza con la barra y no es un comando, salvo una sola palabra corta. Si no es sobre el top, contesta con un chiste sobre lo que le preguntaron, sin buscar en internet.
 - El owner carga las claves en **Administrar → API Keys**, separadas por proveedor: Groq, Gemini y Claude. Puede haber varias del mismo modelo.
 - El bot usa la primera. Si llegó a su límite, falla o tarda más de 15 segundos, pasa a la que sigue, y la que falló queda para el final por 10 minutos. Sin claves, todo funciona como antes.
-- Falta probarlo con claves de verdad.
 
 ## 3. Asistencia (hecho)
 
@@ -62,6 +61,32 @@ El bot escribe dentro de límites y mide el riesgo de baneo. Las invitaciones va
 - Se puede cargar hasta las 20:00 del día siguiente. Quien no cargó, faltó a todas.
 - La pestaña Faltas muestra las de todos por persona, por materia y por día de la semana.
 - Falta la etapa 5 para que el top se arme solo. Mientras tanto se sigue cargando a mano.
+
+## Awards, FIM y Pokémon (hecho)
+
+Tres pestañas con sus permisos, que al principio tiene solo el owner, y una cuarta, **Histórico**, con lo que ya terminó. Lo que cada uno tiene pendiente aparece en el inicio.
+
+**Awards.** Una edición por año, con cuatro fechas: proponer categorías, votarlas, votar a los ganadores y la premiación.
+
+- Las categorías se votan a favor o en contra, y se ve cuántos hay de cada lado. El owner acepta o rechaza, y quedan todas en la lista.
+- Una categoría premia a una persona, a un grupo de 2 a 4 o a otra cosa. En las dos últimas las opciones se cargan a mano. Las de un grupo dicen quiénes lo forman, para contar los premios de cada uno.
+- Cada categoría pide 1, 2 o 3 votos, y hay que completarlos. Con tres valen 3, 2 y 1; con dos, 2 y 1. Nadie se vota a sí mismo ni a un grupo en el que está.
+- Quedan ternados los tres primeros. Si empatan en el tercero entran todos hasta cinco; si serían más, solo los de arriba del empate. Si así quedara uno solo, entran todos.
+- El voto es secreto. Los resultados no se ven en la web hasta que el owner toca "Publicar resultados". Para sacarlos antes: [DEPLOY.md](DEPLOY.md#resultados-de-los-awards).
+
+**FIM.** Una sola tabla, con grupos de criterios que tienen peso y puntaje propios.
+
+- Cada jurado puede dar hasta 100 puntos y se suman. Con cuatro jurados o más se sacan la nota más alta y la más baja de cada criterio; la cantidad se elige.
+- Un jurado no puede competir. Hasta que se revela, cada uno ve solo sus notas y quien organiza ve a qué jurados les falta.
+- El owner revela del quinto al primero, de a uno. Después queda la tabla completa, sin decir qué puso cada jurado.
+- Si hay empate en el primero, se vuelven a contar las notas que se habían sacado. Si eso lo define, el owner elige dejar el empate o revelar al ganador. Si no, es empate en doble criterio.
+
+**Pokémon.** Eliminación directa para cualquier cantidad de gente con cuenta.
+
+- Se sortea con un botón. Hasta que empieza se puede sortear de nuevo, cambiar cruces y sumar gente. Después no.
+- Cada ronda es al mejor de 1, 3, 5 o 7. El tercer puesto es opcional.
+- Un combate termina cuando lo confirman los dos y lo valida alguien que no juega. Quien organiza también puede definir un ganador sin jugar.
+- Las pruebas son opcionales: una foto, el archivo de la repetición de Showdown o su link.
 
 ## 4. Avisos por mail
 

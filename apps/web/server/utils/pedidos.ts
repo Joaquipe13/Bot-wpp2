@@ -1,4 +1,4 @@
-import { ErrorDeNegocio, MAXIMO_CAPTURA, puede, type Db, type QuienPide, type Usuario } from '@top/core';
+import { ErrorDeNegocio, MAXIMO_ADJUNTO, puede, type Db, type QuienPide, type Usuario } from '@top/core';
 import type { H3Event } from 'h3';
 import { z } from 'zod';
 
@@ -33,11 +33,11 @@ export function exigirFinal(db: Db, usuario: Usuario, accion: SobreAlgo, toperoI
 	if (toperoId !== usuario.topero?.id) throw new ErrorDeNegocio('Solo podés cargar o cambiar tus finales.', 403);
 }
 
-/** Los datos de un pedido que puede traer una imagen, en base64 adentro del JSON. */
+/** Los datos de un pedido que puede traer un archivo, en base64 adentro del JSON. */
 export async function leerConCaptura<T extends z.ZodRawShape>(event: H3Event, datos: T) {
 	// En base64 ocupa un tercio más. Se mira antes de leer el cuerpo.
-	const maximo = MAXIMO_CAPTURA * 1.4;
-	if (Number(getHeader(event, 'content-length') ?? Infinity) > maximo) throw new ErrorDeNegocio('La captura es muy pesada (máximo 5 MB).', 413);
+	const maximo = MAXIMO_ADJUNTO * 1.4;
+	if (Number(getHeader(event, 'content-length') ?? Infinity) > maximo) throw new ErrorDeNegocio('El archivo es muy pesado (máximo 5 MB).', 413);
 	const captura = z.string().transform((texto) => Buffer.from(texto, 'base64')).nullable().default(null);
 	return z.strictObject({ ...datos, captura }).parse(await readBody(event));
 }

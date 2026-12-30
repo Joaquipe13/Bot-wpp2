@@ -1,3 +1,4 @@
+import { tipoDeImagen } from '../archivos/biblioteca';
 import { cargarPlan } from '../facultad/planDeEstudios';
 import type { Db } from './db';
 
@@ -449,5 +450,205 @@ export const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 		asistencia_id INTEGER PRIMARY KEY REFERENCES asistencias(id) ON DELETE CASCADE,
 		imagen BLOB NOT NULL
 	);
+	`,
+	// 21: lo que sube la gente va a Drive. Mientras el bot no lo haya pasado, queda acá en `contenido`.
+	(db) => {
+		db.exec(`
+			CREATE TABLE adjuntos (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				carpeta TEXT NOT NULL CHECK (carpeta IN ('finales', 'clases', 'pokemon')),
+				nombre TEXT NOT NULL,
+				mimetype TEXT NOT NULL,
+				subido_por INTEGER NOT NULL REFERENCES usuarios(id),
+				subido_en TEXT NOT NULL DEFAULT (datetime('now')),
+				-- El archivo en Drive. NULL: todavía no se subió.
+				drive_id TEXT,
+				contenido BLOB,
+				CHECK (drive_id IS NOT NULL OR contenido IS NOT NULL)
+			);
+			CREATE TABLE final_capturas_nueva (
+				final_id INTEGER PRIMARY KEY REFERENCES finales(id) ON DELETE CASCADE,
+				adjunto_id INTEGER NOT NULL UNIQUE REFERENCES adjuntos(id)
+			);
+			CREATE TABLE asistencia_pruebas_nueva (
+				asistencia_id INTEGER PRIMARY KEY REFERENCES asistencias(id) ON DELETE CASCADE,
+				adjunto_id INTEGER NOT NULL UNIQUE REFERENCES adjuntos(id)
+			);
+		`);
+		const VIEJAS = {
+			final_capturas: {
+				carpeta: 'finales',
+				columna: 'final_id',
+				sql: `SELECT c.final_id AS id, c.subida_por AS quien, c.subida_en AS momento, c.imagen, f.date_top || ' ' || t.name || ' - ' || COALESCE(m.nombre, 'final') AS nombre
+					FROM final_capturas c JOIN finales f ON f.id = c.final_id JOIN toperos t ON t.id = f.topero_id LEFT JOIN materias m ON m.id = f.materia_id`,
+			},
+			asistencia_pruebas: {
+				carpeta: 'clases',
+				columna: 'asistencia_id',
+				sql: `SELECT p.asistencia_id AS id, a.cargada_por AS quien, a.cargada_en AS momento, p.imagen, a.fecha || ' ' || t.name || ' - ' || m.nombre AS nombre
+					FROM asistencia_pruebas p JOIN asistencias a ON a.id = p.asistencia_id JOIN toperos t ON t.id = a.topero_id JOIN materias m ON m.id = a.materia_id`,
+			},
+		};
+		const agregar = db.prepare('INSERT INTO adjuntos (carpeta, nombre, mimetype, subido_por, subido_en, contenido) VALUES (?, ?, ?, ?, ?, ?)');
+		for (const [tabla, { carpeta, columna, sql }] of Object.entries(VIEJAS)) {
+			for (const v of db.prepare(sql).all() as Array<{ id: number; quien: number; momento: string; imagen: Buffer; nombre: string }>) {
+				const { lastInsertRowid } = agregar.run(carpeta, v.nombre, tipoDeImagen(v.imagen).mimetype, v.quien, v.momento, v.imagen);
+				db.prepare(`INSERT INTO ${tabla}_nueva (${columna}, adjunto_id) VALUES (?, ?)`).run(v.id, lastInsertRowid);
+			}
+			db.exec(`DROP TABLE ${tabla}; ALTER TABLE ${tabla}_nueva RENAME TO ${tabla};`);
+		}
+	},
+	// 22: los eventos del grupo. En awards los votos están cifrados, con la clave y el método en la
+	// misma base: es para que nadie los vea sin querer, no para que sea imposible.
+	`
+	CREATE TABLE awards (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		anio INTEGER NOT NULL UNIQUE,
+		-- Las cuatro fechas son inclusive.
+		proponer_hasta TEXT NOT NULL,
+		categorias_hasta TEXT NOT NULL,
+		votar_desde TEXT NOT NULL,
+		votar_hasta TEXT NOT NULL,
+		premiacion TEXT,
+		clave TEXT NOT NULL,
+		metodo TEXT NOT NULL,
+		-- Desde acá los votos ya no dicen de quién son.
+		cerrada_en TEXT,
+		votaron INTEGER,
+		publicada_en TEXT
+	);
+	CREATE TABLE award_categorias (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		award_id INTEGER NOT NULL REFERENCES awards(id) ON DELETE CASCADE,
+		nombre TEXT NOT NULL,
+		detalle TEXT NOT NULL,
+		tipo TEXT NOT NULL CHECK (tipo IN ('persona', 'grupo', 'otra')),
+		votos INTEGER NOT NULL DEFAULT 3 CHECK (votos BETWEEN 1 AND 3),
+		estado TEXT NOT NULL DEFAULT 'propuesta' CHECK (estado IN ('propuesta', 'aceptada', 'rechazada')),
+		propuesta_por INTEGER NOT NULL REFERENCES usuarios(id)
+	);
+	CREATE INDEX idx_award_categorias ON award_categorias(award_id);
+	CREATE TABLE award_apoyos (
+		categoria_id INTEGER NOT NULL REFERENCES award_categorias(id) ON DELETE CASCADE,
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+		a_favor INTEGER NOT NULL CHECK (a_favor IN (0, 1)),
+		PRIMARY KEY (categoria_id, usuario_id)
+	) WITHOUT ROWID;
+	-- Las de las categorías que no son de una persona. Un grupo dice quiénes lo forman.
+	CREATE TABLE award_opciones (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		categoria_id INTEGER NOT NULL REFERENCES award_categorias(id) ON DELETE CASCADE,
+		nombre TEXT NOT NULL
+	);
+	CREATE INDEX idx_award_opciones ON award_opciones(categoria_id);
+	CREATE TABLE award_opcion_miembros (
+		opcion_id INTEGER NOT NULL REFERENCES award_opciones(id) ON DELETE CASCADE,
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+		PRIMARY KEY (opcion_id, usuario_id)
+	) WITHOUT ROWID;
+	CREATE TABLE award_votos (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		categoria_id INTEGER NOT NULL REFERENCES award_categorias(id) ON DELETE CASCADE,
+		-- NULL: la votación cerró.
+		votante_id INTEGER REFERENCES usuarios(id),
+		voto TEXT NOT NULL,
+		UNIQUE (categoria_id, votante_id)
+	);
+	-- Los ternados de cada categoría, desde que se publican. usuario_id u opcion_id, según el tipo.
+	CREATE TABLE award_ternados (
+		categoria_id INTEGER NOT NULL REFERENCES award_categorias(id) ON DELETE CASCADE,
+		orden INTEGER NOT NULL,
+		usuario_id INTEGER REFERENCES usuarios(id),
+		opcion_id INTEGER REFERENCES award_opciones(id) ON DELETE CASCADE,
+		puntos INTEGER NOT NULL,
+		gano INTEGER NOT NULL,
+		PRIMARY KEY (categoria_id, orden)
+	) WITHOUT ROWID;
+
+	CREATE TABLE fims (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		nombre TEXT NOT NULL,
+		fecha TEXT NOT NULL,
+		estado TEXT NOT NULL DEFAULT 'armado' CHECK (estado IN ('armado', 'puntuacion', 'revelado')),
+		-- Con cuántos jurados se sacan la nota más alta y la más baja de cada criterio. NULL: nunca.
+		recorte_desde INTEGER,
+		-- Si hubo empate y se pudo resolver, qué se eligió: 1 desempatar, 0 dejar el empate.
+		desempata INTEGER
+	);
+	CREATE TABLE fim_grupos (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		fim_id INTEGER NOT NULL REFERENCES fims(id) ON DELETE CASCADE,
+		nombre TEXT NOT NULL,
+		-- Por ciento del total. El de cada criterio, del grupo.
+		peso INTEGER NOT NULL
+	);
+	CREATE INDEX idx_fim_grupos ON fim_grupos(fim_id);
+	CREATE TABLE fim_criterios (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		grupo_id INTEGER NOT NULL REFERENCES fim_grupos(id) ON DELETE CASCADE,
+		nombre TEXT NOT NULL,
+		peso INTEGER NOT NULL,
+		minimo INTEGER NOT NULL,
+		maximo INTEGER NOT NULL
+	);
+	CREATE INDEX idx_fim_criterios ON fim_criterios(grupo_id);
+	CREATE TABLE fim_gente (
+		fim_id INTEGER NOT NULL REFERENCES fims(id) ON DELETE CASCADE,
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+		-- Uno solo por persona: un jurado no puede competir.
+		papel TEXT NOT NULL CHECK (papel IN ('compite', 'jurado')),
+		PRIMARY KEY (fim_id, usuario_id)
+	) WITHOUT ROWID;
+	CREATE TABLE fim_puntajes (
+		criterio_id INTEGER NOT NULL REFERENCES fim_criterios(id) ON DELETE CASCADE,
+		competidor_id INTEGER NOT NULL REFERENCES usuarios(id),
+		jurado_id INTEGER NOT NULL REFERENCES usuarios(id),
+		puntaje INTEGER NOT NULL,
+		PRIMARY KEY (criterio_id, competidor_id, jurado_id)
+	) WITHOUT ROWID;
+
+	CREATE TABLE pokemon_torneos (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		nombre TEXT NOT NULL,
+		fecha TEXT NOT NULL,
+		reglas TEXT NOT NULL,
+		estado TEXT NOT NULL DEFAULT 'inscripcion' CHECK (estado IN ('inscripcion', 'armado', 'jugando', 'terminado')),
+		tercer_puesto INTEGER NOT NULL
+	);
+	CREATE TABLE pokemon_inscriptos (
+		torneo_id INTEGER NOT NULL REFERENCES pokemon_torneos(id) ON DELETE CASCADE,
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+		PRIMARY KEY (torneo_id, usuario_id)
+	) WITHOUT ROWID;
+	-- El ganador del combate n pasa al n/2 de la ronda siguiente. La ronda 0 es el tercer puesto.
+	CREATE TABLE pokemon_combates (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		torneo_id INTEGER NOT NULL REFERENCES pokemon_torneos(id) ON DELETE CASCADE,
+		ronda INTEGER NOT NULL,
+		lugar INTEGER NOT NULL,
+		mejor_de INTEGER NOT NULL DEFAULT 3 CHECK (mejor_de IN (1, 3, 5, 7)),
+		-- En la primera ronda, sin el segundo el primero pasa directo.
+		jugador1 INTEGER REFERENCES usuarios(id),
+		jugador2 INTEGER REFERENCES usuarios(id),
+		ganados1 INTEGER,
+		ganados2 INTEGER,
+		-- Cada jugador confirma el resultado, y lo valida alguien que no jugó.
+		ok1 INTEGER NOT NULL DEFAULT 0,
+		ok2 INTEGER NOT NULL DEFAULT 0,
+		validador INTEGER REFERENCES usuarios(id),
+		-- NULL: no terminó.
+		ganador INTEGER REFERENCES usuarios(id),
+		UNIQUE (torneo_id, ronda, lugar)
+	);
+	-- Un link a la repetición o un archivo.
+	CREATE TABLE pokemon_pruebas (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		combate_id INTEGER NOT NULL REFERENCES pokemon_combates(id) ON DELETE CASCADE,
+		subida_por INTEGER NOT NULL REFERENCES usuarios(id),
+		link TEXT,
+		adjunto_id INTEGER UNIQUE REFERENCES adjuntos(id),
+		CHECK ((link IS NULL) <> (adjunto_id IS NULL))
+	);
+	CREATE INDEX idx_pokemon_pruebas ON pokemon_pruebas(combate_id);
 	`,
 ];

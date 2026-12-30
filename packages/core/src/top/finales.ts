@@ -1,4 +1,4 @@
-import { tipoDeImagen } from '../archivos/biblioteca';
+import { adjuntar } from '../archivos/adjuntos';
 import { auditar, type Db } from '../base/db';
 import { ErrorDeNegocio } from '../base/errores';
 import { exigirFecha, fechaLegible, type Fecha } from '../base/fechas';
@@ -74,23 +74,24 @@ function exigirUnico(db: Db, toperoId: number, materiaId: number, fecha: Fecha, 
 	if (otro) throw new ErrorDeNegocio('Ese final ya está cargado.', 409);
 }
 
-export const MAXIMO_CAPTURA = 5 * 1024 * 1024;
 export const FALTA_CAPTURA = 'Falta la captura del Sysacad. Para cargar un final tuyo, adjuntá una donde se vean la materia, la nota y la fecha.';
 
 /** Cada uno muestra la captura de sus finales, salvo quien tiene permiso para cargarlos sin ella. */
 export const necesitaCaptura = (db: Db, actor: Usuario, toperoId: number): boolean =>
 	actor.topero?.id === toperoId && !puede(db, actor, 'web:misfinales.sincaptura');
 
-function guardarCaptura(db: Db, actor: Usuario, finalId: number, imagen: Buffer): void {
-	if (imagen.length > MAXIMO_CAPTURA) throw new ErrorDeNegocio('La captura es muy pesada (máximo 5 MB).', 413);
-	tipoDeImagen(imagen); // corta si no es una imagen
-	db.prepare('INSERT OR REPLACE INTO final_capturas (final_id, subida_por, imagen) VALUES (?, ?, ?)').run(finalId, actor.id, imagen);
+/** Si ya tenía una, la anterior queda suelta y el bot la borra. */
+function guardarCaptura(db: Db, actor: Usuario, finalId: number, contenido: Buffer): void {
+	const { fecha, nombre, materia } = buscarFinal(db, finalId);
+	const adjunto = adjuntar(db, actor, { carpeta: 'finales', nombre: `${fecha} ${nombre} - ${materia ?? 'final'}`, contenido });
+	db.prepare('INSERT OR REPLACE INTO final_capturas (final_id, adjunto_id) VALUES (?, ?)').run(finalId, adjunto);
 }
 
-export function leerCaptura(db: Db, finalId: number): { imagen: Buffer; mimetype: string } {
-	const imagen = db.prepare('SELECT imagen FROM final_capturas WHERE final_id = ?').pluck().get(finalId) as Buffer | undefined;
-	if (!imagen) throw new ErrorDeNegocio('Ese final no tiene captura.', 404);
-	return { imagen, mimetype: tipoDeImagen(imagen).mimetype };
+/** El id del adjunto. */
+export function capturaDelFinal(db: Db, finalId: number): number {
+	const adjunto = db.prepare('SELECT adjunto_id FROM final_capturas WHERE final_id = ?').pluck().get(finalId) as number | undefined;
+	if (!adjunto) throw new ErrorDeNegocio('Ese final no tiene captura.', 404);
+	return adjunto;
 }
 
 export function guardarFinal(

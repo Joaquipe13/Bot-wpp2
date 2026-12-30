@@ -1,4 +1,4 @@
-import { Biblioteca } from '@top/core';
+import { Biblioteca, pasarAdjuntosADrive } from '@top/core';
 import path from 'path';
 import { db } from './db';
 import { CARPETA_DRIVE, DATOS, RAIZ } from './entorno';
@@ -26,5 +26,22 @@ export async function sincronizarDrive(): Promise<void> {
 		console.log(`✅ Drive sincronizado: ${archivos} archivos (${descargados} descargados, ${borrados} borrados, ${fallidos} con error)`);
 	} catch (error) {
 		console.error('❌ No se pudo sincronizar con Google Drive, sigo con los archivos locales:', error);
+	}
+}
+
+const MINUTO = 60_000;
+let proximoPase = 0;
+
+/** Se llama cada minuto. Si Drive falla, espera media hora: los archivos siguen en la base. */
+export async function pasarAdjuntos(): Promise<void> {
+	if (Date.now() < proximoPase) return;
+	proximoPase = Infinity; // uno a la vez
+	try {
+		const { subidos, borrados } = await pasarAdjuntosADrive(db, biblioteca);
+		if (subidos || borrados) console.log(`✅ Adjuntos en Drive: ${subidos} subidos, ${borrados} borrados`);
+		proximoPase = 0;
+	} catch (error) {
+		console.error('❌ No se pudieron pasar los adjuntos a Drive, pruebo de nuevo en media hora:', error);
+		proximoPase = Date.now() + 30 * MINUTO;
 	}
 }

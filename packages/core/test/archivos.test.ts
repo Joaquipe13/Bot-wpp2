@@ -4,7 +4,9 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { after, test } from 'node:test';
-import { abrirBase, Biblioteca, FOLDER_MIME, nombreParaComando, tipoDeImagen, type ArchivoDrive } from '../src';
+import {
+	abrirBase, adjuntar, Biblioteca, crearUsuario, FOLDER_MIME, leerAdjunto, nombreParaComando, pasarAdjuntosADrive, tipoDeImagen, type ArchivoDrive,
+} from '../src';
 
 const temporales: string[] = [];
 after(() => temporales.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
@@ -32,7 +34,10 @@ function preparar(conDrive = true) {
 			return nodos.filter((n) => n.padre === padre && (nombre === undefined || n.name === nombre));
 		},
 		descargar: async (id: string) => nodo(id).contenido,
-		subir: async (padre: string, name: string, _tipo: string, contenido: Buffer) => void crear(padre, name, contenido),
+		subir: async (padre: string, name: string, _tipo: string, contenido: Buffer) => {
+			if (estado.falla) throw new Error(estado.falla);
+			return crear(padre, name, contenido);
+		},
 		crearCarpeta: async (padre: string, name: string) => void crear(padre, name),
 		mover: async (id: string, name: string, _origen: string, padre: string) => void Object.assign(nodo(id), { name, padre }),
 		aPapelera: async (id: string) => void sacar(id),
@@ -180,4 +185,62 @@ test('nombres y tipos de imagen', () => {
 	assert.equal(tipoDeImagen(Buffer.from([0xff, 0xd8, 0xff, 0])).extension, 'jpg');
 	assert.throws(() => tipoDeImagen(Buffer.from('<svg onload=x>')), /no es una imagen/);
 	assert.throws(() => tipoDeImagen(Buffer.alloc(0)), /no es una imagen/);
+});
+
+test('adjuntos: pasan de la base a Drive, se leen de donde estén y se van con lo que probaban', async () => {
+	const { b, db, enDrive, estado, sacar } = preparar();
+	const ana = crearUsuario(db, { nombre: 'Ana', jid: 'a', rol: 'owner', estado: 'activo' });
+	const png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.from('uno')]);
+	const enBase = () => db.prepare('SELECT COUNT(*) FROM adjuntos WHERE contenido IS NOT NULL').pluck().get();
+	assert.throws(() => adjuntar(db, ana, { carpeta: 'finales', nombre: 'x', contenido: Buffer.from('<input name="replayid"> battle-log-data') }), /no es una imagen/);
+	assert.throws(() => adjuntar(db, ana, { carpeta: 'pokemon', nombre: 'x', contenido: Buffer.alloc(5 * 1024 * 1024 + 1) }), /muy pesado/);
+
+	db.exec("INSERT INTO pokemon_torneos (id, nombre, fecha, reglas, tercer_puesto) VALUES (1, 't', '2027-01-01', '', 0); INSERT INTO pokemon_combates (id, torneo_id, ronda, lugar) VALUES (1, 1, 1, 0)");
+	const probar = (contenido: Buffer) => {
+		const id = adjuntar(db, ana, { carpeta: 'pokemon', nombre: '2027 Ana vs Beto', contenido });
+		db.prepare('INSERT INTO pokemon_pruebas (combate_id, subida_por, adjunto_id) VALUES (1, ?, ?)').run(ana.id, id);
+		return id;
+	};
+	const foto = probar(png);
+	const repeticion = probar(Buffer.from('<!DOCTYPE html><input type="hidden" name="replayid" value="1" /><script class="battle-log-data">|move|</script>'));
+	assert.deepEqual((await leerAdjunto(db, b, foto)).contenido, png); // todavía en la base
+
+	estado.falla = 'invalid_grant';
+	await assert.rejects(pasarAdjuntosADrive(db, b));
+	assert.equal(enBase(), 2); // no se perdió nada
+	estado.falla = '';
+	assert.deepEqual(await pasarAdjuntosADrive(db, b), { subidos: 2, borrados: 0 });
+	assert.equal(enBase(), 0);
+	assert.deepEqual(enDrive(), [`2027 Ana vs Beto (${foto}).png`, `2027 Ana vs Beto (${repeticion}).html`, 'pokemon'].sort());
+	const { contenido, mimetype } = await leerAdjunto(db, b, foto);
+	assert.deepEqual([contenido, mimetype], [png, 'image/png']);
+	assert.equal((await leerAdjunto(db, b, repeticion)).mimetype, 'text/html');
+	assert.deepEqual(await pasarAdjuntosADrive(db, b), { subidos: 0, borrados: 0 });
+
+	// Si se cortó después de subirlo y antes de anotarlo, no queda dos veces.
+	db.prepare('UPDATE adjuntos SET contenido = ?, drive_id = NULL WHERE id = ?').run(png, foto);
+	await pasarAdjuntosADrive(db, b);
+	assert.equal(enDrive().length, 3);
+
+	// Uno que ya sacaron a mano de Drive no traba a los demás.
+	db.exec('DELETE FROM pokemon_torneos');
+	sacar(db.prepare('SELECT drive_id FROM adjuntos WHERE id = ?').pluck().get(foto) as string);
+	Object.assign(b.drive, { aPapelera: ((original) => async (id: string) => {
+		if (id === db.prepare('SELECT drive_id FROM adjuntos WHERE id = ?').pluck().get(foto)) throw new Error('Google Drive 404: File not found');
+		return original(id);
+	})(b.drive.aPapelera) });
+	assert.deepEqual(await pasarAdjuntosADrive(db, b), { subidos: 0, borrados: 2 });
+	assert.deepEqual([enDrive(), db.prepare('SELECT COUNT(*) FROM adjuntos').pluck().get()], [['pokemon'], 0]);
+	await assert.rejects(leerAdjunto(db, b, foto), /ya no existe/);
+});
+
+test('adjuntos sin Drive: quedan en la base', async () => {
+	const { b, db } = preparar(false);
+	const ana = crearUsuario(db, { nombre: 'Ana', jid: 'a', rol: 'owner', estado: 'activo' });
+	const png = Buffer.from('\x89PNG\r\n\x1a\n', 'latin1');
+	db.exec("INSERT INTO pokemon_torneos (id, nombre, fecha, reglas, tercer_puesto) VALUES (1, 't', '2027-01-01', '', 0); INSERT INTO pokemon_combates (id, torneo_id, ronda, lugar) VALUES (1, 1, 1, 0)");
+	const id = adjuntar(db, ana, { carpeta: 'pokemon', nombre: 'x', contenido: png });
+	db.prepare('INSERT INTO pokemon_pruebas (combate_id, subida_por, adjunto_id) VALUES (1, ?, ?)').run(ana.id, id);
+	assert.deepEqual(await pasarAdjuntosADrive(db, b), { subidos: 0, borrados: 0 });
+	assert.deepEqual((await leerAdjunto(db, b, id)).contenido, png);
 });

@@ -12,7 +12,7 @@ El bot y la web son dos contenedores que usan la misma base SQLite (`data/data.d
 
 ## Dónde va cada cosa
 
-- **Reglas:** en `packages/core/src`, por tema: `personas`, `facultad`, `top`, `juntadas`, `whatsapp`, `ia` y `archivos`. El bot y la web solo reciben, llaman a una función de `core` y muestran.
+- **Reglas:** en `packages/core/src`, por tema: `personas`, `facultad`, `top`, `juntadas`, `whatsapp`, `ia`, `archivos` y `eventos`. El bot y la web solo reciben, llaman a una función de `core` y muestran.
 - **Cambios en la base:** agregar una migración al final de `packages/core/src/base/migraciones.ts`. Nunca editar una ya desplegada.
 - **Permisos:** cada uno es una acción sobre una pantalla (`web:usuarios.banear`) o sobre un comando (`chat:guardar.audio`). Los que existen se declaran en `CATALOGO`, en `packages/core/src/personas/permisos.ts`. En la web son siempre `ver`, `crear`, `editar` y `borrar`, más alguno suelto (`banear`, `sincaptura`). Cuando lo propio y lo ajeno se controlan aparte son dos recursos: `misfinales` y `finales`. Los pide cada endpoint con `endpoint('web:usuarios.ver', ...)`, o con una lista si alcanza con uno, y cada comando en su declaración. Qué rol tiene cada uno está en la base (`roles`, `permisos` y `rol_permisos`) y se elige en la web. Una persona puede tener varios roles (`usuario_roles`).
 - **Permiso nuevo:** agregarlo a `CATALOGO` con los roles que lo tienen de entrada (`para`). Aparece solo en la base y en la pantalla, sin tocar lo ya elegido. Con `en` se dice adentro de qué otra pantalla está, y también pide poder verla. Los roles creados por el owner arrancan sin él. Para sacar uno, quitarlo de ahí y borrarlo de la tabla `permisos` con una migración.
@@ -20,6 +20,8 @@ El bot y la web son dos contenedores que usan la misma base SQLite (`data/data.d
 - **Mandar mensajes:** siempre con `Emisor` (`apps/bot/src/whatsapp/emisor.ts`), que cuida los límites. Nunca escribir por privado a quien no escribió antes.
 - **Avisos desde la web:** la web no le habla al bot. Deja el aviso en la tabla `avisos` y él lo manda cuando el riesgo está en verde.
 - **Asistencia:** `packages/core/src/facultad/asistencia.ts`. En la base está solo lo que se marcó (`asistencias`). Las clases de cada día salen del horario, que guarda una versión por cada cambio, y lo que nadie marcó a tiempo se calcula como falta al leer. Para una estadística nueva, partir de `registroDeAsistencia`.
+- **Archivos que sube la gente:** con `adjuntar` (`packages/core/src/archivos/adjuntos.ts`), en la misma transacción que guarda su id en la tabla de lo que prueban. El bot los pasa a Drive y borra los que ninguna tabla nombra: una tabla nueva hay que sumarla a `SUELTOS`. Se muestran con `enviarAdjunto`.
+- **Awards, FIM y Pokémon:** `packages/core/src/eventos`, uno por archivo. Lo que cada uno tiene para hacer sale en el inicio desde `pendientes.ts`.
 - **Inteligencia artificial:** `packages/core/src/ia`. `consultar.ts` es lo único que habla con los proveedores, `datos.ts` arma lo que se les cuenta y `locutor.ts` tiene el personaje y las instrucciones. Las claves se cargan en la web y están en la base (`ia_modelos`), no en `.env`. Nunca se muestran ni se registran en los logs. Para sumar un proveedor: `PROVEEDORES`, `LLAMAR` y una migración que lo acepte en la tabla.
 - **Opciones de configuración:** `packages/core/src/base/config.ts`. La pantalla se arma sola a partir de ahí.
 

@@ -2,7 +2,7 @@ import assert from 'assert/strict';
 import { test } from 'node:test';
 import {
 	abrirBase, asignarTopero, borrarFinal, borrarTop, buscarFinal, buscarUsuario, crearEvento, crearTopero, crearUsuario, editarFinal, finalesDelAnio, guardarFinal, guardarTop,
-	guardarPermisos, leerCaptura, listarMaterias, resultadoDeFinales, tablasAntipala, ultimosTops,
+	guardarPermisos, capturaDelFinal, listarMaterias, resultadoDeFinales, tablasAntipala, ultimosTops,
 } from '../src';
 
 const HOY = '2027-03-24';
@@ -110,21 +110,23 @@ test('un final propio necesita la captura del Sysacad, salvo con permiso', () =>
 
 	assert.throws(() => cargar(ana, m1), /Falta la captura del Sysacad/);
 	assert.throws(() => cargar(ana, m1, Buffer.from('<svg onload=alert(1)>')), /no es una imagen/);
-	assert.throws(() => cargar(ana, m1, png('x'.repeat(5 * 1024 * 1024))), /muy pesada/);
+	assert.throws(() => cargar(ana, m1, png('x'.repeat(5 * 1024 * 1024))), /muy pesado/);
 	assert.deepEqual([finalesDelAnio(db, 2027, HOY).length, capturas()], [0, 0]); // no quedó nada a medias
 	cargar(ana, m1, png('uno'));
 	cargar(beto, m1); // el de otro no la pide
 	const [mio, ajeno] = finalesDelAnio(db, 2027, HOY);
 	assert.deepEqual([mio!.tieneCaptura, ajeno!.tieneCaptura], [true, false]);
-	assert.deepEqual(leerCaptura(db, mio!.id), { imagen: png('uno'), mimetype: 'image/png' });
-	assert.throws(() => leerCaptura(db, ajeno!.id), /no tiene captura/);
+	const imagen = () => db.prepare('SELECT contenido FROM adjuntos WHERE id = ?').pluck().get(capturaDelFinal(db, mio!.id));
+	assert.deepEqual(imagen(), png('uno'));
+	assert.equal(db.prepare('SELECT nombre FROM adjuntos').pluck().get(), `2027-03-18 ${mio!.nombre} - ${mio!.materia}`);
+	assert.throws(() => capturaDelFinal(db, ajeno!.id), /no tiene captura/);
 
 	// Al corregirlo queda la que tenía, salvo que se mande otra. Uno viejo sin captura la pide.
 	const editar = (final: number, captura?: Buffer) => editarFinal(db, yo(), final, { materiaId: m1, nota: 9, fecha: '2027-03-18', captura }, HOY);
 	editar(mio!.id);
-	assert.deepEqual(leerCaptura(db, mio!.id).imagen, png('uno'));
+	assert.deepEqual(imagen(), png('uno'));
 	editar(mio!.id, png('dos'));
-	assert.deepEqual([leerCaptura(db, mio!.id).imagen, capturas()], [png('dos'), 1]);
+	assert.deepEqual([imagen(), capturas()], [png('dos'), 1]);
 	guardarFinal(db, admin, { toperoId: ana, materiaId: m2, nota: 4, fecha: '2027-03-17' }, HOY);
 	const viejo = finalesDelAnio(db, 2027, HOY).find((f) => f.materiaId === m2)!;
 	const corregir = () => editarFinal(db, yo(), viejo.id, { materiaId: m2, nota: 5, fecha: '2027-03-17' }, HOY);

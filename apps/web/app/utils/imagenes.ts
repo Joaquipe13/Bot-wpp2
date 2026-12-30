@@ -19,3 +19,10 @@ export async function achicarImagen(archivo: Blob): Promise<string> {
 	imagen.close();
 	return lienzo.toDataURL('image/jpeg', 0.85).split(',')[1]!;
 }
+
+/** Cualquier otro archivo, tal cual. */
+export async function enBase64(archivo: Blob): Promise<string> {
+	let texto = '';
+	for (const byte of new Uint8Array(await archivo.arrayBuffer())) texto += String.fromCharCode(byte);
+	return btoa(texto);
+}

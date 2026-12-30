@@ -6,7 +6,7 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc",
-    "test": "node -r ts-node/register --test test/calcularTop.test.ts test/usuarios.test.ts test/horarios.test.ts test/sesiones.test.ts test/archivos.test.ts test/sugerencias.test.ts test/top.test.ts test/roles.test.ts test/materias.test.ts test/cargas.test.ts test/juntadas.test.ts test/whatsapp.test.ts test/migraciones.test.ts test/ia.test.ts test/asistencia.test.ts",
+    "test": "node -r ts-node/register --test test/calcularTop.test.ts test/usuarios.test.ts test/horarios.test.ts test/sesiones.test.ts test/archivos.test.ts test/sugerencias.test.ts test/top.test.ts test/roles.test.ts test/materias.test.ts test/cargas.test.ts test/juntadas.test.ts test/whatsapp.test.ts test/migraciones.test.ts test/ia.test.ts test/asistencia.test.ts test/awards.test.ts test/fim.test.ts test/pokemon.test.ts",
     "dev:login": "node -r ts-node/register scripts/devLogin.ts"
   },
   "dependencies": {

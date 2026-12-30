@@ -1,4 +1,5 @@
-import { anotarEstado, anotarRiesgo, armarAviso, limpiarRegistro, marcarAviso, proximoAviso, type Nivel } from '@top/core';
+import { anotarEstado, anotarRiesgo, armarAviso, cerrarAwards, limpiarRegistro, marcarAviso, proximoAviso, type Nivel } from '@top/core';
+import { pasarAdjuntos } from '../biblioteca';
 import { db } from '../db';
 import { WEB } from '../entorno';
 import type { Conexion } from './conexion';
@@ -7,7 +8,7 @@ import type { Emisor } from './emisor';
 const MINUTO = 60_000;
 const HORA = 60 * MINUTO;
 
-/** Lo que el bot hace solo: señal de vida, medir el riesgo y mandar los avisos que dejó la web. */
+/** Lo que el bot hace solo: señal de vida, medir el riesgo, mandar los avisos que dejó la web, pasar los adjuntos a Drive y cerrar votaciones. */
 export function vigilar(conexion: Conexion, emisor: Emisor): void {
 	let nivel: Nivel = 'verde';
 	const minuto = () => {
@@ -31,6 +32,8 @@ export function vigilar(conexion: Conexion, emisor: Emisor): void {
 	limpiarRegistro(db);
 	cada(MINUTO, minuto);
 	cada(MINUTO / 2, () => mandarAviso(conexion, emisor));
+	cada(MINUTO, pasarAdjuntos);
+	cada(MINUTO, () => cerrarAwards(db));
 	cada(6 * HORA, () => conexion.revisarLimites());
 	cada(24 * HORA, () => limpiarRegistro(db));
 }
