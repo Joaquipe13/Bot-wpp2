@@ -2,6 +2,15 @@
 
 Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 
+## 29 de diciembre de 2026: asistencia
+
+- **Qué se guarda.** Una fila por clase marcada: quién, qué día, qué materia, a qué hora, si fue, faltó o se suspendió, y quién la cargó. De antes no hay datos: solo están los puestos de cada top.
+- **Lo que nadie marcó no se guarda.** Pasado el plazo cuenta como falta, pero se calcula al leer. Así, un paro cargado después saca esas faltas solo.
+- **Se distingue la falta marcada de la que no se cargó.** La columna "Sin marcar" muestra cuántas son.
+- **Correcciones.** Quien tiene "Faltas de todos: editar" corrige la de cualquiera, sin plazo. Desde ahí el dueño no la puede cambiar.
+- **Actualización de la base (versión 20).** Tablas `asistencias` y `asistencia_pruebas`.
+- **Velocidad.** Las consultas que se repiten por cada persona y día se preparan una sola vez: un cuatrimestre pasó de 240 a 60 ms.
+
 ## 29 de diciembre de 2026: relatos y preguntas con inteligencia artificial
 
 - **Qué hace.** Relata cada top que se carga en el chat y contesta las preguntas que empiezan con la barra. Sin ninguna clave cargada, el bot hace lo mismo que antes.

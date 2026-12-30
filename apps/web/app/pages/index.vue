@@ -27,6 +27,11 @@ const resolver = computed(() => {
 			<NuxtLink :to="{ path: '/horario', query: { anio: data.cursada.faltaHorario } }">cargar tu horario</NuxtLink>.
 		</p>
 
+		<p v-if="data.cursada?.sinMarcar.length" class="recuadro">
+			Te falta marcar a qué clases fuiste {{ data.cursada.sinMarcar.map((f) => (f === data!.fecha ? 'hoy' : 'ayer')).join(' y ') }}.
+			<NuxtLink to="/horario/asistencia">Marcar</NuxtLink>
+		</p>
+
 		<template v-if="puede('web:juntadas.ver')">
 			<h2>{{ data.juntadas.length > 1 ? 'Próximas juntadas' : 'Próxima juntada' }}</h2>
 			<div v-if="data.juntadas.length" class="tarjetas"><JuntadasTarjeta v-for="j in data.juntadas" :key="j.id" :juntada="j" @cambio="refresh()" /></div>

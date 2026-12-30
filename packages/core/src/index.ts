@@ -8,6 +8,7 @@ export * from './base/errores';
 export * from './base/fechas';
 export * from './base/limite';
 export * from './base/texto';
+export * from './facultad/asistencia';
 export * from './facultad/calendario';
 export * from './facultad/horarios';
 export * from './facultad/materias';

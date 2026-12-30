@@ -33,8 +33,8 @@ export function exigirFinal(db: Db, usuario: Usuario, accion: SobreAlgo, toperoI
 	if (toperoId !== usuario.topero?.id) throw new ErrorDeNegocio('Solo podés cargar o cambiar tus finales.', 403);
 }
 
-/** Los datos de un final, con la captura en base64 adentro del JSON. */
-export async function leerFinal<T extends z.ZodRawShape>(event: H3Event, datos: T) {
+/** Los datos de un pedido que puede traer una imagen, en base64 adentro del JSON. */
+export async function leerConCaptura<T extends z.ZodRawShape>(event: H3Event, datos: T) {
 	// En base64 ocupa un tercio más. Se mira antes de leer el cuerpo.
 	const maximo = MAXIMO_CAPTURA * 1.4;
 	if (Number(getHeader(event, 'content-length') ?? Infinity) > maximo) throw new ErrorDeNegocio('La captura es muy pesada (máximo 5 MB).', 413);

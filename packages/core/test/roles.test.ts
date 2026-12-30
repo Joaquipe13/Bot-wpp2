@@ -19,7 +19,8 @@ test('permisos por defecto de cada rol', () => {
 	assert.ok(PERMISOS.every((p) => puede(db, owner, p.clave)));
 	assert.deepEqual(permisosWeb(db, miembro), [
 		'web:top.ver', 'web:misfinales.ver', 'web:misfinales.crear', 'web:misfinales.editar', 'web:misfinales.borrar', 'web:finales.ver', 'web:campeones.ver',
-		'web:horario.ver', 'web:horario.crear', 'web:horario.editar', 'web:horario.borrar', 'web:horarios.ver', 'web:calendario.ver',
+		'web:horario.ver', 'web:horario.crear', 'web:horario.editar', 'web:horario.borrar', 'web:horarios.ver',
+		'web:asistencia.ver', 'web:asistencia.editar', 'web:asistencias.ver', 'web:calendario.ver',
 		'web:juntadas.ver', 'web:juntadas.crear', 'web:juntadas.editar', 'web:juntadas.borrar', 'web:juntadas.responder', 'web:juntadas.avisar',
 		'web:sugerencias.ver', 'web:sugerencias.crear',
 	]);

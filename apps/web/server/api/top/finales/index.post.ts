@@ -9,7 +9,7 @@ const DATOS = {
 };
 
 export default endpoint(PERMISOS_FINAL.crear, async (event, { db, usuario }) => {
-	const datos = await leerFinal(event, DATOS);
+	const datos = await leerConCaptura(event, DATOS);
 	exigirFinal(db, usuario, 'crear', datos.toperoId);
 	guardarFinal(db, usuario, datos, fechaDe(new Date()));
 	return { ok: true };

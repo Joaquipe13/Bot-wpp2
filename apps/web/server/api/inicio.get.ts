@@ -1,5 +1,5 @@
 import {
-	calcularRiesgo, cicloACargar, clasesDelDia, estaVivo, fechaDe, leerEstado, listarSugerencias, listarUsuarios, motivoSinTop, proximasJuntadas, puede,
+	calcularRiesgo, cicloACargar, clasesDelDia, diasSinCargar, estaVivo, fechaDe, leerEstado, listarSugerencias, listarUsuarios, motivoSinTop, proximasJuntadas, puede,
 	tablaDelTorneo, torneoActual, toperosConHorario, type PermisoWeb,
 } from '@top/core';
 
@@ -17,6 +17,8 @@ export default endpoint('sesion', (_event, { db, usuario }) => {
 			/** Año cuyo horario todavía no cargó, y sin eso no participa. */
 			faltaHorario: falta ? ciclo : null,
 			clases: clasesDelDia(db, yo!.id, fecha),
+			/** Días que todavía puede cargar y le falta marcar alguna clase. */
+			sinMarcar: puedo('web:asistencia.editar') ? diasSinCargar(db, yo!.id, new Date()) : [],
 		};
 	};
 	const puesto = () => {

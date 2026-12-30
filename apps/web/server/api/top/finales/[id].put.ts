@@ -6,7 +6,7 @@ const DATOS = { materiaId: z.number().int().positive().nullable(), nota: z.numbe
 
 export default endpoint(PERMISOS_FINAL.editar, async (event, { db, usuario }) => {
 	const id = idPedido(event);
-	const datos = await leerFinal(event, DATOS);
+	const datos = await leerConCaptura(event, DATOS);
 	exigirFinal(db, usuario, 'editar', buscarFinal(db, id).toperoId);
 	editarFinal(db, usuario, id, datos, fechaDe(new Date()));
 	return { ok: true };

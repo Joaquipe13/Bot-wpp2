@@ -1,4 +1,4 @@
-import { auditar, type Db } from '../base/db';
+import { auditar, preparar, type Db } from '../base/db';
 import { exigirFecha, inicioDelCiclo, type Fecha } from '../base/fechas';
 import { ErrorDeNegocio } from '../base/errores';
 import type { Usuario } from '../personas/usuarios';
@@ -55,8 +55,7 @@ export function borrarEvento(db: Db, actor: Usuario, id: number): void {
 
 /** Los del ciclo lectivo, en orden. */
 export function cuatrimestresDe(db: Db, anio: number): Array<Pick<Evento, 'desde' | 'hasta'>> {
-	return db
-		.prepare("SELECT desde, hasta FROM calendario WHERE tipo = 'cuatrimestre' AND desde >= ? AND desde < ? ORDER BY desde")
+	return preparar(db, "SELECT desde, hasta FROM calendario WHERE tipo = 'cuatrimestre' AND desde >= ? AND desde < ? ORDER BY desde")
 		.all(inicioDelCiclo(anio), inicioDelCiclo(anio + 1)) as Array<Pick<Evento, 'desde' | 'hasta'>>;
 }
 
@@ -68,8 +67,7 @@ export function inicioDelSegundo(db: Db, anio: number): Fecha {
 /** Por qué ese día no hay top, o null si es un día normal de cursada. */
 export function motivoSinTop(db: Db, fecha: Fecha): { tipo: TipoEvento | 'fuera-de-cursada'; descripcion: string } | null {
 	exigirFecha(fecha);
-	const eventos = db
-		.prepare('SELECT tipo, descripcion FROM calendario WHERE desde <= @fecha AND hasta >= @fecha ORDER BY id')
+	const eventos = preparar(db, 'SELECT tipo, descripcion FROM calendario WHERE desde <= @fecha AND hasta >= @fecha ORDER BY id')
 		.all({ fecha }) as Array<Pick<Evento, 'tipo' | 'descripcion'>>;
 	const corte = eventos.find((e) => e.tipo !== 'cuatrimestre');
 	if (corte) return corte;

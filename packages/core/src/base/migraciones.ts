@@ -431,4 +431,23 @@ export const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 	DROP TABLE ia_modelos;
 	ALTER TABLE ia_modelos_nueva RENAME TO ia_modelos;
 	`,
+	// 20: a qué clases fue cada uno, y las pruebas de las que se suspendieron.
+	`
+	CREATE TABLE asistencias (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		topero_id INTEGER NOT NULL REFERENCES toperos(id),
+		fecha TEXT NOT NULL,
+		-- Con la fecha dice qué clase es. No apunta a clases(id): cada cambio de horario las crea de nuevo.
+		inicio TEXT NOT NULL,
+		materia_id INTEGER NOT NULL REFERENCES materias(id),
+		estado TEXT NOT NULL CHECK (estado IN ('asistida', 'faltada', 'suspendida')),
+		cargada_por INTEGER NOT NULL REFERENCES usuarios(id),
+		cargada_en TEXT NOT NULL DEFAULT (datetime('now')),
+		UNIQUE (topero_id, fecha, inicio)
+	);
+	CREATE TABLE asistencia_pruebas (
+		asistencia_id INTEGER PRIMARY KEY REFERENCES asistencias(id) ON DELETE CASCADE,
+		imagen BLOB NOT NULL
+	);
+	`,
 ];

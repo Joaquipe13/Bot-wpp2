@@ -3,7 +3,7 @@
  * mensajes, solo reciben la asistencia del día y devuelven los puestos.
  */
 
-export type EstadoClase = 'asistida' | 'faltada' | 'suspendida';
+import type { EstadoClase } from '../facultad/asistencia';
 
 export interface ClaseDelDia {
 	horas: number;

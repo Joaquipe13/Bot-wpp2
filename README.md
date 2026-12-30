@@ -19,6 +19,7 @@ El bot y la web son dos contenedores que usan la misma base SQLite (`data/data.d
 - **Comando nuevo:** agregarlo en `apps/bot/src/comandos/`, con su permiso, su ayuda y lo que hace. Devuelve la respuesta; no la manda. `/help` lo muestra solo.
 - **Mandar mensajes:** siempre con `Emisor` (`apps/bot/src/whatsapp/emisor.ts`), que cuida los límites. Nunca escribir por privado a quien no escribió antes.
 - **Avisos desde la web:** la web no le habla al bot. Deja el aviso en la tabla `avisos` y él lo manda cuando el riesgo está en verde.
+- **Asistencia:** `packages/core/src/facultad/asistencia.ts`. En la base está solo lo que se marcó (`asistencias`). Las clases de cada día salen del horario, que guarda una versión por cada cambio, y lo que nadie marcó a tiempo se calcula como falta al leer. Para una estadística nueva, partir de `registroDeAsistencia`.
 - **Inteligencia artificial:** `packages/core/src/ia`. `consultar.ts` es lo único que habla con los proveedores, `datos.ts` arma lo que se les cuenta y `locutor.ts` tiene el personaje y las instrucciones. Las claves se cargan en la web y están en la base (`ia_modelos`), no en `.env`. Nunca se muestran ni se registran en los logs. Para sumar un proveedor: `PROVEEDORES`, `LLAMAR` y una migración que lo acepte en la tabla.
 - **Opciones de configuración:** `packages/core/src/base/config.ts`. La pantalla se arma sola a partir de ahí.
 

@@ -79,6 +79,12 @@ export const CATALOGO = {
 			acciones: { ver: ver(MIEMBROS), crear: crear(MIEMBROS), editar: editar(MIEMBROS, 'También dejar materias'), borrar: borrar(MIEMBROS) },
 		},
 		horarios: { titulo: 'Horarios de los demás', en: 'horario', acciones: { ver: ver(MIEMBROS) } },
+		asistencia: { titulo: 'Asistencia propia', en: 'horario', acciones: { ver: ver(MIEMBROS), editar: editar(MIEMBROS, 'Marcar a qué clases fue') } },
+		asistencias: {
+			titulo: 'Faltas de todos',
+			en: 'horario',
+			acciones: { ver: ver(MIEMBROS, 'Con las pruebas de las clases suspendidas'), editar: editar(ADMINS, 'Corregir la de cualquiera, también fuera de plazo') },
+		},
 		calendario: {
 			titulo: 'Calendario',
 			acciones: { ver: ver(TODOS), crear: crear(ADMINS, 'Cuatrimestres, feriados, paros y mesas'), borrar: borrar(ADMINS) },

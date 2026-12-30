@@ -34,6 +34,17 @@ export function abrirBase(ruta: string): Db {
 	return db;
 }
 
+const preparadas = new WeakMap<Db, Map<string, Database.Statement>>();
+
+/** Como db.prepare, pero la prepara una sola vez. Para las que se repiten cientos de veces en un mismo pedido. */
+export function preparar(db: Db, sql: string): Database.Statement {
+	const suyas = preparadas.get(db) ?? new Map<string, Database.Statement>();
+	preparadas.set(db, suyas);
+	const lista = suyas.get(sql) ?? db.prepare(sql);
+	suyas.set(sql, lista);
+	return lista;
+}
+
 export function auditar(db: Db, usuarioId: number | null, accion: string, detalle: unknown): void {
 	db.prepare('INSERT INTO auditoria (usuario_id, accion, detalle) VALUES (?, ?, ?)').run(
 		usuarioId,

@@ -1,6 +1,6 @@
 import { cuatrimestresDe, inicioDelSegundo } from './calendario';
 import { leerConfig, leerModulos } from '../base/config';
-import { auditar, type Db } from '../base/db';
+import { auditar, preparar, type Db } from '../base/db';
 import { cicloDe, diaDeSemana, exigirFecha, fechaDe, inicioDelCiclo, sumarDias, type Fecha } from '../base/fechas';
 import { PERIODOS, type Periodo } from './materias';
 import { ErrorDeNegocio } from '../base/errores';
@@ -48,20 +48,19 @@ export function cuatrimestreDe(db: Db, fecha: Fecha): Cuatrimestre {
  * antes de `fecha`. Sin cuatrimestre, las de todo el año.
  */
 function leerClases(db: Db, toperoId: number, version: Fecha, cuatrimestre: Cuatrimestre | null, fecha: Fecha): ClaseGuardada[] {
-	return db
-		.prepare(
-			`SELECT c.id, c.materia_id AS materiaId, m.nombre AS materia, c.dia, c.inicio, c.modulos, c.periodo, d.fecha AS dejadaEl
-			FROM clases c
-			JOIN horarios h ON h.id = c.horario_id
-			JOIN materias m ON m.id = c.materia_id
-			LEFT JOIN materias_dejadas d
-				ON d.topero_id = h.topero_id AND d.materia_id = c.materia_id AND d.fecha >= h.desde
-			WHERE h.id = (SELECT id FROM horarios WHERE topero_id = @toperoId AND desde BETWEEN @inicio AND @version ORDER BY desde DESC LIMIT 1)
-				AND (d.fecha IS NULL OR d.fecha >= @fecha)
-				AND (@cuatrimestre IS NULL OR c.periodo IN ('anual', @cuatrimestre))
-			ORDER BY c.dia, c.inicio`
-		)
-		.all({ toperoId, version, fecha, cuatrimestre, inicio: inicioDelCiclo(cicloDe(version)) }) as ClaseGuardada[];
+	return preparar(
+		db,
+		`SELECT c.id, c.materia_id AS materiaId, m.nombre AS materia, c.dia, c.inicio, c.modulos, c.periodo, d.fecha AS dejadaEl
+		FROM clases c
+		JOIN horarios h ON h.id = c.horario_id
+		JOIN materias m ON m.id = c.materia_id
+		LEFT JOIN materias_dejadas d
+			ON d.topero_id = h.topero_id AND d.materia_id = c.materia_id AND d.fecha >= h.desde
+		WHERE h.id = (SELECT id FROM horarios WHERE topero_id = @toperoId AND desde BETWEEN @inicio AND @version ORDER BY desde DESC LIMIT 1)
+			AND (d.fecha IS NULL OR d.fecha >= @fecha)
+			AND (@cuatrimestre IS NULL OR c.periodo IN ('anual', @cuatrimestre))
+		ORDER BY c.dia, c.inicio`
+	).all({ toperoId, version, fecha, cuatrimestre, inicio: inicioDelCiclo(cicloDe(version)) }) as ClaseGuardada[];
 }
 
 /** Las clases de la semana según el horario que valía ese día, sin las materias ya dejadas. */

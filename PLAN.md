@@ -55,11 +55,13 @@ El bot escribe dentro de límites y mide el riesgo de baneo. Las invitaciones va
 - El bot usa la primera. Si llegó a su límite, falla o tarda más de 15 segundos, pasa a la que sigue, y la que falló queda para el final por 10 minutos. Sin claves, todo funciona como antes.
 - Falta probarlo con claves de verdad.
 
-## 3. Asistencia
+## 3. Asistencia (hecho)
 
 - Cada uno entra con su usuario y ve sus clases del día, armadas con su horario y el calendario.
-- Marca cada clase como asistida, faltada o suspendida. En las suspendidas puede adjuntar una prueba y un admin puede anularlas.
+- Marca cada clase como asistida, faltada o suspendida. En las suspendidas puede adjuntar una prueba. Un admin puede corregir la de cualquiera, también fuera de plazo, y su dueño ya no la cambia.
 - Se puede cargar hasta las 20:00 del día siguiente. Quien no cargó, faltó a todas.
+- La pestaña Faltas muestra las de todos por persona, por materia y por día de la semana.
+- Falta la etapa 5 para que el top se arme solo. Mientras tanto se sigue cargando a mano.
 
 ## 4. Avisos por mail
 
