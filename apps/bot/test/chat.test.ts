@@ -207,6 +207,7 @@ test('IA: relata el top que se carga y contesta las preguntas, y sin claves no c
 	assert.equal(await decir('901', pregunta), 'Hola');
 	assert.match(await decir('901', pregunta), /Ya te contesté 4 preguntas/);
 	assert.equal(await decir('903', pregunta), 'Hola', 'el límite es de cada uno');
+	assert.equal(await decir('903', '/que onda'), 'Hola', 'corta, pero no es un comando');
 	db.prepare("INSERT INTO configuracion VALUES ('iaPreguntas', 'false'), ('iaRelato', 'false')").run();
 	assert.match(await decir('903', pregunta), /❌ .*che/);
 	await cargarDeNuevo();
@@ -215,6 +216,6 @@ test('IA: relata el top que se carga y contesta las preguntas, y sin claves no c
 	const miembro = listarRoles(db).find((r) => r.clave === 'miembro')!;
 	guardarPermisos(db, owner, miembro.id, miembro.permisos.filter((p) => p !== 'chat:pregunta.usar'));
 	assert.match(await decir('903', pregunta), /❌ .*che/);
-	assert.equal(listarModelos(db)[0]!.bien, 7);
+	assert.equal(listarModelos(db)[0]!.bien, 8);
 	borrarModelo(db, owner, id);
 });

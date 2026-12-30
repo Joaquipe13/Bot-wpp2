@@ -172,11 +172,12 @@ test('las preguntas llevan los datos que esa persona puede ver, y nunca su núme
 	const { db, agregar } = jugar();
 	agregar('groq');
 	const pedidos = simular(t, chat('Viene ganando Ana'), chat('NO_ENTIENDO'), chat('Hola'));
-	const base = { texto: '¿quién gana?', nombre: 'Beto', quien: '5491100000000', citado: '', comandos: '/top — el ranking', ve: { top: true, finales: true } };
+	const base = { texto: '¿quién gana?', nombre: 'Beto', quien: '5491100000000', citado: '', comandos: '/top — el ranking', ve: { top: true, finales: true }, hora: '15:20' };
 	assert.equal(await contestar(db, base, HOY), 'Viene ganando Ana');
 	assert.equal(await contestar(db, { ...base, ve: { top: true, finales: false } }, HOY), 'no-entiende');
 	await contestar(db, { ...base, citado: 'x'.repeat(900), ve: { top: false, finales: false } }, HOY);
 	const [todo, sinFinales, nada] = pedidos.map((p) => p.cuerpo.messages[1].content as string) as [string, string, string];
+	assert.ok(todo.startsWith('Ahora es viernes 2 de abril de 2027, 15:20.'));
 	assert.ok(/1\. Ana: 30 puntos/.test(todo) && /Beto: rindió 1 y aprobó 1/.test(todo) && /\/top — el ranking/.test(todo) && /<pregunta de="Beto">\n¿quién gana\?/.test(todo) && !/responde>/.test(todo));
 	assert.ok(/1\. Ana/.test(sinFinales) && !/rindió/.test(sinFinales));
 	assert.ok(!/Ana/.test(nada) && /no tiene permiso/.test(nada) && /x{500}\n/.test(nada) && !/x{501}/.test(nada));

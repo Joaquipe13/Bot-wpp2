@@ -6,13 +6,16 @@ import { textoDe } from './whatsapp/mensaje';
 
 /** Cuándo usa el bot la inteligencia artificial. Qué dice y con qué datos está en packages/core/src/ia. */
 
-/** Con menos letras suele ser un comando mal escrito, y ya hay un mensaje para eso. */
-const MINIMO_DE_LETRAS = 10;
+/** Una sola palabra corta suele ser un comando mal escrito, y ya hay un mensaje para eso. */
+const parecePregunta = (texto: string): boolean => {
+	const palabras = texto.match(/\p{L}+/gu) ?? [];
+	return palabras.length > 1 || palabras.join('').length > 10 || (palabras.length === 1 && texto.includes('?'));
+};
 
 /** Si a esa persona se le contestan preguntas. */
 export const contestaPreguntas = (pedido: Pedido): boolean => pedido.puede('chat:pregunta.usar') && leerConfig(db).iaPreguntas && hayIa(db);
 
-export const esPregunta = (pedido: Pedido): boolean => pedido.datos.texto.replace(/\P{L}/gu, '').length > MINIMO_DE_LETRAS && contestaPreguntas(pedido);
+export const esPregunta = (pedido: Pedido): boolean => parecePregunta(pedido.datos.texto) && contestaPreguntas(pedido);
 
 /** WhatsApp escribe las menciones con el número: a la IA le llega el nombre. */
 const sinNumeros = (texto: string): string =>
@@ -28,6 +31,7 @@ export async function responderPregunta(pedido: Pedido, comandos: string): Promi
 	if (!(usuario && esOwner(usuario)) && respuestasDeIa(db, jid) >= iaPorPersona) {
 		return `Ya te contesté ${iaPorPersona} preguntas en un día. Mañana seguimos.`;
 	}
+	const ahora = new Date();
 	const respuesta = await contestar(
 		db,
 		{
@@ -37,8 +41,9 @@ export async function responderPregunta(pedido: Pedido, comandos: string): Promi
 			citado: citado ? sinNumeros(textoDe({ message: citado.mensaje })) : '',
 			comandos,
 			ve: { top: pedido.puede('chat:top.usar'), finales: !!usuario && puede(db, usuario, 'web:finales.ver') },
+			hora: ahora.toTimeString().slice(0, 5),
 		},
-		fechaDe(new Date())
+		fechaDe(ahora)
 	);
 	if (respuesta === 'no-entiende') return null;
 	return respuesta ?? 'Ahora no te puedo contestar. Probá de nuevo en un rato.';

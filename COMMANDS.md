@@ -450,7 +450,7 @@ El conteo incluye cualquier `/comando` real que se haya ejecutado (incluido `/he
 
 ## `/[una pregunta]`
 
-Todo lo que empieza con `/`, no es un comando ni el nombre de un topero y tiene más de 10 letras lo contesta el bot con inteligencia artificial.
+Todo lo que empieza con `/` y no es un comando ni el nombre de un topero lo contesta el bot con inteligencia artificial, y con humor. Una sola palabra corta y sin signo de pregunta se toma como un comando mal escrito.
 
 ```
 /¿quién viene mejor en los últimos tops?
@@ -460,7 +460,7 @@ Todo lo que empieza con `/`, no es un comando ni el nombre de un topero y tiene 
 
 - **Si es sobre el top,** contesta con los datos del momento: la tabla, la tendencia, los últimos tops y los campeones.
 - **Si parece un comando mal escrito,** dice cuál es.
-- **Si es sobre otra cosa,** contesta igual. No tiene internet, así que no sabe las noticias.
+- **Si es sobre otra cosa,** contesta con un chiste sobre lo que preguntaste. No busca en internet: los precios, los resultados y el clima que diga son en joda.
 - **Si no se entiende,** responde que ese comando no existe, como siempre.
 
 Si respondés a un mensaje, también lo lee. Cada persona tiene 10 preguntas en 24 horas; el número se cambia en la configuración de la web. No recuerda lo que se habló antes.
