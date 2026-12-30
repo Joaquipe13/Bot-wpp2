@@ -450,7 +450,7 @@ El conteo incluye cualquier `/comando` real que se haya ejecutado (incluido `/he
 
 ## `/[una pregunta]`
 
-Todo lo que empieza con `/`, no es un comando ni el nombre de un topero y tiene más de 10 letras se lo contesta el relator, un personaje hecho con inteligencia artificial.
+Todo lo que empieza con `/`, no es un comando ni el nombre de un topero y tiene más de 10 letras lo contesta el bot con inteligencia artificial.
 
 ```
 /¿quién viene mejor en los últimos tops?

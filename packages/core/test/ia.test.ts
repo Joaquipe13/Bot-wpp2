@@ -157,7 +157,7 @@ test('el relato lleva las rachas y la tendencia ya calculadas', async (t) => {
 		'Top del lunes 29 de marzo, del primero al último, con los puntos que suma cada uno:\nAna +3, Dani +2, Caro +1',
 		'Ana sale primero por 10.ª vez seguida.',
 		'Ana lleva 10 tops seguidos adentro.',
-		'Caro lleva 11 tops seguidos adentro.',
+		'Caro lleva 11 tops seguidos adentro, en cualquier puesto.',
 		'Dani vuelve después de 9 tops afuera.',
 		'Dani sube del puesto 5 al 3 en la tabla.',
 		'1. Ana: 30 puntos (10 veces en el top, 10 primero)',

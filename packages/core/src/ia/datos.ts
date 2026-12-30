@@ -53,7 +53,7 @@ function novedades(top: TopDelDia, tops: TopDelDia[], tabla: FilaAntipala[]): st
 		const racha = seguidos(tops, (t) => nombres(t).includes(nombre));
 		const faltaba = seguidos(anteriores, (t) => !nombres(t).includes(nombre));
 		if (primero >= RACHA_DE_PRIMERO) lineas.push(`${nombre} sale primero por ${primero}.ª vez seguida.`);
-		if (racha >= RACHA_DE_TOPS) lineas.push(`${nombre} lleva ${racha} tops seguidos adentro.`);
+		if (racha >= RACHA_DE_TOPS) lineas.push(`${nombre} lleva ${racha} tops seguidos adentro${racha > primero ? ', en cualquier puesto' : ''}.`);
 		if (faltaba === anteriores.length && anteriores.length) lineas.push(`Es el primer top de ${nombre} en el torneo.`);
 		else if (faltaba >= AUSENCIA) lineas.push(`${nombre} vuelve después de ${faltaba} tops afuera.`);
 	});

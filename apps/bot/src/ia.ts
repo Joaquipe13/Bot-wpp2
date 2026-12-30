@@ -4,7 +4,7 @@ import { db } from './db';
 import { nombreDe } from './personas';
 import { textoDe } from './whatsapp/mensaje';
 
-/** Cuándo habla el relator. Qué dice y con qué datos está en packages/core/src/ia. */
+/** Cuándo usa el bot la inteligencia artificial. Qué dice y con qué datos está en packages/core/src/ia. */
 
 /** Con menos letras suele ser un comando mal escrito, y ya hay un mensaje para eso. */
 const MINIMO_DE_LETRAS = 10;
@@ -26,7 +26,7 @@ export async function responderPregunta(pedido: Pedido, comandos: string): Promi
 	const { jid, usuario, texto, citado } = pedido.datos;
 	const { iaPorPersona } = leerConfig(db);
 	if (!(usuario && esOwner(usuario)) && respuestasDeIa(db, jid) >= iaPorPersona) {
-		return `🎙️ Ya te contesté ${iaPorPersona} preguntas en un día. Dejame tomar agua y mañana seguimos.`;
+		return `Ya te contesté ${iaPorPersona} preguntas en un día. Mañana seguimos.`;
 	}
 	const respuesta = await contestar(
 		db,
@@ -41,7 +41,7 @@ export async function responderPregunta(pedido: Pedido, comandos: string): Promi
 		fechaDe(new Date())
 	);
 	if (respuesta === 'no-entiende') return null;
-	return respuesta ?? '🎙️ Se me cortó la transmisión. Probá de nuevo en un rato.';
+	return respuesta ?? 'Ahora no te puedo contestar. Probá de nuevo en un rato.';
 }
 
 /** El mensaje que sigue a la tabla cuando alguien carga un top. */

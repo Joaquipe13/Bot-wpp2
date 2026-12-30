@@ -198,7 +198,7 @@ test('IA: relata el top que se carga y contesta las preguntas, y sin claves no c
 	contesta = 'NO_ENTIENDO';
 	assert.match(await decir('901', '/asdkjhasdkjhqwe'), /❌ .*asdkjhasdkjhqwe/);
 	contesta = null;
-	assert.match(await decir('901', pregunta), /Se me cortó la transmisión/);
+	assert.match(await decir('901', pregunta), /Ahora no te puedo contestar/);
 	await cargarDeNuevo();
 	assert.equal(ultimo.length, 1, 'si la IA falla, la tabla sale igual');
 
