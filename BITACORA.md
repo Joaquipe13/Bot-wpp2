@@ -2,6 +2,12 @@
 
 Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 
+## 31 de diciembre de 2026: estadísticas que quedaban viejas
+
+- **Qué pasaba.** Lo que tarda en contarse queda listo 10 minutos. Quien abrió los podios durante la carga del historial siguió viendo los de la mitad de la carga.
+- **Qué cambió.** Lo guardado se descarta también cuando entran 100 mensajes o cuando cambia la gente registrada. Al cambiar de pestaña, la pantalla avisa que está contando: antes dejaba a la vista lo de la pestaña anterior.
+- **Reacciones después de un corte.** Cuando el bot vuelve, WhatsApp manda todo junto y las reacciones y ediciones vienen pegadas al mensaje. Se perdían, y ahora se cuentan.
+
 ## 31 de diciembre de 2026: el historial del chat desde 2024
 
 - **De dónde sale.** De un segundo chat exportado, desde la cuenta de alguien que está en el grupo hace años. De ahí se toma lo anterior al primero. Del período que comparten, solo los archivos que al otro le faltaban.

@@ -71,7 +71,13 @@ function sinFrenar(que: string, hacer: () => void): void {
 export const anotarMensaje = (recibido: WAMessage): void =>
 	sinFrenar('guardar un mensaje', () => {
 		const mensaje = leerMensaje(recibido);
-		if (mensaje) guardarMensaje(db, mensaje);
+		if (!mensaje) return;
+		guardarMensaje(db, mensaje);
+		// Al volver de un corte llega todo junto: las reacciones y la edición vienen pegadas al mensaje, sin aviso aparte.
+		if (recibido.message?.editedMessage) editarMensaje(db, mensaje.waId, mensaje.texto);
+		for (const { key, text } of recibido.reactions ?? []) {
+			if (key && !key.fromMe) guardarReaccion(db, mensaje.waId, quienEs(key.participant || key.remoteJid), text || null);
+		}
 	});
 
 /** Alguien editó o borró un mensaje suyo. Los demás cambios, como que llegó o se leyó, se ignoran. */

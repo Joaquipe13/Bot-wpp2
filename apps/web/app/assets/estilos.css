@@ -458,6 +458,8 @@ button.lado:focus-visible { outline-offset: -3px; }
 .modal .linea label:has([type='url']) { flex: 1; }
 .subir-prueba { display: grid; gap: 0.25rem; margin-top: 0.75rem; }
 
+/* La demora es para que no parpadee cuando es rápido. */
+.contando { opacity: 0.4; transition: opacity 0.2s 0.15s; }
 .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.75rem; margin: 0; }
 .cifras div { padding: 0.7rem 0.75rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--panel); }
 .cifras dt { font-size: 0.85rem; color: var(--suave); }

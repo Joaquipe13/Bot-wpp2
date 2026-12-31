@@ -117,6 +117,9 @@ function contarTexto(db: Db, { numeroId, fecha, texto }: Pick<Guardado, 'numeroI
 	}
 }
 
+/** Sube con cada uno que se guarda: sirve para saber si hay nuevos sin contarlos. */
+export const ultimoGuardado = (db: Db): number => (preparar(db, 'SELECT MAX(id) FROM chat_mensajes').pluck().get() as number | null) ?? 0;
+
 /** false si no se guardó: otro grupo, repetido o apagado en la configuración. */
 export function guardarMensaje(db: Db, m: MensajeNuevo): boolean {
 	const config = leerConfig(db);

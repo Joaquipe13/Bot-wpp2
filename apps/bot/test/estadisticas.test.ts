@@ -41,6 +41,15 @@ test('lo que no es un mensaje de una persona en un grupo no se lee', () => {
 	assert.equal(leerMensaje(de({ conversation: 'mío' }, { fromMe: true })), null);
 });
 
+test('lo que llega pegado al mensaje, después de un corte, también cuenta', () => {
+	guardarGrupos(db, [{ jid: GRUPO, nombre: 'Grupo', personas: 13 }]);
+	const reaccion = (participant: string, text: string, fromMe = false) => ({ key: { remoteJid: GRUPO, participant, id: 'R', fromMe }, text });
+	anotarMensaje({ ...de({ editedMessage: { message: { conversation: 'corregido' } } }, { id: 'JUNTO' }), reactions: [reaccion('901:2@lid', '🔥'), reaccion('902@lid', ''), reaccion('1@lid', '👍', true)] });
+	assert.deepEqual(db.prepare('SELECT texto, editado FROM chat_mensajes').all(), [{ texto: 'corregido', editado: 1 }]);
+	assert.deepEqual(db.prepare('SELECT r.emoji, n.jid FROM chat_reacciones r JOIN chat_numeros n ON n.id = r.numero_id').all(), [{ emoji: '🔥', jid: '901' }]);
+	db.exec('DELETE FROM chat_mensajes');
+});
+
 test('se guarda, se edita, se reacciona y se borra', () => {
 	crearUsuario(db, { nombre: 'Ada', jid: '900', estado: 'activo' });
 	crearUsuario(db, { nombre: 'Memo', jid: '901', estado: 'activo' });

@@ -12,7 +12,7 @@ const seccion = computed(() => String((route.params as { seccion?: string }).sec
 // Lo elegido está en la dirección, para que recargar no lo pierda.
 const pedido = computed(() => ({ seccion: seccion.value || undefined, periodo: route.query.periodo, de: route.query.de }));
 const pedir = useRequestFetch();
-const { data, error, refresh } = await useAsyncData('chat', () => pedir('/api/chat', { query: pedido.value }));
+const { data, error, refresh, status } = await useAsyncData('chat', () => pedir('/api/chat', { query: pedido.value }));
 watch(pedido, () => refresh());
 
 const pestanas = computed(() =>
@@ -47,13 +47,16 @@ const elegir = (dato: 'periodo' | 'de', e: Event) => navigateTo({ query: { ...ro
 							<option v-for="g in data.gente" :key="g.id" :value="g.id">{{ g.nombre }}</option>
 						</select>
 					</label>
+					<span class="ayuda" role="status">{{ status === 'pending' ? 'Contando los mensajes…' : '' }}</span>
 				</div>
-				<ChatResumen v-if="data.seccion === 'resumen'" :datos="data" />
-				<ChatPodios v-else-if="data.seccion === 'podios'" :datos="data" />
-				<ChatPalabras v-else-if="data.seccion === 'palabras'" :datos="data" />
-				<ChatArchivos v-else-if="data.seccion === 'archivos'" :datos="data" @cambio="refresh()" />
-				<ChatHorarios v-else-if="data.seccion === 'horarios'" :datos="data" />
-				<ChatVinculos v-else :datos="data" />
+				<div :class="{ contando: status === 'pending' }">
+					<ChatResumen v-if="data.seccion === 'resumen'" :datos="data" />
+					<ChatPodios v-else-if="data.seccion === 'podios'" :datos="data" />
+					<ChatPalabras v-else-if="data.seccion === 'palabras'" :datos="data" />
+					<ChatArchivos v-else-if="data.seccion === 'archivos'" :datos="data" @cambio="refresh()" />
+					<ChatHorarios v-else-if="data.seccion === 'horarios'" :datos="data" />
+					<ChatVinculos v-else :datos="data" />
+				</div>
 				<p class="ayuda">Muestra solo a los que están registrados. Los mensajes de los demás se guardan, y aparecen cuando se registran.<template v-if="data.completoDesde"> Las reacciones, las respuestas y los reenviados, desde el {{ diaCorto(data.completoDesde) }}: lo anterior salió de un chat exportado, que no los trae.</template><template v-if="data.huecos.length"> Faltan los mensajes {{ huecos }}, que no estaban en ese chat.</template></p>
 			</template>
 		</template>
