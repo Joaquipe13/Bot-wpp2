@@ -45,6 +45,8 @@ a { color: var(--acento); }
 .pestanas a:hover { color: var(--texto); }
 .pestanas a[aria-current] { color: var(--texto); font-weight: 600; border-bottom-color: var(--acento); }
 .pestanas a:focus-visible { outline-offset: -2px; }
+/* En el celular bajan a otro renglón: corridas al costado, las últimas no se veían. */
+@media (max-width: 40rem) { .pestanas { flex-wrap: wrap; } }
 
 button, .boton { display: inline-block; font: inherit; font-weight: 600; text-decoration: none; padding: 0.5rem 0.9rem; border-radius: 6px; border: 1px solid var(--acento); background: var(--acento); color: var(--sobre-acento); cursor: pointer; }
 button.discreto, .boton.discreto { background: transparent; color: var(--texto); border-color: var(--borde); font-weight: 400; }
@@ -455,3 +457,34 @@ button.lado:focus-visible { outline-offset: -3px; }
 .pruebas img { display: block; max-width: 12rem; max-height: 8rem; border-radius: 4px; }
 .modal .linea label:has([type='url']) { flex: 1; }
 .subir-prueba { display: grid; gap: 0.25rem; margin-top: 0.75rem; }
+
+.cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.75rem; margin: 0; }
+.cifras div { padding: 0.7rem 0.9rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--panel); }
+.cifras dt { font-size: 0.85rem; color: var(--suave); }
+.cifras dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.cifras small { display: block; font-size: 0.8rem; font-weight: 400; color: var(--suave); }
+tr.mia :is(th, td) { font-weight: 600; color: var(--texto); }
+.con-nombres tbody th { font-size: 1rem; font-weight: 400; color: var(--texto); }
+.podio-chat ol { margin: 0; padding: 0; list-style: none; }
+.podio-chat li { display: grid; grid-template-columns: 1.6rem 1fr auto; gap: 0.4rem; align-items: baseline; padding: 0.2rem 0; }
+.podio-chat li span:last-child { color: var(--suave); font-size: 0.9rem; text-align: right; }
+.podio-chat details { margin-top: 0.35rem; }
+.podio-chat summary { font-size: 0.9rem; color: var(--suave); }
+.termino { white-space: normal; overflow-wrap: anywhere; min-width: 8rem; }
+.terminos td:first-child, .terminos th:first-child { width: 2.5rem; }
+.mensajes { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }
+.mensajes li { padding: 0.75rem 1rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--panel); }
+.mensajes p { margin: 0; }
+.mensajes .ayuda { margin-top: 0.35rem; }
+.calor { table-layout: fixed; border-collapse: separate; border-spacing: 2px; }
+.calor :is(th, td) { padding: 0; font-size: 0.72rem; font-weight: 400; }
+.calor tr > :first-child { width: 2rem; }
+.calor thead th { text-align: center; }
+.calor tbody tr { border: 0; }
+.calor tbody th { font-size: 0.75rem; color: var(--suave); }
+.calor tbody td { position: relative; height: 1.5rem; border-radius: 3px; background: var(--fondo); }
+.calor tbody td:hover { outline: 2px solid var(--texto); }
+.escala { display: flex; align-items: center; gap: 3px; margin: 0.6rem 0 0; }
+.escala i { width: 1.1rem; height: 0.8rem; border-radius: 3px; }
+.cruce :is(th, td) { padding: 0.45rem 0.6rem; }
+.cruce tr > :first-child { position: sticky; left: 0; background: var(--panel); }

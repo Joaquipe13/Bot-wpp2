@@ -11,6 +11,7 @@ const principal = computed(() =>
 		{ titulo: 'Juntadas', a: '/juntadas', ruta: '/juntadas', ver: puede('web:juntadas.ver') },
 		{ titulo: 'Horario', a: '/horario', ruta: '/horario', ver: puede('web:horario.ver') },
 		{ titulo: 'Awards', a: COMPETENCIAS.find((c) => puede(c.ver))?.a ?? '/awards', ruta: '/awards', ver: COMPETENCIAS.some((c) => puede(c.ver)) },
+		{ titulo: 'Chat', a: '/chat', ruta: '/chat', ver: puede('web:chat.ver') },
 	].filter((l) => l.ver)
 );
 const administrar = computed(() =>

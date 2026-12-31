@@ -13,6 +13,7 @@ export const SECCIONES = {
 	bot: 'El bot',
 	ia: 'Inteligencia artificial',
 	avisos: 'Avisos en el grupo',
+	chat: 'Estadísticas del chat',
 	limites: 'Límites para que no baneen el número',
 	facultad: 'Facultad',
 } as const;
@@ -73,7 +74,7 @@ export const OPCIONES = {
 		tipo: 'booleano',
 		valor: true,
 		titulo: 'Contestar preguntas',
-		ayuda: 'Lo que empieza con la barra, no es un comando y tiene más de 10 letras.',
+		ayuda: 'Lo que empieza con la barra y no es un comando.',
 	},
 	iaPorPersona: {
 		seccion: 'ia',
@@ -120,6 +121,13 @@ export const OPCIONES = {
 		valor: '23:00',
 		titulo: 'Avisar hasta',
 		ayuda: 'Después de esta hora los avisos esperan al otro día.',
+	},
+	guardarChat: {
+		seccion: 'chat',
+		tipo: 'booleano',
+		valor: true,
+		titulo: 'Guardar los mensajes del grupo',
+		ayuda: 'Los de la gente registrada, en el grupo donde avisa. De las fotos, los stickers y los audios guarda un código, no el archivo.',
 	},
 	mensajesPorMinuto: {
 		seccion: 'limites',

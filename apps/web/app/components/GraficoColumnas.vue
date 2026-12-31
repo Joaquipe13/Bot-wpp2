@@ -1,8 +1,9 @@
 <script setup lang="ts">
-/** Una columna por día. Sin dato, el lugar queda vacío. */
+/** Una columna por día, o por lo que diga cada `titulo`. Sin dato, el lugar queda vacío. */
 const props = defineProps<{
 	titulo: string;
-	dias: Array<{ fecha: string; valor: number | null }>;
+	/** Sin título ni corto, salen de la fecha. */
+	dias: Array<{ fecha: string; valor: number | null; titulo?: string; corto?: string }>;
 	/** Hasta dónde llega el eje. Sin él, hasta el más alto. */
 	tope?: number;
 	/** Líneas de referencia. */
@@ -20,13 +21,13 @@ const corta = (fecha: string) => `${Number(fecha.slice(8))}/${Number(fecha.slice
 <template>
 	<figure class="grafico">
 		<figcaption>{{ titulo }}</figcaption>
-		<p class="ayuda lectura">{{ dia ? `${fechaCorta(dia.fecha)}: ${dia.valor ?? 'sin datos'}` : 'Pasá por un día para ver el número' }}</p>
+		<p class="ayuda lectura">{{ dia ? `${dia.titulo ?? fechaCorta(dia.fecha)}: ${dia.valor?.toLocaleString('es-AR') ?? 'sin datos'}` : 'Pasá por una columna para ver el número' }}</p>
 		<div class="columnas" @pointerleave="marcado = null">
 			<span v-for="c in cortes" :key="c.valor" class="corte" :style="{ bottom: alto(c.valor) }"><small>{{ c.titulo }}</small></span>
 			<div v-for="(d, i) in dias" :key="d.fecha" class="columna-dia" :class="{ marcado: marcado === i }" @pointerenter="marcado = i" @pointerdown="marcado = i">
 				<i v-if="d.valor !== null" :class="clase?.(d.valor)" :style="{ height: alto(d.valor) }" />
 			</div>
 		</div>
-		<div class="columnas-eje" aria-hidden="true"><span v-for="(d, i) in dias" :key="d.fecha">{{ i % 2 === (dias.length - 1) % 2 ? corta(d.fecha) : '' }}</span></div>
+		<div class="columnas-eje" aria-hidden="true"><span v-for="(d, i) in dias" :key="d.fecha">{{ d.corto ?? (i % 2 === (dias.length - 1) % 2 ? corta(d.fecha) : '') }}</span></div>
 	</figure>
 </template>

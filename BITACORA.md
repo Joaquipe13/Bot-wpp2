@@ -2,6 +2,15 @@
 
 Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 
+## 31 de diciembre de 2026: estadísticas del chat
+
+- **Qué se guarda.** Los mensajes del grupo donde avisa el bot, de la gente registrada. De los archivos, solo su huella. Los que llegan con el bot apagado también se cuentan cuando vuelve.
+- **Lo que se borra, se borra.** Si alguien elimina un mensaje para todos, su texto sale de la base y de las cuentas.
+- **Velocidad.** La primera versión contaba las palabras leyendo una tabla con todo mezclado, y con 300.000 mensajes tardaba 5 segundos. Separada por clase, con 100.000 mensajes un mes tarda menos de 50 milisegundos y el historial completo, medio segundo.
+- **Tamaño.** Unos 47 MB por año con 400 mensajes por día, con los índices incluidos.
+- **Palabras vacías y puteadas.** Son dos listas en `texto.ts`. Se aplican al consultar, así que se cambian sin recontar.
+- **Actualización de la base (versión 24).** Agrega las tablas `chat_*`.
+
 ## 31 de diciembre de 2026: una sola pestaña para Awards, Pokémon y FIM
 
 - **Qué cambió.** Había cuatro pestañas en el menú. Ahora está solo Awards, con las tres competencias adentro y el histórico de cada una.

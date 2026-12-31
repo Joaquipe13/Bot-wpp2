@@ -8,6 +8,7 @@ import makeWASocket, {
 	type NewChatMessageCapInfo,
 	type ReachoutTimelockState,
 	type WAMessage,
+	type WAMessageUpdate,
 	type WASocket,
 	type WAVersion,
 } from '@whiskeysockets/baileys';
@@ -32,6 +33,10 @@ export interface Manejadores {
 	conexion(sock: WASocket | null): void;
 	mensaje(sock: WASocket, mensaje: WAMessage): void;
 	reaccion(mensajeId: string, autor: string, emoji: string | null): void;
+	/** Cada mensaje de otro, también los que llegaron con el bot apagado. */
+	llego(mensaje: WAMessage): void;
+	/** Alguien editó o borró uno. */
+	cambio(cambio: WAMessageUpdate): void;
 }
 
 export class Conexion {
@@ -70,8 +75,12 @@ export class Conexion {
 		});
 		sock.ev.on('message-capping.update', anotarCupo);
 		sock.ev.on('messages.upsert', ({ messages, type }) => {
-			// Los que llegaron mientras estaba apagado no se contestan: serían muchos juntos y tarde.
-			if (type === 'notify') for (const m of messages) if (m.message && !m.key.fromMe) this.manejadores.mensaje(sock, m);
+			for (const m of messages) {
+				if (!m.message || m.key.fromMe) continue;
+				this.manejadores.llego(m);
+				// Los que llegaron mientras estaba apagado no se contestan: serían muchos juntos y tarde.
+				if (type === 'notify') this.manejadores.mensaje(sock, m);
+			}
 		});
 		sock.ev.on('messages.reaction', (reacciones) => {
 			for (const { key, reaction } of reacciones) {
@@ -82,6 +91,7 @@ export class Conexion {
 		});
 		sock.ev.on('messages.update', (cambios) => {
 			for (const { key, update } of cambios) {
+				this.manejadores.cambio({ key, update });
 				if (!key.fromMe || update.status !== WAMessageStatus.ERROR) continue;
 				const codigo = update.messageStubParameters?.[0] ?? null;
 				console.warn(`⚠️ WhatsApp rechazó un mensaje (código: ${codigo})`);

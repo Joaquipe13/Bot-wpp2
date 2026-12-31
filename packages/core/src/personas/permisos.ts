@@ -135,6 +135,10 @@ export const CATALOGO = {
 				validar: otra('Validar combates', NADIE, 'Los que no juega'),
 			},
 		},
+		chat: {
+			titulo: 'Estadísticas del chat',
+			acciones: { ver: ver(NADIE, 'También algunos mensajes: los más repetidos, los más largos y los que más reacciones tienen'), editar: editar(NADIE, 'Ponerle nombre a las fotos y los stickers') },
+		},
 		sugerencias: { titulo: 'Sugerencias propias', acciones: { ver: ver(TODOS), crear: crear(TODOS) } },
 		recibidas: { titulo: 'Sugerencias de todos', acciones: { ver: ver(ADMINS), editar: editar(ADMINS, 'Responder, aceptar y rechazar') } },
 		usuarios: {

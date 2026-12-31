@@ -88,6 +88,15 @@ Están en la pestaña **Awards**, cada una con sus permisos, que al principio ti
 - Un combate termina cuando lo confirman los dos y lo valida alguien que no juega. Quien organiza también puede definir un ganador sin jugar.
 - Las pruebas son opcionales: una foto, el archivo de la repetición de Showdown o su link.
 
+## Estadísticas del chat (hecho)
+
+- El bot guarda los mensajes del grupo donde avisa, solo los de la gente registrada y desde que se registró. Se apaga en **Administrar → Configuración**.
+- De las fotos, stickers, audios y videos se guarda la huella que les pone WhatsApp, nunca el archivo. Reenviado tiene la misma; descargado y vuelto a subir, otra.
+- Si alguien borra un mensaje para todos, el texto se borra también de la base. Si lo edita, queda el nuevo.
+- La pestaña **Chat** tiene resumen, podios, palabras, fotos y stickers, horarios y quién le contesta o reacciona a quién, por mes, por año o de siempre. Al principio la ve solo el owner.
+- SQLite no tiene procedimientos: las consultas están en `packages/core/src/chat/`. Las palabras y los emojis se cuentan al llegar cada mensaje (`chat_cuentas`), así la pantalla no lee todos los textos. Si cambia cómo se cuentan, `recontar` rehace esa tabla.
+- Falta cargar los mensajes anteriores, desde el chat exportado de WhatsApp.
+
 ## 4. Avisos por mail
 
 - Mail a quien no cargó, con un link directo a su asistencia de ese día.

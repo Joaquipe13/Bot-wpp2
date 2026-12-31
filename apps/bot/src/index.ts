@@ -7,6 +7,7 @@ import { asegurarOwners } from './personas';
 import { recibir, recibirReaccion } from './recibir';
 import { Conexion } from './whatsapp/conexion';
 import { Emisor } from './whatsapp/emisor';
+import { anotarCambio, anotarMensaje, anotarReaccionDelChat } from './whatsapp/estadisticas';
 import { vigilar } from './whatsapp/vigilancia';
 
 process.on('unhandledRejection', (motivo) => {
@@ -28,7 +29,12 @@ async function main() {
 		mensaje: (sock, mensaje) => {
 			recibir(mensaje, [sock.user?.id, sock.user?.lid], emisor).catch((error) => console.error('💥 Error no capturado:', error));
 		},
-		reaccion: recibirReaccion,
+		reaccion: (mensajeId, autor, emoji) => {
+			anotarReaccionDelChat(mensajeId, autor, emoji);
+			recibirReaccion(mensajeId, autor, emoji);
+		},
+		llego: anotarMensaje,
+		cambio: anotarCambio,
 	});
 	vigilar(conexion, emisor);
 

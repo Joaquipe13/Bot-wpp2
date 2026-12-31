@@ -656,4 +656,74 @@ export const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 	DELETE FROM rol_permisos WHERE permiso = 'web:historico.ver';
 	DELETE FROM permisos WHERE clave = 'web:historico.ver';
 	`,
+	// 24: los mensajes del grupo, para sacar estadísticas.
+	`
+	-- Una foto, un sticker o un audio, por su huella: el archivo no se guarda. Reenviado es el mismo.
+	CREATE TABLE chat_archivos (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		huella BLOB NOT NULL UNIQUE,
+		tipo TEXT NOT NULL,
+		-- El del documento, o el que le ponen en la web: las fotos y los stickers llegan sin nombre.
+		nombre TEXT
+	);
+	CREATE TABLE chat_mensajes (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		wa_id TEXT NOT NULL UNIQUE,
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+		-- En segundos. La fecha y la hora son las de acá, para no calcularlas en cada consulta.
+		momento INTEGER NOT NULL,
+		fecha TEXT NOT NULL,
+		hora INTEGER NOT NULL,
+		tipo TEXT NOT NULL,
+		-- NULL: no tenía, o lo borraron.
+		texto TEXT,
+		palabras INTEGER NOT NULL DEFAULT 0,
+		archivo_id INTEGER REFERENCES chat_archivos(id),
+		-- Lo que dura un audio o un video.
+		segundos INTEGER,
+		-- De quién era el mensaje citado, si está registrado.
+		responde_a INTEGER REFERENCES usuarios(id),
+		reenviado INTEGER NOT NULL DEFAULT 0,
+		editado INTEGER NOT NULL DEFAULT 0,
+		borrado INTEGER NOT NULL DEFAULT 0
+	);
+	-- Con todo lo que se cuenta por día y por persona: esas consultas no leen los textos.
+	CREATE INDEX idx_chat_mensajes ON chat_mensajes(fecha, momento, usuario_id, tipo, hora);
+	CREATE INDEX idx_chat_mensajes_archivo ON chat_mensajes(archivo_id, fecha) WHERE archivo_id IS NOT NULL;
+	CREATE TABLE chat_menciones (
+		mensaje_id INTEGER NOT NULL REFERENCES chat_mensajes(id) ON DELETE CASCADE,
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+		PRIMARY KEY (mensaje_id, usuario_id)
+	) WITHOUT ROWID;
+	-- Una por persona: si cambia de emoji, queda el último.
+	CREATE TABLE chat_reacciones (
+		mensaje_id INTEGER NOT NULL REFERENCES chat_mensajes(id) ON DELETE CASCADE,
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+		emoji TEXT NOT NULL,
+		fecha TEXT NOT NULL,
+		PRIMARY KEY (mensaje_id, usuario_id)
+	) WITHOUT ROWID;
+	CREATE INDEX idx_chat_reacciones ON chat_reacciones(fecha);
+	-- Palabras, emojis, frases, links y rasgos (se ríe, pregunta, grita). Se cuentan al llegar cada
+	-- mensaje, en cuántos aparecen: leer todos los textos en cada consulta sería lento.
+	CREATE TABLE chat_terminos (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		-- El número que le da CLASES_TERMINO.
+		clase INTEGER NOT NULL,
+		-- Sin tildes ni mayúsculas, para que se junten las distintas formas de escribirlo.
+		valor TEXT NOT NULL,
+		muestra TEXT NOT NULL,
+		UNIQUE (clase, valor)
+	);
+	CREATE TABLE chat_cuentas (
+		-- La misma del término: así contar emojis no pasa por las palabras.
+		clase INTEGER NOT NULL,
+		mes TEXT NOT NULL,
+		usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
+		termino_id INTEGER NOT NULL REFERENCES chat_terminos(id),
+		n INTEGER NOT NULL,
+		PRIMARY KEY (clase, mes, usuario_id, termino_id)
+	) WITHOUT ROWID;
+	CREATE INDEX idx_chat_cuentas ON chat_cuentas(termino_id);
+	`,
 ];
