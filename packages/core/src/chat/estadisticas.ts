@@ -5,7 +5,22 @@ import { normalizar } from '../base/texto';
 import type { TipoMensaje } from './mensajes';
 import { CLASES_TERMINO, PALABRAS_VACIAS, sinEstirar, type ClaseTermino } from './texto';
 
-/** Las consultas sobre los mensajes guardados. Las que comparan personas están en podios.ts. */
+/**
+ * Las consultas sobre los mensajes guardados. Las que comparan personas están en podios.ts.
+ *
+ * Se guardan los de todos, pero solo se muestran los de quien está registrado: para mostrar algo hay
+ * que leer de MENSAJES y de CUENTAS, y no de las tablas.
+ */
+
+/** De qué usuario es cada número. Se cruza al consultar: al registrarse aparece lo que ya había escrito. */
+export const REGISTRADOS = `(
+	SELECT n.id AS numero_id, MIN(u.id) AS usuario_id FROM chat_numeros n JOIN usuarios u ON u.telefono = n.telefono OR u.jid = n.jid OR u.jid = n.telefono
+	WHERE u.estado <> 'pendiente' AND u.nombre IS NOT u.jid GROUP BY n.id
+)`;
+// CROSS JOIN: recorre los mensajes en el orden de su índice, y no una vez por persona.
+export const MENSAJES = `(SELECT m.*, g.usuario_id FROM chat_mensajes m CROSS JOIN ${REGISTRADOS} g ON g.numero_id = m.numero_id)`;
+export const CUENTAS = `(SELECT c.*, g.usuario_id FROM chat_cuentas c CROSS JOIN ${REGISTRADOS} g ON g.numero_id = c.numero_id)`;
+const REACCIONES = `(SELECT r.mensaje_id, r.emoji, r.fecha, g.usuario_id FROM chat_reacciones r CROSS JOIN ${REGISTRADOS} g ON g.numero_id = r.numero_id)`;
 
 export interface Rango {
 	desde: Fecha;
@@ -22,7 +37,7 @@ export function rangoDe(periodo: string): Rango {
 
 /** Los meses desde el primer mensaje hasta el último, el más nuevo primero. */
 export function mesesDelChat(db: Db): string[] {
-	const { primero, ultimo } = preparar(db, 'SELECT (SELECT MIN(fecha) FROM chat_mensajes) AS primero, (SELECT MAX(fecha) FROM chat_mensajes) AS ultimo').get() as Record<'primero' | 'ultimo', Fecha | null>;
+	const { primero, ultimo } = preparar(db, `SELECT (SELECT fecha FROM ${MENSAJES} ORDER BY fecha LIMIT 1) AS primero, (SELECT fecha FROM ${MENSAJES} ORDER BY fecha DESC LIMIT 1) AS ultimo`).get() as Record<'primero' | 'ultimo', Fecha | null>;
 	if (!primero || !ultimo) return [];
 	const meses: string[] = [];
 	for (let [anio, mes] = ultimo.split('-').map(Number) as [number, number]; ; mes--) {
@@ -38,7 +53,7 @@ export function genteDelChat(db: Db): Map<number, string> {
 	const filas = preparar(
 		db,
 		`SELECT u.id, COALESCE(t.name, u.nombre) AS nombre FROM usuarios u LEFT JOIN toperos t ON t.usuario_id = u.id
-		WHERE (u.estado = 'activo' AND u.nombre IS NOT u.jid) OR u.id IN (SELECT DISTINCT usuario_id FROM chat_mensajes)
+		WHERE (u.estado = 'activo' AND u.nombre IS NOT u.jid) OR u.id IN (SELECT usuario_id FROM ${REGISTRADOS})
 		ORDER BY nombre COLLATE NOCASE`
 	).all() as Array<{ id: number; nombre: string }>;
 	return new Map(filas.map((f) => [f.id, f.nombre]));
@@ -60,7 +75,6 @@ export interface Actividad {
 	reenviados: number;
 	editados: number;
 	borrados: number;
-	respuestas: number;
 	madrugada: number;
 	temprano: number;
 }
@@ -71,15 +85,15 @@ export const actividadPorPersona = (db: Db, rango: Rango): Actividad[] =>
 		`SELECT usuario_id AS usuarioId, COUNT(*) AS mensajes, SUM(palabras > 0) AS textos, SUM(palabras) AS palabras, MAX(palabras) AS masLargo,
 			SUM(tipo = 'foto') AS fotos, SUM(tipo = 'sticker') AS stickers, SUM(tipo IN ('video', 'gif')) AS videos, SUM(tipo = 'audio') AS audios,
 			COALESCE(SUM(CASE WHEN tipo = 'audio' THEN segundos END), 0) AS segundos, COALESCE(MAX(CASE WHEN tipo = 'audio' THEN segundos END), 0) AS audioMasLargo,
-			COUNT(DISTINCT fecha) AS dias, SUM(reenviado) AS reenviados, SUM(editado) AS editados, SUM(borrado) AS borrados, SUM(responde_a IS NOT NULL) AS respuestas,
+			COUNT(DISTINCT fecha) AS dias, SUM(reenviado) AS reenviados, SUM(editado) AS editados, SUM(borrado) AS borrados,
 			SUM(hora < 5) AS madrugada, SUM(hora BETWEEN 5 AND 8) AS temprano
-		FROM chat_mensajes WHERE fecha BETWEEN @desde AND @hasta GROUP BY usuario_id ORDER BY mensajes DESC`
+		FROM ${MENSAJES} WHERE fecha BETWEEN @desde AND @hasta GROUP BY usuario_id ORDER BY mensajes DESC`
 	).all(rango) as Actividad[];
 
 /** Mensajes por día si es un mes, y si no por mes. Los que no tuvieron van en cero. */
 function evolucion(db: Db, rango: Rango, hoy: Fecha): Array<{ cuando: string; n: number }> {
 	const porMes = rango.desde.slice(0, 7) !== rango.hasta.slice(0, 7);
-	const filas = preparar(db, `SELECT ${porMes ? 'substr(fecha, 1, 7)' : 'fecha'} AS cuando, COUNT(*) AS n FROM chat_mensajes WHERE fecha BETWEEN @desde AND @hasta GROUP BY 1`).all(rango) as Array<{ cuando: string; n: number }>;
+	const filas = preparar(db, `SELECT ${porMes ? 'substr(fecha, 1, 7)' : 'fecha'} AS cuando, COUNT(*) AS n FROM ${MENSAJES} WHERE fecha BETWEEN @desde AND @hasta GROUP BY 1`).all(rango) as Array<{ cuando: string; n: number }>;
 	const n = new Map(filas.map((f) => [f.cuando, f.n]));
 	if (porMes) {
 		const meses = mesesDelChat(db).filter((m) => m >= rango.desde.slice(0, 7) && m <= rango.hasta.slice(0, 7));
@@ -96,7 +110,7 @@ export function resumenDelChat(db: Db, rango: Rango, ahora = new Date()) {
 	const recibidas = new Map(
 		preparar(
 			db,
-			`SELECT m.usuario_id, COUNT(*) FROM chat_reacciones r JOIN chat_mensajes m ON m.id = r.mensaje_id
+			`SELECT m.usuario_id, COUNT(*) FROM ${REACCIONES} r JOIN ${MENSAJES} m ON m.id = r.mensaje_id
 			WHERE r.fecha BETWEEN @desde AND @hasta GROUP BY 1`
 		).raw().all(rango) as Array<[number, number]>
 	);
@@ -129,7 +143,7 @@ export function resumenDelChat(db: Db, rango: Rango, ahora = new Date()) {
 			audios: sumar('audios'),
 			segundos: sumar('segundos'),
 			reacciones: [...recibidas.values()].reduce((a, b) => a + b, 0),
-			dias: preparar(db, 'SELECT COUNT(DISTINCT fecha) FROM chat_mensajes WHERE fecha BETWEEN @desde AND @hasta').pluck().get(rango) as number,
+			dias: preparar(db, `SELECT COUNT(DISTINCT fecha) FROM ${MENSAJES} WHERE fecha BETWEEN @desde AND @hasta`).pluck().get(rango) as number,
 		},
 		personas,
 		evolucion: evolucion(db, rango, fechaDe(ahora)),
@@ -153,16 +167,16 @@ function masUsados(db: Db, clase: ClaseTermino, rango: Rango, de: number | null,
 	const gente = genteDelChat(db);
 	const filas = preparar(
 		db,
-		`SELECT s.id, t.muestra AS texto, s.n, (SELECT COUNT(DISTINCT c.usuario_id) FROM chat_cuentas c WHERE c.termino_id = s.id AND ${EN_ESOS_MESES}) AS personas
+		`SELECT s.id, t.muestra AS texto, s.n, (SELECT COUNT(DISTINCT c.usuario_id) FROM ${CUENTAS} c WHERE c.termino_id = s.id AND ${EN_ESOS_MESES}) AS personas
 		FROM (
-			SELECT c.termino_id AS id, SUM(c.n) AS n FROM chat_cuentas c
+			SELECT c.termino_id AS id, SUM(c.n) AS n FROM ${CUENTAS} c
 			WHERE c.clase = @clase AND ${EN_ESOS_MESES} AND c.termino_id NOT IN (${SALTEADOS})
 			GROUP BY c.termino_id ORDER BY n DESC, c.termino_id LIMIT @cuantos
 		) s JOIN chat_terminos t ON t.id = s.id ORDER BY s.n DESC, s.id`
 	).all({ ...rango, de, clase: CLASES_TERMINO[clase], cuantos, sin: JSON.stringify(sin) }) as Array<{ id: number; texto: string; n: number; personas: number }>;
 	const principal = preparar(
 		db,
-		`SELECT c.usuario_id FROM chat_cuentas c WHERE c.termino_id = @id AND ${EN_ESOS_MESES} GROUP BY c.usuario_id ORDER BY SUM(c.n) DESC, c.usuario_id LIMIT 1`
+		`SELECT c.usuario_id FROM ${CUENTAS} c WHERE c.termino_id = @id AND ${EN_ESOS_MESES} GROUP BY c.usuario_id ORDER BY SUM(c.n) DESC, c.usuario_id LIMIT 1`
 	).pluck();
 	return filas.map(({ id, ...f }) => ({ ...f, quien: gente.get(principal.get({ ...rango, de, id }) as number)! }));
 }
@@ -171,7 +185,7 @@ function masUsados(db: Db, clase: ClaseTermino, rango: Rango, de: number | null,
 function palabrasTipicas(db: Db, rango: Rango): Array<{ id: number; nombre: string; palabras: Array<{ texto: string; n: number }> }> {
 	const filas = preparar(
 		db,
-		`SELECT c.usuario_id, c.termino_id, SUM(c.n) FROM chat_cuentas c
+		`SELECT c.usuario_id, c.termino_id, SUM(c.n) FROM ${CUENTAS} c
 		WHERE c.clase = @clase AND ${EN_ESOS_MESES} AND c.termino_id NOT IN (${SALTEADOS}) GROUP BY c.usuario_id, c.termino_id`
 	).raw().all({ ...rango, de: null, clase: CLASES_TERMINO.palabra, sin: JSON.stringify(PALABRAS_VACIAS) }) as Array<[usuario: number, termino: number, n: number]>;
 	const sumarA = (cuenta: Map<number, number>, id: number, n: number) => cuenta.set(id, (cuenta.get(id) ?? 0) + n);
@@ -205,7 +219,7 @@ export function palabrasDelChat(db: Db, rango: Rango, de: number | null) {
 	const gente = genteDelChat(db);
 	const largos = preparar(
 		db,
-		`SELECT usuario_id AS usuarioId, fecha, palabras, texto FROM chat_mensajes
+		`SELECT usuario_id AS usuarioId, fecha, palabras, texto FROM ${MENSAJES}
 		WHERE fecha BETWEEN @desde AND @hasta AND (@de IS NULL OR usuario_id = @de) AND palabras > 0 ORDER BY palabras DESC, id LIMIT 5`
 	).all({ ...rango, de }) as Array<{ usuarioId: number; fecha: Fecha; palabras: number; texto: string }>;
 	return {
@@ -225,7 +239,7 @@ export function buscarEnElChat(db: Db, rango: Rango, buscado: string): { buscado
 	const gente = genteDelChat(db);
 	const filas = preparar(
 		db,
-		`SELECT c.usuario_id AS id, SUM(c.n) AS n FROM chat_terminos t JOIN chat_cuentas c ON c.termino_id = t.id
+		`SELECT c.usuario_id AS id, SUM(c.n) AS n FROM chat_terminos t JOIN ${CUENTAS} c ON c.termino_id = t.id
 		WHERE t.clase IN (${CLASES_TERMINO.palabra}, ${CLASES_TERMINO.emoji}) AND t.valor = @valor AND ${EN_ESOS_MESES} GROUP BY 1 ORDER BY n DESC`
 	).all({ ...rango, de: null, valor }) as Array<{ id: number; n: number }>;
 	return { buscado: buscado.trim(), total: filas.reduce((n, f) => n + f.n, 0), personas: filas.map((f) => ({ nombre: gente.get(f.id)!, n: f.n })) };
@@ -257,17 +271,17 @@ export function archivosDelChat(db: Db, rango: Rango, de: number | null): Record
 	const ENTRE = 'm.archivo_id IS NOT NULL AND m.fecha BETWEEN @desde AND @hasta AND (@de IS NULL OR m.usuario_id = @de)';
 	const contar = preparar(
 		db,
-		`SELECT COUNT(*) AS mandados, COUNT(DISTINCT m.archivo_id) AS distintos FROM chat_mensajes m JOIN chat_archivos a ON a.id = m.archivo_id
+		`SELECT COUNT(*) AS mandados, COUNT(DISTINCT m.archivo_id) AS distintos FROM ${MENSAJES} m JOIN chat_archivos a ON a.id = m.archivo_id
 		WHERE ${ENTRE} AND a.tipo IN (SELECT value FROM json_each(@tipos))`
 	);
 	const repetidos = preparar(
 		db,
 		`SELECT a.id, lower(substr(hex(a.huella), 1, 6)) AS codigo, a.nombre, COUNT(*) AS n, COUNT(DISTINCT m.usuario_id) AS personas
-		FROM chat_mensajes m JOIN chat_archivos a ON a.id = m.archivo_id
+		FROM ${MENSAJES} m JOIN chat_archivos a ON a.id = m.archivo_id
 		WHERE ${ENTRE} AND a.tipo IN (SELECT value FROM json_each(@tipos)) GROUP BY a.id HAVING n > 1 ORDER BY n DESC, MAX(m.momento) DESC LIMIT 15`
 	);
-	const quien = preparar(db, `SELECT m.usuario_id FROM chat_mensajes m WHERE m.archivo_id = @id AND ${ENTRE} GROUP BY 1 ORDER BY COUNT(*) DESC, MIN(m.momento) LIMIT 1`).pluck();
-	const primero = preparar(db, 'SELECT usuario_id AS usuarioId, momento FROM chat_mensajes WHERE archivo_id = ? ORDER BY momento LIMIT 1');
+	const quien = preparar(db, `SELECT m.usuario_id FROM ${MENSAJES} m WHERE m.archivo_id = @id AND ${ENTRE} GROUP BY 1 ORDER BY COUNT(*) DESC, MIN(m.momento) LIMIT 1`).pluck();
+	const primero = preparar(db, `SELECT usuario_id AS usuarioId, momento FROM ${MENSAJES} WHERE archivo_id = ? ORDER BY momento LIMIT 1`);
 	const armar = (tipos: readonly string[]) => {
 		const filtro = { ...rango, de, tipos: JSON.stringify(tipos) };
 		const filas = repetidos.all(filtro) as Array<Omit<ArchivoRepetido, 'quien' | 'primero'>>;
@@ -285,7 +299,7 @@ export function archivosDelChat(db: Db, rango: Rango, de: number | null): Record
 export function horariosDelChat(db: Db, rango: Rango, de: number | null) {
 	const filas = preparar(
 		db,
-		'SELECT fecha, hora, COUNT(*) AS n FROM chat_mensajes WHERE fecha BETWEEN @desde AND @hasta AND (@de IS NULL OR usuario_id = @de) GROUP BY fecha, hora'
+		`SELECT fecha, hora, COUNT(*) AS n FROM ${MENSAJES} WHERE fecha BETWEEN @desde AND @hasta AND (@de IS NULL OR usuario_id = @de) GROUP BY fecha, hora`
 	).all({ ...rango, de }) as Array<{ fecha: Fecha; hora: number; n: number }>;
 	/** De lunes a domingo, con sus 24 horas. */
 	const grilla = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
@@ -296,8 +310,9 @@ export function horariosDelChat(db: Db, rango: Rango, de: number | null) {
 	}
 	let silencio: { desde: number; hasta: number } | null = null;
 	let anterior: number | null = null;
-	const momentos = preparar(db, 'SELECT momento FROM chat_mensajes WHERE fecha BETWEEN @desde AND @hasta AND (@de IS NULL OR usuario_id = @de) ORDER BY fecha, momento').pluck();
-	for (const momento of momentos.iterate({ ...rango, de }) as Iterable<number>) {
+	// Si habló alguien sin registrar tampoco hubo silencio.
+	const momentos = preparar(db, `SELECT momento FROM ${de === null ? 'chat_mensajes' : MENSAJES} WHERE fecha BETWEEN @desde AND @hasta ${de === null ? '' : 'AND usuario_id = @de'} ORDER BY fecha, momento`).pluck();
+	for (const momento of momentos.iterate({ ...rango, ...(de !== null && { de }) }) as Iterable<number>) {
 		if (anterior !== null && (!silencio || momento - anterior > silencio.hasta - silencio.desde)) silencio = { desde: anterior, hasta: momento };
 		anterior = momento;
 	}
@@ -318,11 +333,14 @@ export interface Vinculo {
 export function vinculosDelChat(db: Db, rango: Rango) {
 	const gente = genteDelChat(db);
 	const leer = (sql: string) => preparar(db, sql).all(rango) as Vinculo[];
-	const respuestas = leer('SELECT usuario_id AS de, responde_a AS a, COUNT(*) AS n FROM chat_mensajes WHERE fecha BETWEEN @desde AND @hasta AND responde_a IS NOT NULL GROUP BY 1, 2');
+	const respuestas = leer(`SELECT m.usuario_id AS de, g.usuario_id AS a, COUNT(*) AS n FROM ${MENSAJES} m JOIN ${REGISTRADOS} g ON g.numero_id = m.responde_a WHERE m.fecha BETWEEN @desde AND @hasta GROUP BY 1, 2`);
 	const reacciones = leer(
-		'SELECT r.usuario_id AS de, m.usuario_id AS a, COUNT(*) AS n FROM chat_reacciones r JOIN chat_mensajes m ON m.id = r.mensaje_id WHERE r.fecha BETWEEN @desde AND @hasta GROUP BY 1, 2'
+		`SELECT r.usuario_id AS de, m.usuario_id AS a, COUNT(*) AS n FROM ${REACCIONES} r JOIN ${MENSAJES} m ON m.id = r.mensaje_id WHERE r.fecha BETWEEN @desde AND @hasta GROUP BY 1, 2`
 	);
-	const menciones = leer('SELECT m.usuario_id AS de, x.usuario_id AS a, COUNT(*) AS n FROM chat_menciones x JOIN chat_mensajes m ON m.id = x.mensaje_id WHERE m.fecha BETWEEN @desde AND @hasta GROUP BY 1, 2');
+	const menciones = leer(
+		`SELECT m.usuario_id AS de, g.usuario_id AS a, COUNT(*) AS n FROM chat_menciones x JOIN ${REGISTRADOS} g ON g.numero_id = x.numero_id JOIN ${MENSAJES} m ON m.id = x.mensaje_id
+		WHERE m.fecha BETWEEN @desde AND @hasta GROUP BY 1, 2`
+	);
 
 	const parejas = new Map<string, { a: number; b: number; n: number }>();
 	for (const { de, a, n } of [...respuestas, ...reacciones, ...menciones]) {
@@ -335,7 +353,7 @@ export function vinculosDelChat(db: Db, rango: Rango) {
 	const destacados = preparar(
 		db,
 		`SELECT m.usuario_id AS usuarioId, m.fecha, m.tipo, m.texto, COUNT(*) AS n, group_concat(DISTINCT r.emoji) AS emojis
-		FROM chat_reacciones r JOIN chat_mensajes m ON m.id = r.mensaje_id
+		FROM ${REACCIONES} r JOIN ${MENSAJES} m ON m.id = r.mensaje_id
 		WHERE m.fecha BETWEEN @desde AND @hasta AND m.borrado = 0 GROUP BY m.id ORDER BY n DESC, m.id DESC LIMIT 10`
 	).all(rango) as Array<{ usuarioId: number; fecha: Fecha; tipo: TipoMensaje; texto: string | null; n: number; emojis: string }>;
 	return {
@@ -344,7 +362,10 @@ export function vinculosDelChat(db: Db, rango: Rango) {
 		reacciones,
 		menciones,
 		parejas: [...parejas.values()].sort((x, y) => y.n - x.n).slice(0, 5).map(({ a, b, n }) => ({ nombres: [gente.get(a)!, gente.get(b)!] as const, n })),
-		emojis: preparar(db, 'SELECT emoji AS texto, COUNT(*) AS n FROM chat_reacciones WHERE fecha BETWEEN @desde AND @hasta GROUP BY emoji ORDER BY n DESC, emoji LIMIT 10').all(rango) as Array<{ texto: string; n: number }>,
+		emojis: preparar(
+			db,
+			`SELECT r.emoji AS texto, COUNT(*) AS n FROM ${REACCIONES} r JOIN ${MENSAJES} m ON m.id = r.mensaje_id WHERE r.fecha BETWEEN @desde AND @hasta GROUP BY r.emoji ORDER BY n DESC, r.emoji LIMIT 10`
+		).all(rango) as Array<{ texto: string; n: number }>,
 		destacados: destacados.map((m) => ({ nombre: gente.get(m.usuarioId)!, fecha: m.fecha, tipo: m.tipo, texto: recortar(m.texto, 200), n: m.n, emojis: m.emojis.replaceAll(',', ' ') })),
 	};
 }

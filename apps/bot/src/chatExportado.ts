@@ -51,13 +51,13 @@ function leer(carpeta: string, salida: string): void {
 async function cargar(): Promise<void> {
 	const mensajes = JSON.parse(fs.readFileSync(0, 'utf8')) as MensajeExportado[];
 	const { db } = await import('./db');
-	const total = { nuevos: 0, estaban: 0, sinRegistrar: 0 };
+	const total = { nuevos: 0, estaban: 0 };
 	for (let i = 0; i < mensajes.length; i += DE_A) {
 		const parte = cargarExportado(db, mensajes.slice(i, i + DE_A));
-		for (const k of ['nuevos', 'estaban', 'sinRegistrar'] as const) total[k] += parte[k];
+		for (const k of ['nuevos', 'estaban'] as const) total[k] += parte[k];
 		await esperar(50); // deja escribir al bot y a la web
 	}
-	console.log(`✅ ${total.nuevos} mensajes nuevos, ${total.estaban} que ya estaban y ${total.sinRegistrar} de gente sin registrar.`);
+	console.log(`✅ ${total.nuevos} mensajes nuevos y ${total.estaban} que ya estaban.`);
 }
 
 const [paso, ...datos] = process.argv.slice(2);

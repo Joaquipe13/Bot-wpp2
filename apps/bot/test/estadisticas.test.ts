@@ -10,12 +10,14 @@ const GRUPO = '5@g.us';
 const sha = new Uint8Array(32).fill(7);
 let n = 0;
 const de = (message: proto.IMessage, key: object = {}): WAMessage =>
-	({ key: { remoteJid: GRUPO, participant: '900:3@lid', participantAlt: '549900@s.whatsapp.net', id: `W${++n}`, fromMe: false, ...key }, messageTimestamp: 1_803_900_000, message }) as WAMessage;
+	({ key: { remoteJid: GRUPO, participant: '900:3@lid', participantAlt: '549900@s.whatsapp.net', id: `W${++n}`, fromMe: false, ...key }, messageTimestamp: 1_803_900_000, pushName: 'Ada', message }) as WAMessage;
 const leer = (message: proto.IMessage) => leerMensaje(de(message));
 
 test('cada tipo de mensaje se lee con lo suyo', () => {
-	const texto = leer({ extendedTextMessage: { text: ' hola @901 ', contextInfo: { mentionedJid: ['901@lid'], participant: '902:1@lid', quotedMessage: { conversation: 'x' }, isForwarded: true } } })!;
-	assert.deepEqual([texto.tipo, texto.texto, texto.autor, texto.respondeA, texto.menciona, texto.reenviado, texto.momento], ['texto', 'hola @901', ['900', '549900'], '902', ['901'], true, 1_803_900_000]);
+	const texto = leer({ extendedTextMessage: { text: ' hola @901 ', contextInfo: { mentionedJid: ['901@lid', '549903@s.whatsapp.net'], participant: '902:1@lid', quotedMessage: { conversation: 'x' }, isForwarded: true } } })!;
+	assert.deepEqual([texto.tipo, texto.texto, texto.autor, texto.respondeA, texto.menciona, texto.reenviado, texto.momento], [
+		'texto', 'hola @901', { jid: '900', telefono: '549900', apodo: 'Ada' }, { jid: '902', telefono: null }, [{ jid: '901', telefono: null }, { jid: '549903', telefono: '549903' }], true, 1_803_900_000,
+	]);
 	const foto = leer({ ephemeralMessage: { message: { imageMessage: { fileSha256: sha, caption: 'mirá' } } } })!;
 	assert.deepEqual([foto.tipo, foto.texto, foto.archivo!.huella.equals(Buffer.from(sha)), foto.archivo!.nombre], ['foto', 'mirá', true, null]);
 	const tipos: Array<[proto.IMessage, string]> = [
@@ -47,11 +49,11 @@ test('se guarda, se edita, se reacciona y se borra', () => {
 	const clave = { id: 'EDITAR', remoteJid: GRUPO, participant: '900@lid', fromMe: false };
 	anotarMensaje(de({ conversation: 'hola' }, { id: 'EDITAR' }));
 	anotarMensaje(de({ conversation: 'nadie' }, { participant: '777@lid', participantAlt: undefined }));
-	anotarReaccionDelChat('EDITAR', '901', '🔥');
+	anotarReaccionDelChat('EDITAR', { jid: '901' }, '🔥');
 	anotarCambio({ key: clave, update: { status: 3 } });
-	assert.deepEqual(filas(), [{ texto: 'hola', editado: 0, borrado: 0, emoji: '🔥' }]);
+	assert.deepEqual(filas(), [{ texto: 'hola', editado: 0, borrado: 0, emoji: '🔥' }, { texto: 'nadie', editado: 0, borrado: 0, emoji: null }]);
 	anotarCambio({ key: clave, update: { message: { editedMessage: { message: { conversation: 'chau' } } } } });
-	assert.deepEqual(filas(), [{ texto: 'chau', editado: 1, borrado: 0, emoji: '🔥' }]);
+	assert.deepEqual(filas().slice(0, 1), [{ texto: 'chau', editado: 1, borrado: 0, emoji: '🔥' }]);
 	anotarCambio({ key: clave, update: { message: null, messageStubType: WAMessageStubType.REVOKE } });
-	assert.deepEqual(filas(), [{ texto: null, editado: 1, borrado: 1, emoji: '🔥' }]);
+	assert.deepEqual(filas().slice(0, 1), [{ texto: null, editado: 1, borrado: 1, emoji: '🔥' }]);
 });

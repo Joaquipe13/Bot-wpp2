@@ -19,7 +19,7 @@ import QRCode from 'qrcode';
 import qrTerminal from 'qrcode-terminal';
 import { db } from '../db';
 import { DATOS } from '../entorno';
-import { soloId } from './mensaje';
+import { quienEs, soloId } from './mensaje';
 import { decidir, MOTIVOS } from './reconexion';
 import { abrirSesion } from './sesion';
 
@@ -32,7 +32,7 @@ export interface Manejadores {
 	/** Con el socket ya listo para mandar, o null cuando se cortó. */
 	conexion(sock: WASocket | null): void;
 	mensaje(sock: WASocket, mensaje: WAMessage): void;
-	reaccion(mensajeId: string, autor: string, emoji: string | null): void;
+	reaccion(mensajeId: string, autor: ReturnType<typeof quienEs>, emoji: string | null): void;
 	/** Cada mensaje de otro, también los que llegaron con el bot apagado. */
 	llego(mensaje: WAMessage): void;
 	/** Alguien editó o borró uno. */
@@ -85,7 +85,7 @@ export class Conexion {
 		sock.ev.on('messages.reaction', (reacciones) => {
 			for (const { key, reaction } of reacciones) {
 				if (key.id && !reaction.key?.fromMe) {
-					this.manejadores.reaccion(key.id, soloId(reaction.key?.participant || reaction.key?.remoteJid), reaction.text || null);
+					this.manejadores.reaccion(key.id, quienEs(reaction.key?.participant || reaction.key?.remoteJid), reaction.text || null);
 				}
 			}
 		});

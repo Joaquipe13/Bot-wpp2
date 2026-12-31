@@ -2,9 +2,15 @@
 
 Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 
+## 31 de diciembre de 2026: los mensajes del chat, por número
+
+- **Qué cambió.** Antes cada mensaje era de un usuario, y los de quien no estaba registrado se perdían. Ahora es de un número: se guardan todos y se muestran solo los de los registrados. El cruce se hace al consultar, así que al registrarse aparece todo lo anterior sin recargar nada.
+- **Los que no están registrados.** No figuran en ningún lado, pero cortan un monólogo o un silencio: si no, parecía que nadie había contestado.
+- **Actualización de la base (versión 25).** Agrega `chat_numeros` y pasa las tablas del chat a colgar de ahí.
+
 ## 31 de diciembre de 2026: estadísticas del chat
 
-- **Qué se guarda.** Los mensajes del grupo donde avisa el bot, de la gente registrada. De los archivos, solo su huella. Los que llegan con el bot apagado también se cuentan cuando vuelve.
+- **Qué se guarda.** Los mensajes del grupo donde avisa el bot. De los archivos, solo su huella. Los que llegan con el bot apagado también se cuentan cuando vuelve.
 - **Lo que se borra, se borra.** Si alguien elimina un mensaje para todos, su texto sale de la base y de las cuentas.
 - **Velocidad.** La primera versión contaba las palabras leyendo una tabla con todo mezclado, y con 300.000 mensajes tardaba 5 segundos. Separada por clase, con 100.000 mensajes un mes tarda menos de 50 milisegundos y el historial completo, medio segundo.
 - **Tamaño.** Unos 47 MB por año con 400 mensajes por día, con los índices incluidos.

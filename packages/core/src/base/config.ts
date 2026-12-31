@@ -127,7 +127,7 @@ export const OPCIONES = {
 		tipo: 'booleano',
 		valor: true,
 		titulo: 'Guardar los mensajes del grupo',
-		ayuda: 'Los de la gente registrada, en el grupo donde avisa. De las fotos, los stickers y los audios guarda un código, no el archivo.',
+		ayuda: 'Los de todos, en el grupo donde avisa. Las estadísticas muestran solo a los registrados. De las fotos, los stickers y los audios guarda un código, no el archivo.',
 	},
 	mensajesPorMinuto: {
 		seccion: 'limites',

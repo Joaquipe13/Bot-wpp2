@@ -1,7 +1,7 @@
-import { borrarMensaje, editarMensaje, guardarMensaje, guardarReaccion, type MensajeNuevo, type TipoMensaje } from '@top/core';
+import { borrarMensaje, editarMensaje, guardarMensaje, guardarReaccion, type MensajeNuevo, type Quien, type TipoMensaje } from '@top/core';
 import { normalizeMessageContent, proto, WAMessageStubType, type WAMessage, type WAMessageUpdate } from '@whiskeysockets/baileys';
 import { db } from '../db';
-import { esGrupo, soloId, textoDe } from './mensaje';
+import { autorDe, esGrupo, quienEs, telefonoDe, textoDe } from './mensaje';
 
 /** De lo que manda WhatsApp a lo que guarda la base para las estadísticas. Nunca contesta nada. */
 
@@ -46,15 +46,15 @@ export function leerMensaje(recibido: WAMessage): MensajeNuevo | null {
 	return {
 		waId: key.id,
 		grupo: key.remoteJid,
-		autor: [key.participant, key.participantAlt].map(soloId).filter(Boolean),
+		autor: { jid: autorDe(key), telefono: telefonoDe(key), apodo: recibido.pushName },
 		momento: Number(recibido.messageTimestamp) || Math.floor(Date.now() / 1000),
 		tipo,
 		texto: textoDe({ message: adentro }) || adentro.documentMessage?.caption?.trim() || null,
 		archivo: fileSha256?.length ? { huella: Buffer.from(fileSha256), nombre: nombre ?? null } : null,
 		segundos: segundos ?? null,
 		// Sin mensaje citado es una respuesta a otra cosa, como un estado.
-		respondeA: contextInfo?.quotedMessage ? soloId(contextInfo.participant) : null,
-		menciona: (contextInfo?.mentionedJid ?? []).map(soloId),
+		respondeA: contextInfo?.quotedMessage && contextInfo.participant ? quienEs(contextInfo.participant) : null,
+		menciona: (contextInfo?.mentionedJid ?? []).filter(Boolean).map(quienEs),
 		reenviado: contextInfo?.isForwarded === true,
 	};
 }
@@ -83,5 +83,5 @@ export const anotarCambio = ({ key, update }: WAMessageUpdate): void =>
 		if (editado) editarMensaje(db, key.id, textoDe({ message: normalizeMessageContent(editado) }) || null);
 	});
 
-export const anotarReaccionDelChat = (mensajeId: string, autor: string, emoji: string | null): void =>
-	sinFrenar('anotar una reacción', () => guardarReaccion(db, mensajeId, [autor], emoji));
+export const anotarReaccionDelChat = (mensajeId: string, autor: Quien, emoji: string | null): void =>
+	sinFrenar('anotar una reacción', () => guardarReaccion(db, mensajeId, autor, emoji));

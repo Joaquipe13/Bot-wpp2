@@ -3,7 +3,7 @@ import { preparar, type Db } from '../base/db';
 import { fechaDe, type Fecha } from '../base/fechas';
 import { motivoSinTop } from '../facultad/calendario';
 import { clasesDelDia } from '../facultad/horarios';
-import { actividadPorPersona, genteDelChat, vinculosDelChat, type Actividad, type Rango, type Vinculo } from './estadisticas';
+import { actividadPorPersona, CUENTAS, genteDelChat, MENSAJES, REGISTRADOS, vinculosDelChat, type Actividad, type Rango, type Vinculo } from './estadisticas';
 import { CLASES_TERMINO, PUTEADAS, type ClaseTermino, type Rasgo } from './texto';
 
 /** Quién más hace cada cosa. Cada podio trae a todos los que tienen algo, de mayor a menor. */
@@ -42,7 +42,7 @@ export function duracion(segundos: number): string {
 /** Cuánto usó cada uno los términos de esa clase, o solo esos. */
 function usos(db: Db, rango: Rango, clase: ClaseTermino, cuales?: readonly string[]): Conteo {
 	const solo = cuales ? 'AND termino_id IN (SELECT id FROM chat_terminos WHERE clase = @clase AND valor IN (SELECT value FROM json_each(@cuales)))' : '';
-	return leerConteo(db, rango, `SELECT usuario_id, SUM(n) FROM chat_cuentas WHERE clase = @clase AND ${EN_ESOS_MESES} ${solo} GROUP BY 1`, {
+	return leerConteo(db, rango, `SELECT usuario_id, SUM(n) FROM ${CUENTAS} WHERE clase = @clase AND ${EN_ESOS_MESES} ${solo} GROUP BY 1`, {
 		clase: CLASES_TERMINO[clase],
 		...(cuales && { cuales: JSON.stringify(cuales) }),
 	});
@@ -52,30 +52,31 @@ const leerConteo = (db: Db, rango: Rango, sql: string, datos: Record<string, str
 const EN_ESOS_MESES = 'mes BETWEEN substr(@desde, 1, 7) AND substr(@hasta, 1, 7)';
 const conRasgo = (db: Db, rango: Rango, rasgo: Rasgo): Conteo => usos(db, rango, 'rasgo', [rasgo]);
 
-/** Lo que sale de leer los mensajes en orden, en una sola pasada. */
+/** Lo que sale de leer los mensajes en orden, en una sola pasada. Quien no está registrado no figura, pero corta un monólogo o un silencio. */
 function ritmo(db: Db, rango: Rango) {
 	const [mata, revive, abre, monologo] = [new Map(), new Map(), new Map(), new Map()] as [Conteo, Conteo, Conteo, Conteo];
 	const suyos = new Map<number, Fecha[]>();
-	const sumar = (conteo: Conteo, id: number) => conteo.set(id, (conteo.get(id) ?? 0) + 1);
-	let anterior: { id: number; momento: number } | null = null;
+	const sumar = (conteo: Conteo, id: number | null) => void (id !== null && conteo.set(id, (conteo.get(id) ?? 0) + 1));
+	let anterior: { id: number | null; momento: number } | null = null;
 	let [seguidos, abierto] = [0, ''];
-	const filas = preparar(db, 'SELECT usuario_id, momento, fecha, hora FROM chat_mensajes WHERE fecha BETWEEN @desde AND @hasta ORDER BY fecha, momento').raw();
-	for (const [id, momento, fecha, hora] of filas.iterate(rango) as Iterable<[number, number, Fecha, number]>) {
+	const filas = preparar(db, `SELECT g.usuario_id, m.momento, m.fecha, m.hora FROM chat_mensajes m LEFT JOIN ${REGISTRADOS} g ON g.numero_id = m.numero_id WHERE m.fecha BETWEEN @desde AND @hasta ORDER BY m.fecha, m.momento`).raw();
+	for (const [id, momento, fecha, hora] of filas.iterate(rango) as Iterable<[number | null, number, Fecha, number]>) {
 		if (anterior && momento - anterior.momento >= HORAS_DE_SILENCIO * 3600) {
 			sumar(mata, anterior.id);
 			sumar(revive, id);
 		}
 		seguidos = anterior?.id === id ? seguidos + 1 : 1;
-		if (seguidos > (monologo.get(id) ?? 0)) monologo.set(id, seguidos);
 		// Lo de la madrugada es del día anterior.
 		if (fecha !== abierto && hora >= 5) {
 			sumar(abre, id);
 			abierto = fecha;
 		}
+		anterior = { id, momento };
+		if (id === null) continue;
+		if (seguidos > (monologo.get(id) ?? 0)) monologo.set(id, seguidos);
 		const fechas = suyos.get(id) ?? [];
 		if (fechas.at(-1) !== fecha) fechas.push(fecha);
 		suyos.set(id, fechas);
-		anterior = { id, momento };
 	}
 	return { mata, revive, abre, monologo, suyos };
 }
@@ -104,10 +105,10 @@ function rachas(suyos: Map<number, Fecha[]>, hasta: Fecha): { seguidos: Conteo; 
 function enClase(db: Db, rango: Rango): Conteo {
 	const modulos = leerModulos(leerConfig(db).modulos);
 	const conteo: Conteo = new Map();
-	const toperos = preparar(db, 'SELECT id, usuario_id AS usuarioId FROM toperos WHERE usuario_id IN (SELECT DISTINCT usuario_id FROM chat_mensajes) AND id IN (SELECT topero_id FROM horarios)').all() as Array<{ id: number; usuarioId: number }>;
+	const toperos = preparar(db, `SELECT id, usuario_id AS usuarioId FROM toperos WHERE usuario_id IN (SELECT usuario_id FROM ${REGISTRADOS}) AND id IN (SELECT topero_id FROM horarios)`).all() as Array<{ id: number; usuarioId: number }>;
 	const sinClases = new Map<Fecha, boolean>();
 	for (const { id, usuarioId } of toperos) {
-		const filas = preparar(db, 'SELECT fecha, hora, momento FROM chat_mensajes WHERE fecha BETWEEN @desde AND @hasta AND usuario_id = @usuarioId ORDER BY fecha').all({ ...rango, usuarioId }) as Array<{ fecha: Fecha; hora: number; momento: number }>;
+		const filas = preparar(db, `SELECT fecha, hora, momento FROM ${MENSAJES} WHERE fecha BETWEEN @desde AND @hasta AND usuario_id = @usuarioId ORDER BY fecha`).all({ ...rango, usuarioId }) as Array<{ fecha: Fecha; hora: number; momento: number }>;
 		let [fecha, clases] = ['', [] as Array<{ desde: string; hasta: string }>];
 		for (const m of filas) {
 			if (m.fecha !== fecha) {
@@ -156,7 +157,7 @@ export function podiosDelChat(db: Db, rango: Rango, ahora = new Date()): GrupoDe
 		db,
 		rango,
 		`SELECT usuario_id, SUM(n - 1) FROM (
-			SELECT usuario_id, COUNT(*) AS n FROM chat_mensajes WHERE archivo_id IS NOT NULL AND fecha BETWEEN @desde AND @hasta GROUP BY usuario_id, archivo_id
+			SELECT usuario_id, COUNT(*) AS n FROM ${MENSAJES} WHERE archivo_id IS NOT NULL AND fecha BETWEEN @desde AND @hasta GROUP BY usuario_id, archivo_id
 		) GROUP BY 1`
 	);
 
@@ -169,7 +170,7 @@ export function podiosDelChat(db: Db, rango: Rango, ahora = new Date()): GrupoDe
 				podio('El de los testamentos', de((a) => (a.textos >= TEXTOS_MINIMOS ? a.palabras / a.textos : 0)), (n) => `${n.toLocaleString('es-AR', { maximumFractionDigits: 1 })} palabras`, 'Promedio por mensaje'),
 				podio('El mensaje más largo', de((a) => a.masLargo), cuenta('palabra', 'palabras')),
 				podio('El monólogo más largo', monologo, mensajes, 'Seguidos, sin que nadie conteste'),
-				podio('El de más vocabulario', leerConteo(db, rango, `SELECT usuario_id, COUNT(DISTINCT termino_id) FROM chat_cuentas WHERE clase = ${CLASES_TERMINO.palabra} AND ${EN_ESOS_MESES} GROUP BY 1`), cuenta('palabra distinta', 'palabras distintas')),
+				podio('El de más vocabulario', leerConteo(db, rango, `SELECT usuario_id, COUNT(DISTINCT termino_id) FROM ${CUENTAS} WHERE clase = ${CLASES_TERMINO.palabra} AND ${EN_ESOS_MESES} GROUP BY 1`), cuenta('palabra distinta', 'palabras distintas')),
 				podio('Más días seguidos escribiendo', seguidos, dias),
 				podio('El fantasma', ausente, dias, 'Seguidos sin escribir nada'),
 			],

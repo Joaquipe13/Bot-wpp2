@@ -7,19 +7,26 @@ import type { Usuario } from '../personas/usuarios';
 import { CLASES_TERMINO, contarPalabras, desarmar } from './texto';
 
 /**
- * Los mensajes del grupo, para las estadísticas. Se guardan los de quien está registrado. De una
- * foto, un sticker o un audio queda la huella que le pone WhatsApp: el archivo no se descarga ni se
- * guarda.
+ * Los mensajes del grupo, para las estadísticas. Se guardan los de todos, cada uno con su número. De
+ * una foto, un sticker o un audio queda la huella que le pone WhatsApp: el archivo no se descarga ni
+ * se guarda.
  */
 
 export const TIPOS_MENSAJE = ['texto', 'foto', 'sticker', 'video', 'gif', 'audio', 'archivo', 'encuesta', 'otro'] as const;
 export type TipoMensaje = (typeof TIPOS_MENSAJE)[number];
 
+/** Con qué nombra WhatsApp a alguien: el número, el otro id (LID) o los dos. */
+export interface Quien {
+	jid?: string | null;
+	telefono?: string | null;
+	/** El nombre que se puso en WhatsApp. */
+	apodo?: string | null;
+}
+
 export interface MensajeNuevo {
 	waId: string;
 	grupo: string;
-	/** Los ids de WhatsApp de quien lo mandó: puede venir el LID, el teléfono o los dos. */
-	autor: string[];
+	autor: Quien;
 	/** Segundos. */
 	momento: number;
 	tipo: TipoMensaje;
@@ -27,33 +34,48 @@ export interface MensajeNuevo {
 	archivo?: { huella: Buffer; nombre: string | null } | null;
 	segundos?: number | null;
 	/** De quién es el mensaje citado. */
-	respondeA?: string | null;
-	menciona?: string[];
+	respondeA?: Quien | null;
+	menciona?: Quien[];
 	reenviado?: boolean;
 }
 
 interface Guardado {
 	id: number;
-	usuarioId: number;
+	numeroId: number;
 	fecha: string;
 	texto: string | null;
 }
 
-/** El usuario registrado con alguno de esos ids. Los que esperan aprobación no cuentan. */
-function registrado(db: Db, ids: string[]): number | null {
-	const buscar = preparar(db, "SELECT id FROM usuarios WHERE estado = 'activo' AND nombre IS NOT jid AND (jid = @id OR telefono = @id)").pluck();
-	for (const id of ids) {
-		const usuario = id ? (buscar.get({ id }) as number | undefined) : undefined;
-		if (usuario !== undefined) return usuario;
+/**
+ * El número de esa persona. La primera vez lo anota, y después completa lo que falte. Si el LID y el
+ * teléfono llegaron por separado quedan dos: al registrarse son del mismo usuario.
+ */
+export function numeroDe(db: Db, quien: Quien): number {
+	const telefono = quien.telefono || null;
+	const jid = quien.jid && quien.jid !== telefono ? quien.jid : null;
+	if (!telefono && !jid) throw new ErrorDeNegocio('Falta de quién es.');
+	const visto = preparar(db, 'SELECT id, jid, telefono, apodo FROM chat_numeros WHERE telefono IN (@telefono, @jid) OR jid = @jid ORDER BY telefono IS NULL, id LIMIT 1').get({ telefono, jid }) as
+		| { id: number; jid: string | null; telefono: string | null; apodo: string | null }
+		| undefined;
+	if (!visto) return Number(preparar(db, 'INSERT INTO chat_numeros (telefono, jid, apodo) VALUES (?, ?, ?)').run(telefono, jid, quien.apodo || null).lastInsertRowid);
+	const nuevo = { id: visto.id, telefono: telefono ?? visto.telefono, jid: jid && jid !== visto.telefono ? jid : visto.jid, apodo: quien.apodo || visto.apodo };
+	if (nuevo.telefono !== visto.telefono || nuevo.jid !== visto.jid || nuevo.apodo !== visto.apodo) {
+		preparar(db, 'UPDATE OR IGNORE chat_numeros SET telefono = @telefono, jid = @jid, apodo = @apodo WHERE id = @id').run(nuevo);
 	}
-	return null;
+	return visto.id;
+}
+
+export function guardarMenciones(db: Db, waId: string, menciona: Quien[]): void {
+	const mensajeId = preparar(db, 'SELECT id FROM chat_mensajes WHERE wa_id = ?').pluck().get(waId) as number | undefined;
+	if (mensajeId === undefined) return;
+	for (const quien of menciona) preparar(db, 'INSERT OR IGNORE INTO chat_menciones (mensaje_id, numero_id) VALUES (?, ?)').run(mensajeId, numeroDe(db, quien));
 }
 
 const buscarGuardado = (db: Db, waId: string) =>
-	preparar(db, 'SELECT id, usuario_id AS usuarioId, fecha, texto FROM chat_mensajes WHERE wa_id = ? AND borrado = 0').get(waId) as Guardado | undefined;
+	preparar(db, 'SELECT id, numero_id AS numeroId, fecha, texto FROM chat_mensajes WHERE wa_id = ? AND borrado = 0').get(waId) as Guardado | undefined;
 
 /** Suma lo que tiene el texto a las cuentas de ese mes, o lo resta si se editó o se borró. */
-function contarTexto(db: Db, { usuarioId, fecha, texto }: Pick<Guardado, 'usuarioId' | 'fecha' | 'texto'>, cuanto: 1 | -1): void {
+function contarTexto(db: Db, { numeroId, fecha, texto }: Pick<Guardado, 'numeroId' | 'fecha' | 'texto'>, cuanto: 1 | -1): void {
 	// Si la primera vez se escribió sin tilde y después con tilde, se muestra con tilde.
 	const anotar = preparar(
 		db,
@@ -63,27 +85,26 @@ function contarTexto(db: Db, { usuarioId, fecha, texto }: Pick<Guardado, 'usuari
 	).pluck();
 	const sumar = preparar(
 		db,
-		`INSERT INTO chat_cuentas (clase, mes, usuario_id, termino_id, n) VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT (clase, mes, usuario_id, termino_id) DO UPDATE SET n = n + excluded.n`
+		`INSERT INTO chat_cuentas (clase, mes, numero_id, termino_id, n) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (clase, mes, numero_id, termino_id) DO UPDATE SET n = n + excluded.n`
 	);
 	const mes = fecha.slice(0, 7);
 	for (const { clase: nombre, valor, muestra } of desarmar(texto)) {
 		const clase = CLASES_TERMINO[nombre];
 		const id = anotar.get({ clase, valor, muestra }) as number;
-		sumar.run(clase, mes, usuarioId, id, cuanto);
-		if (cuanto < 0) preparar(db, 'DELETE FROM chat_cuentas WHERE clase = ? AND mes = ? AND usuario_id = ? AND termino_id = ? AND n <= 0').run(clase, mes, usuarioId, id);
+		sumar.run(clase, mes, numeroId, id, cuanto);
+		if (cuanto < 0) preparar(db, 'DELETE FROM chat_cuentas WHERE clase = ? AND mes = ? AND numero_id = ? AND termino_id = ? AND n <= 0').run(clase, mes, numeroId, id);
 	}
 }
 
-/** false si no se guardó: otro grupo, alguien sin registrar, repetido o apagado en la configuración. */
+/** false si no se guardó: otro grupo, repetido o apagado en la configuración. */
 export function guardarMensaje(db: Db, m: MensajeNuevo): boolean {
 	const config = leerConfig(db);
 	if (!config.guardarChat || grupoDeAvisos(db, config)?.jid !== m.grupo) return false;
-	const usuarioId = registrado(db, m.autor);
-	if (usuarioId === null) return false;
 	const cuando = new Date(m.momento * 1000);
 	const [fecha, texto] = [fechaDe(cuando), m.texto || null];
 	return db.transaction(() => {
+		const numeroId = numeroDe(db, m.autor);
 		const archivoId = m.archivo
 			? preparar(
 					db,
@@ -93,19 +114,18 @@ export function guardarMensaje(db: Db, m: MensajeNuevo): boolean {
 					.pluck()
 					.get(m.archivo.huella, m.tipo, m.archivo.nombre)
 			: null;
-		const { changes, lastInsertRowid } = preparar(
+		const { changes } = preparar(
 			db,
-			`INSERT OR IGNORE INTO chat_mensajes (wa_id, usuario_id, momento, fecha, hora, tipo, texto, palabras, archivo_id, segundos, responde_a, reenviado)
+			`INSERT OR IGNORE INTO chat_mensajes (wa_id, numero_id, momento, fecha, hora, tipo, texto, palabras, archivo_id, segundos, responde_a, reenviado)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 		).run(
-			m.waId, usuarioId, m.momento, fecha, cuando.getHours(), m.tipo, texto, contarPalabras(texto), archivoId, m.segundos ?? null,
-			m.respondeA ? registrado(db, [m.respondeA]) : null, m.reenviado ? 1 : 0
+			m.waId, numeroId, m.momento, fecha, cuando.getHours(), m.tipo, texto, contarPalabras(texto), archivoId, m.segundos ?? null,
+			m.respondeA ? numeroDe(db, m.respondeA) : null, m.reenviado ? 1 : 0
 		);
 		// Al reconectarse, WhatsApp puede mandar de nuevo los últimos.
 		if (!changes) return false;
-		const mencionados = new Set((m.menciona ?? []).map((id) => registrado(db, [id])));
-		for (const id of mencionados) if (id !== null) preparar(db, 'INSERT INTO chat_menciones (mensaje_id, usuario_id) VALUES (?, ?)').run(lastInsertRowid, id);
-		contarTexto(db, { usuarioId, fecha, texto }, 1);
+		guardarMenciones(db, m.waId, m.menciona ?? []);
+		contarTexto(db, { numeroId, fecha, texto }, 1);
 		return true;
 	}).immediate();
 }
@@ -131,17 +151,17 @@ export function borrarMensaje(db: Db, waId: string): void {
 }
 
 /** `emoji` null: la sacó. */
-export function guardarReaccion(db: Db, waId: string, autor: string[], emoji: string | null, momento = new Date()): void {
+export function guardarReaccion(db: Db, waId: string, autor: Quien, emoji: string | null, momento = new Date()): void {
 	const mensaje = buscarGuardado(db, waId);
-	const usuarioId = mensaje ? registrado(db, autor) : null;
-	if (!mensaje || usuarioId === null) return;
-	if (!emoji) preparar(db, 'DELETE FROM chat_reacciones WHERE mensaje_id = ? AND usuario_id = ?').run(mensaje.id, usuarioId);
+	if (!mensaje) return;
+	const numeroId = numeroDe(db, autor);
+	if (!emoji) preparar(db, 'DELETE FROM chat_reacciones WHERE mensaje_id = ? AND numero_id = ?').run(mensaje.id, numeroId);
 	else {
 		preparar(
 			db,
-			`INSERT INTO chat_reacciones (mensaje_id, usuario_id, emoji, fecha) VALUES (?, ?, ?, ?)
-			ON CONFLICT (mensaje_id, usuario_id) DO UPDATE SET emoji = excluded.emoji`
-		).run(mensaje.id, usuarioId, emoji, fechaDe(momento));
+			`INSERT INTO chat_reacciones (mensaje_id, numero_id, emoji, fecha) VALUES (?, ?, ?, ?)
+			ON CONFLICT (mensaje_id, numero_id) DO UPDATE SET emoji = excluded.emoji`
+		).run(mensaje.id, numeroId, emoji, fechaDe(momento));
 	}
 }
 
@@ -150,7 +170,7 @@ export function recontar(db: Db): void {
 	db.transaction(() => {
 		db.exec('DELETE FROM chat_cuentas; DELETE FROM chat_terminos;');
 		const palabras = db.prepare('UPDATE chat_mensajes SET palabras = ? WHERE id = ?');
-		const todos = db.prepare('SELECT id, usuario_id AS usuarioId, fecha, texto FROM chat_mensajes WHERE texto IS NOT NULL ORDER BY id').all() as Guardado[];
+		const todos = db.prepare('SELECT id, numero_id AS numeroId, fecha, texto FROM chat_mensajes WHERE texto IS NOT NULL ORDER BY id').all() as Guardado[];
 		for (const mensaje of todos) {
 			palabras.run(contarPalabras(mensaje.texto), mensaje.id);
 			contarTexto(db, mensaje, 1);

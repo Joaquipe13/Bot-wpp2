@@ -3,6 +3,9 @@ import type { proto, WAMessage, WAMessageKey } from '@whiskeysockets/baileys';
 /** "549…:12@s.whatsapp.net" → "549…". Así se guarda cada persona en la base. */
 export const soloId = (jid?: string | null): string => (jid || '').split(':')[0]!.split('@')[0]!;
 
+/** El id que manda WhatsApp puede ser el número o el otro (LID). */
+export const quienEs = (jid?: string | null) => ({ jid: soloId(jid), telefono: jid?.endsWith('@s.whatsapp.net') ? soloId(jid) : null });
+
 /** Un grupo o un chat con alguien. Los estados y los canales también llegan como mensajes, y no se contestan. */
 export const esConversacion = (chat?: string | null): chat is string => /@(g\.us|lid|s\.whatsapp\.net)$/.test(chat ?? '');
 

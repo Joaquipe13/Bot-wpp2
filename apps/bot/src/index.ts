@@ -31,7 +31,7 @@ async function main() {
 		},
 		reaccion: (mensajeId, autor, emoji) => {
 			anotarReaccionDelChat(mensajeId, autor, emoji);
-			recibirReaccion(mensajeId, autor, emoji);
+			recibirReaccion(mensajeId, autor.jid, emoji);
 		},
 		llego: anotarMensaje,
 		cambio: anotarCambio,

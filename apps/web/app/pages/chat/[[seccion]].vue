@@ -52,7 +52,7 @@ const elegir = (dato: 'periodo' | 'de', e: Event) => navigateTo({ query: { ...ro
 				<ChatArchivos v-else-if="data.seccion === 'archivos'" :datos="data" @cambio="refresh()" />
 				<ChatHorarios v-else-if="data.seccion === 'horarios'" :datos="data" />
 				<ChatVinculos v-else :datos="data" />
-				<p class="ayuda">Cuenta solo los mensajes de los que están registrados.<template v-if="data.completoDesde"> Las reacciones, las respuestas y los reenviados, desde el {{ diaCorto(data.completoDesde) }}: lo anterior salió de un chat exportado, que no los trae.</template></p>
+				<p class="ayuda">Muestra solo a los que están registrados. Los mensajes de los demás se guardan, y aparecen cuando se registran.<template v-if="data.completoDesde"> Las reacciones, las respuestas y los reenviados, desde el {{ diaCorto(data.completoDesde) }}: lo anterior salió de un chat exportado, que no los trae.</template></p>
 			</template>
 		</template>
 	</section>

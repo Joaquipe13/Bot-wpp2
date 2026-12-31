@@ -726,4 +726,82 @@ export const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 	) WITHOUT ROWID;
 	CREATE INDEX idx_chat_cuentas ON chat_cuentas(termino_id);
 	`,
+	// 25: los mensajes cuelgan del número y no del usuario. Se guardan los de todos, y los de alguien
+	// se ven cuando se registra con ese número.
+	`
+	CREATE TABLE chat_numeros (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		telefono TEXT UNIQUE,
+		-- El otro id con que lo nombra WhatsApp (LID). A veces llega solo ese.
+		jid TEXT,
+		-- El nombre que se puso en WhatsApp: con ese figura en las menciones de un chat exportado.
+		apodo TEXT
+	);
+	CREATE INDEX idx_chat_numeros_jid ON chat_numeros(jid);
+	-- Con el id de su usuario, así lo que ya hay se copia tal cual.
+	INSERT INTO chat_numeros (id, telefono, jid) SELECT id, telefono, CASE WHEN jid IS NOT telefono THEN jid END FROM usuarios
+		WHERE id IN (SELECT usuario_id FROM chat_mensajes UNION SELECT responde_a FROM chat_mensajes UNION SELECT usuario_id FROM chat_menciones UNION SELECT usuario_id FROM chat_reacciones);
+
+	CREATE TABLE chat_mensajes_nueva (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		wa_id TEXT NOT NULL UNIQUE,
+		numero_id INTEGER NOT NULL REFERENCES chat_numeros(id),
+		-- En segundos. La fecha y la hora son las de acá, para no calcularlas en cada consulta.
+		momento INTEGER NOT NULL,
+		fecha TEXT NOT NULL,
+		hora INTEGER NOT NULL,
+		tipo TEXT NOT NULL,
+		-- NULL: no tenía, o lo borraron.
+		texto TEXT,
+		palabras INTEGER NOT NULL DEFAULT 0,
+		archivo_id INTEGER REFERENCES chat_archivos(id),
+		-- Lo que dura un audio o un video.
+		segundos INTEGER,
+		-- De quién era el mensaje citado.
+		responde_a INTEGER REFERENCES chat_numeros(id),
+		reenviado INTEGER NOT NULL DEFAULT 0,
+		editado INTEGER NOT NULL DEFAULT 0,
+		borrado INTEGER NOT NULL DEFAULT 0
+	);
+	INSERT INTO chat_mensajes_nueva (id, wa_id, numero_id, momento, fecha, hora, tipo, texto, palabras, archivo_id, segundos, responde_a, reenviado, editado, borrado)
+		SELECT id, wa_id, usuario_id, momento, fecha, hora, tipo, texto, palabras, archivo_id, segundos, responde_a, reenviado, editado, borrado FROM chat_mensajes;
+	DROP TABLE chat_mensajes;
+	ALTER TABLE chat_mensajes_nueva RENAME TO chat_mensajes;
+	CREATE INDEX idx_chat_mensajes ON chat_mensajes(fecha, momento, numero_id, tipo, hora);
+	CREATE INDEX idx_chat_mensajes_archivo ON chat_mensajes(archivo_id, fecha) WHERE archivo_id IS NOT NULL;
+
+	CREATE TABLE chat_menciones_nueva (
+		mensaje_id INTEGER NOT NULL REFERENCES chat_mensajes(id) ON DELETE CASCADE,
+		numero_id INTEGER NOT NULL REFERENCES chat_numeros(id),
+		PRIMARY KEY (mensaje_id, numero_id)
+	) WITHOUT ROWID;
+	INSERT INTO chat_menciones_nueva SELECT mensaje_id, usuario_id FROM chat_menciones;
+	DROP TABLE chat_menciones;
+	ALTER TABLE chat_menciones_nueva RENAME TO chat_menciones;
+
+	CREATE TABLE chat_reacciones_nueva (
+		mensaje_id INTEGER NOT NULL REFERENCES chat_mensajes(id) ON DELETE CASCADE,
+		numero_id INTEGER NOT NULL REFERENCES chat_numeros(id),
+		emoji TEXT NOT NULL,
+		fecha TEXT NOT NULL,
+		PRIMARY KEY (mensaje_id, numero_id)
+	) WITHOUT ROWID;
+	INSERT INTO chat_reacciones_nueva SELECT mensaje_id, usuario_id, emoji, fecha FROM chat_reacciones;
+	DROP TABLE chat_reacciones;
+	ALTER TABLE chat_reacciones_nueva RENAME TO chat_reacciones;
+	CREATE INDEX idx_chat_reacciones ON chat_reacciones(fecha);
+
+	CREATE TABLE chat_cuentas_nueva (
+		clase INTEGER NOT NULL,
+		mes TEXT NOT NULL,
+		numero_id INTEGER NOT NULL REFERENCES chat_numeros(id),
+		termino_id INTEGER NOT NULL REFERENCES chat_terminos(id),
+		n INTEGER NOT NULL,
+		PRIMARY KEY (clase, mes, numero_id, termino_id)
+	) WITHOUT ROWID;
+	INSERT INTO chat_cuentas_nueva SELECT clase, mes, usuario_id, termino_id, n FROM chat_cuentas;
+	DROP TABLE chat_cuentas;
+	ALTER TABLE chat_cuentas_nueva RENAME TO chat_cuentas;
+	CREATE INDEX idx_chat_cuentas ON chat_cuentas(termino_id);
+	`,
 ];

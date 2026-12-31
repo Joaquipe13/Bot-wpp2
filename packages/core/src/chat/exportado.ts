@@ -3,12 +3,11 @@ import type { Db } from '../base/db';
 import { ErrorDeNegocio } from '../base/errores';
 import type { Fecha } from '../base/fechas';
 import { grupoDeAvisos } from '../juntadas/avisos';
-import { borrarMensaje, editarMensaje, guardarMensaje, type TipoMensaje } from './mensajes';
+import { borrarMensaje, editarMensaje, guardarMenciones, guardarMensaje, numeroDe, type Quien, type TipoMensaje } from './mensajes';
 
 /**
  * Los mensajes de antes del bot, desde el chat que exporta WhatsApp en Android y en español. No trae
- * reacciones, a quién se contesta ni qué se reenvió. Repetirlo no duplica: sirve para sumar los de
- * alguien que se registró después.
+ * reacciones, a quién se contesta ni qué se reenvió. Repetirlo no duplica.
  */
 
 /** Con qué empieza el id de los que salieron de ahí. */
@@ -93,35 +92,38 @@ export function leerExportado(todo: string): MensajeExportado[] {
 	});
 }
 
-/** Cuántos se guardaron, cuántos ya estaban y cuántos son de alguien sin registrar. */
-export function cargarExportado(db: Db, mensajes: MensajeExportado[]): { nuevos: number; estaban: number; sinRegistrar: number } {
+/** Cuántos se guardaron y cuántos ya estaban. */
+export function cargarExportado(db: Db, mensajes: MensajeExportado[]): { nuevos: number; estaban: number } {
 	const grupo = grupoDeAvisos(db)?.jid;
 	if (!grupo) throw new ErrorDeNegocio('El bot todavía no tiene un grupo donde avisar.');
-	const gente = db.prepare("SELECT id, nombre, jid, telefono FROM usuarios WHERE estado = 'activo' AND nombre IS NOT jid").all() as Array<{ id: number; nombre: string; jid: string | null; telefono: string | null }>;
-	const porNumero = new Map(gente.flatMap((u) => [u.jid, u.telefono].filter(Boolean).map((n) => [n!, u.id] as const)));
-	const porNombre = new Map(gente.map((u) => [u.nombre, u.jid ?? u.telefono]));
+	// Las menciones traen el nombre de WhatsApp. El del usuario suele ser el mismo.
+	const nombrados = db
+		.prepare('SELECT nombre, jid, telefono FROM usuarios WHERE nombre IS NOT jid UNION ALL SELECT apodo, jid, telefono FROM chat_numeros WHERE apodo IS NOT NULL')
+		.all() as Array<{ nombre: string; jid: string | null; telefono: string | null }>;
+	const porNombre = new Map<string, Quien>(nombrados.map(({ nombre, jid, telefono }) => [nombre.trim(), { jid, telefono }]));
+	// El chat trae solo el teléfono, y el bot puede haber visto a esa persona solo por el otro id.
+	const jidDe = new Map(nombrados.map(({ jid, telefono }) => [telefono, jid]));
 	// Desde el primero que guardó el bot, los de esa persona ya están.
-	const desde = new Map(db.prepare(`SELECT usuario_id, MIN(momento) FROM chat_mensajes WHERE wa_id NOT LIKE '${VIEJO}%' GROUP BY usuario_id`).raw().all() as Array<[number, number]>);
-	const enEseMinuto = db.prepare(`SELECT 1 FROM chat_mensajes WHERE usuario_id = ? AND momento BETWEEN ? AND ? AND texto IS ? AND wa_id NOT LIKE '${VIEJO}%'`);
+	const desde = new Map(db.prepare(`SELECT numero_id, MIN(momento) FROM chat_mensajes WHERE wa_id NOT LIKE '${VIEJO}%' GROUP BY numero_id`).raw().all() as Array<[number, number]>);
+	const enEseMinuto = db.prepare(`SELECT 1 FROM chat_mensajes WHERE numero_id = ? AND momento BETWEEN ? AND ? AND texto IS ? AND wa_id NOT LIKE '${VIEJO}%'`);
 
-	const cuenta = { nuevos: 0, estaban: 0, sinRegistrar: 0 };
+	const cuenta = { nuevos: 0, estaban: 0 };
 	db.transaction(() => {
 		for (const m of mensajes) {
-			const usuarioId = porNumero.get(m.autor);
-			if (usuarioId === undefined) {
-				cuenta.sinRegistrar++;
-				continue;
-			}
-			const menciona: string[] = [];
+			const autor = { telefono: m.autor, jid: jidDe.get(m.autor) };
+			const numeroId = numeroDe(db, autor);
+			const menciona: Quien[] = [];
 			const texto = m.texto?.replace(MENCION, (_, nombre: string) => {
-				const id = porNombre.get(nombre.trim());
-				if (id) menciona.push(id);
-				return id ? `@${id}` : nombre.trim() === 'todos' ? '@todos' : '';
+				const quien = porNombre.get(nombre.trim());
+				if (quien) menciona.push(quien);
+				return quien ? `@${quien.jid ?? quien.telefono}` : nombre.trim() === 'todos' ? '@todos' : '';
 			}).trim() || null;
-			const [minuto, primero] = [m.momento - (m.momento % 60), desde.get(usuarioId) ?? Infinity];
-			const esta = minuto > primero || (minuto + 59 >= primero && enEseMinuto.get(usuarioId, minuto, minuto + 59, texto) !== undefined);
+			const [minuto, primero] = [m.momento - (m.momento % 60), desde.get(numeroId) ?? Infinity];
+			const esta = minuto > primero || (minuto + 59 >= primero && enEseMinuto.get(numeroId, minuto, minuto + 59, texto) !== undefined);
 			const archivo = m.huella ? { huella: Buffer.from(m.huella, 'hex'), nombre: m.tipo === 'archivo' ? (m.archivo ?? null) : null } : null;
-			if (esta || !guardarMensaje(db, { waId: m.id, grupo, autor: [m.autor], momento: m.momento, tipo: m.tipo, texto, archivo, segundos: m.segundos ?? null, menciona })) {
+			if (esta || !guardarMensaje(db, { waId: m.id, grupo, autor, momento: m.momento, tipo: m.tipo, texto, archivo, segundos: m.segundos ?? null, menciona })) {
+				// La vez anterior podía no saberse de quién era un nombre.
+				guardarMenciones(db, m.id, menciona);
 				cuenta.estaban++;
 				continue;
 			}
