@@ -10,6 +10,8 @@ Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 - **Tamaño.** Unos 47 MB por año con 400 mensajes por día, con los índices incluidos.
 - **Palabras vacías y puteadas.** Son dos listas en `texto.ts`. Se aplican al consultar, así que se cambian sin recontar.
 - **Actualización de la base (versión 24).** Agrega las tablas `chat_*`.
+- **Los mensajes de antes del bot.** Salen del chat que exporta WhatsApp. Exportado con los archivos, de cada foto y sticker se calcula la misma huella que manda WhatsApp, así lo viejo y lo nuevo se cuentan juntos. Los archivos se leen en la PC y no se suben.
+- **Los que no se cargan.** Los que WhatsApp exporta vacíos, como los encabezados de álbum, y los que no llegaron a descifrarse. El bot tampoco guarda esos.
 
 ## 31 de diciembre de 2026: una sola pestaña para Awards, Pokémon y FIM
 

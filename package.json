@@ -8,6 +8,7 @@
     "dev:bot": "pnpm --filter @top/core build && pnpm --filter @top/bot dev",
     "dev:web": "pnpm --filter @top/web dev",
     "drive:auth": "pnpm --filter @top/core build && pnpm --filter @top/bot drive:auth",
+    "chat:leer": "pnpm --filter @top/core build && pnpm --filter @top/bot chat:leer",
     "dev:login": "pnpm --filter @top/core dev:login"
   },
   "devDependencies": {

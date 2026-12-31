@@ -7,9 +7,9 @@ import type { Usuario } from '../personas/usuarios';
 import { CLASES_TERMINO, contarPalabras, desarmar } from './texto';
 
 /**
- * Los mensajes del grupo, para las estadísticas. Se guardan los de quien está registrado, desde que
- * se registró. De una foto, un sticker o un audio queda la huella que le pone WhatsApp: el archivo
- * no se descarga ni se guarda.
+ * Los mensajes del grupo, para las estadísticas. Se guardan los de quien está registrado. De una
+ * foto, un sticker o un audio queda la huella que le pone WhatsApp: el archivo no se descarga ni se
+ * guarda.
  */
 
 export const TIPOS_MENSAJE = ['texto', 'foto', 'sticker', 'video', 'gif', 'audio', 'archivo', 'encuesta', 'otro'] as const;

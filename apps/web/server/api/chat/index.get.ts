@@ -1,4 +1,4 @@
-import { archivosDelChat, genteDelChat, horariosDelChat, mesesDelChat, palabrasDelChat, podiosDelChat, rangoDe, resumenDelChat, vinculosDelChat } from '@top/core';
+import { archivosDelChat, completoDesde, genteDelChat, horariosDelChat, mesesDelChat, palabrasDelChat, podiosDelChat, rangoDe, resumenDelChat, vinculosDelChat } from '@top/core';
 import { z } from 'zod';
 
 const Pedido = z.object({
@@ -12,7 +12,7 @@ const Pedido = z.object({
 export default endpoint('web:chat.ver', (event, { db }) => {
 	const { seccion, periodo, de = null } = Pedido.parse(getQuery(event));
 	const rango = rangoDe(periodo);
-	const comun = { periodo, de, meses: mesesDelChat(db), gente: [...genteDelChat(db)].map(([id, nombre]) => ({ id, nombre })) };
+	const comun = { periodo, de, meses: mesesDelChat(db), gente: [...genteDelChat(db)].map(([id, nombre]) => ({ id, nombre })), completoDesde: completoDesde(db) };
 	switch (seccion) {
 		case 'resumen':
 			return { ...comun, seccion, ...resumenDelChat(db, rango) };

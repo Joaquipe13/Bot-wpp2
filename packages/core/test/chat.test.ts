@@ -2,8 +2,8 @@ import assert from 'assert/strict';
 import { createHash } from 'crypto';
 import { test } from 'node:test';
 import {
-	abrirBase, archivosDelChat, asignarTopero, borrarMensaje, buscarEnElChat, buscarUsuario, contarPalabras, crearEvento, crearTopero, crearUsuario, desarmar, duracion, editarMensaje,
-	guardarClase, guardarConfig, guardarGrupos, guardarMensaje, guardarReaccion, horariosDelChat, mesesDelChat, nombrarArchivo, palabrasDelChat, podiosDelChat, rangoDe, recontar, resumenDelChat,
+	abrirBase, archivosDelChat, asignarTopero, borrarMensaje, buscarEnElChat, buscarUsuario, cargarExportado, completoDesde, contarPalabras, crearEvento, crearTopero, crearUsuario, desarmar, duracion, editarMensaje,
+	guardarClase, guardarConfig, guardarGrupos, guardarMensaje, guardarReaccion, horariosDelChat, leerExportado, mesesDelChat, nombrarArchivo, palabrasDelChat, podiosDelChat, rangoDe, recontar, resumenDelChat,
 	vinculosDelChat, type Db, type MensajeNuevo,
 } from '../src';
 
@@ -198,4 +198,59 @@ test('resumen: totales, todos los registrados y la evolución sin huecos', () =>
 	assert.deepEqual(todo.evolucion, [{ cuando: '2027-03', n: 2 }, { cuando: '2027-04', n: 0 }, { cuando: '2027-05', n: 1 }]);
 	const marzo = resumenDelChat(db, rangoDe('2027-03'), new Date('2027-03-04T12:00:00'));
 	assert.deepEqual(marzo.evolucion.map((d) => d.n), [1, 0, 1, 0]);
+});
+
+test('un chat exportado se lee ordenado, y se carga una sola vez y solo lo de los registrados', () => {
+	const { db, decir } = preparar();
+	db.prepare("UPDATE usuarios SET telefono = '5493410000000' WHERE jid = 'lid0'").run();
+	db.prepare("UPDATE usuarios SET telefono = '5493410000001' WHERE jid = 'lid1'").run();
+	const [ana, beto, otro] = ['+54 9 341 000-0000', '+54 9 341 000-0001', '+54 9 341 000-0002'];
+	const hora = (h: string) => `${h}\u202fp.\u202fm.`;
+	const texto = [
+		`10/8/2026, ${hora('9:47')} - Se añadió al grupo`,
+		`10/8/2026, ${hora('9:49')} - ${ana}: jajaja: qué`,
+		'hacés',
+		`1/8/2026, 12:05\u202fa.\u202fm. - ${beto}: \u200eSTK-1.webp (archivo adjunto)`,
+		`10/8/2026, ${hora('9:49')} - ${beto}: \u200eIMG-1.jpg (archivo adjunto)`,
+		'mirá @\u2068~ Ana Pérez\u2069 y @\u2068~Nadie\u2069',
+		`10/8/2026, ${hora('9:49')} - ${ana}: bien <Se editó este mensaje.>`,
+		`10/8/2026, ${hora('9:50')} - ${ana}: ok`,
+		`10/8/2026, ${hora('9:50')} - ${ana}: ok`,
+		`10/8/2026, ${hora('9:50')} - ${ana}: `,
+		`10/8/2026, ${hora('9:51')} - ${ana}: Se eliminó este mensaje.`,
+		`10/8/2026, ${hora('9:51')} - ${ana}: ENCUESTA:`,
+		'¿Vamos?',
+		'OPCIÓN: Sí (2 votos)',
+		`10/8/2026, ${hora('9:52')} - ${ana}: <Multimedia omitido>`,
+		`10/8/2026, ${hora('9:52')} - ${ana}: Apunte.pdf (archivo adjunto)`,
+		`10/8/2026, ${hora('9:53')} - ${otro}: hola`,
+		`10/8/2026, ${hora('9:53')} - El Bot: ❌ no`,
+		`10/8/2026, ${hora('10:00')} - ${ana}: esto ya lo guardó el bot`,
+		`10/8/2026, ${hora('10:00')} - ${ana}: esto no`,
+		`10/8/2026, ${hora('10:05')} - ${ana}: esto tampoco se repite`,
+	].join('\n');
+	const leidos = leerExportado(texto).map((m) => (m.archivo ? { ...m, huella: huella(m.archivo).toString('hex') } : m));
+	assert.deepEqual(leidos.slice(0, 4).map((m) => [m.momento - seg('2026-08-10T21:49'), m.tipo, m.texto?.split(' ')[0]]), [
+		[seg('2026-08-01T00:05') - seg('2026-08-10T21:49'), 'sticker', undefined], [0, 'texto', 'jajaja:'], [20, 'foto', 'mirá'], [40, 'texto', 'bien'],
+	]);
+	assert.equal(leidos[1]!.texto, 'jajaja: qué\nhacés');
+	assert.deepEqual(leidos.slice(4).map((m) => m.tipo), ['texto', 'texto', 'otro', 'encuesta', 'otro', 'archivo', 'texto', 'texto', 'texto', 'texto']);
+	assert.equal(new Set(leidos.map((m) => m.id)).size, leidos.length);
+
+	assert.equal(completoDesde(db), null);
+	decir('lid0', '2026-08-10T22:00', 'esto ya lo guardó el bot');
+	assert.deepEqual(cargarExportado(db, leidos), { nuevos: 11, estaban: 2, sinRegistrar: 1 });
+	assert.deepEqual(cargarExportado(db, leidos), { nuevos: 0, estaban: 13, sinRegistrar: 1 });
+	assert.equal(completoDesde(db), '2026-08-10');
+	const fila = (id: string) => db.prepare('SELECT tipo, texto, palabras, editado, borrado FROM chat_mensajes WHERE wa_id = ?').get(id);
+	assert.deepEqual([fila(leidos[2]!.id), fila(leidos[3]!.id), fila(leidos[6]!.id)], [
+		{ tipo: 'foto', texto: 'mirá @lid0 y', palabras: 3, editado: 0, borrado: 0 },
+		{ tipo: 'texto', texto: 'bien', palabras: 1, editado: 1, borrado: 0 },
+		{ tipo: 'otro', texto: null, palabras: 0, editado: 0, borrado: 1 },
+	]);
+	assert.deepEqual(db.prepare('SELECT u.jid FROM chat_menciones c JOIN usuarios u ON u.id = c.usuario_id').pluck().all(), ['lid0']);
+	assert.deepEqual(db.prepare('SELECT tipo, nombre FROM chat_archivos ORDER BY id').all(), [{ tipo: 'sticker', nombre: null }, { tipo: 'foto', nombre: null }, { tipo: 'archivo', nombre: 'Apunte.pdf' }]);
+
+	db.prepare("UPDATE usuarios SET estado = 'activo', telefono = '5493410000002', nombre = 'Ceci' WHERE jid = 'lid9'").run();
+	assert.deepEqual(cargarExportado(db, leidos), { nuevos: 1, estaban: 13, sinRegistrar: 0 }, 'se registró después');
 });

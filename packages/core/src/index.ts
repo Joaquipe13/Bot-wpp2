@@ -10,6 +10,7 @@ export * from './base/fechas';
 export * from './base/limite';
 export * from './base/texto';
 export * from './chat/estadisticas';
+export * from './chat/exportado';
 export * from './chat/mensajes';
 export * from './chat/podios';
 export * from './chat/texto';

@@ -90,12 +90,12 @@ Están en la pestaña **Awards**, cada una con sus permisos, que al principio ti
 
 ## Estadísticas del chat (hecho)
 
-- El bot guarda los mensajes del grupo donde avisa, solo los de la gente registrada y desde que se registró. Se apaga en **Administrar → Configuración**.
+- El bot guarda los mensajes del grupo donde avisa, solo los de la gente registrada. Se apaga en **Administrar → Configuración**.
 - De las fotos, stickers, audios y videos se guarda la huella que les pone WhatsApp, nunca el archivo. Reenviado tiene la misma; descargado y vuelto a subir, otra.
 - Si alguien borra un mensaje para todos, el texto se borra también de la base. Si lo edita, queda el nuevo.
 - La pestaña **Chat** tiene resumen, podios, palabras, fotos y stickers, horarios y quién le contesta o reacciona a quién, por mes, por año o de siempre. Al principio la ve solo el owner.
 - SQLite no tiene procedimientos: las consultas están en `packages/core/src/chat/`. Las palabras y los emojis se cuentan al llegar cada mensaje (`chat_cuentas`), así la pantalla no lee todos los textos. Si cambia cómo se cuentan, `recontar` rehace esa tabla.
-- Falta cargar los mensajes anteriores, desde el chat exportado de WhatsApp.
+- Los mensajes de antes del bot se cargan desde el chat exportado de WhatsApp, con `chatExportado.ts`. No trae reacciones, respuestas ni reenviados: la pantalla avisa desde cuándo están. Se puede repetir sin duplicar, para sumar a quien se registre después.
 
 ## 4. Avisos por mail
 

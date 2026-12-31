@@ -8,7 +8,8 @@
     "start": "node dist/index.js",
     "test": "tsc -p tsconfig.test.json && node -r ts-node/register/transpile-only --test test/whatsapp.test.ts test/chat.test.ts test/estadisticas.test.ts",
     "dev": "tsc-watch --noClear -p ./tsconfig.json --onSuccess \"node ./dist/index.js\"",
-    "drive:auth": "ts-node src/autorizarDrive.ts"
+    "drive:auth": "ts-node src/autorizarDrive.ts",
+    "chat:leer": "ts-node src/chatExportado.ts leer"
   },
   "dependencies": {
     "@top/core": "workspace:*",
