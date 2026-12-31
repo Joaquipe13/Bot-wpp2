@@ -3,7 +3,7 @@ import { createHash } from 'crypto';
 import { test } from 'node:test';
 import {
 	abrirBase, archivosDelChat, asignarTopero, borrarMensaje, buscarEnElChat, buscarUsuario, cargarExportado, completoDesde, contarPalabras, crearEvento, crearTopero, crearUsuario, desarmar, duracion, editarMensaje,
-	guardarClase, guardarConfig, guardarGrupos, guardarMensaje, guardarReaccion, horariosDelChat, leerExportado, mesesDelChat, nombrarArchivo, palabrasDelChat, podiosDelChat, rangoDe, recontar, resumenDelChat,
+	guardarClase, guardarConfig, guardarGrupos, guardarMensaje, guardarReaccion, horariosDelChat, huecosDelChat, leerExportado, mesesDelChat, nombrarArchivo, palabrasDelChat, podiosDelChat, rangoDe, recontar, resumenDelChat,
 	vinculosDelChat, type Db, type MensajeNuevo,
 } from '../src';
 
@@ -230,7 +230,9 @@ test('un chat exportado se lee ordenado y se carga una sola vez', () => {
 		`10/8/2026, ${hora('10:00')} - ${ana}: esto no`,
 		`10/8/2026, ${hora('10:05')} - ${ana}: esto tampoco se repite`,
 	].join('\n');
-	const leidos = leerExportado(texto).map((m) => (m.archivo ? { ...m, huella: huella(m.archivo).toString('hex') } : m));
+	const { mensajes, sinNumero } = leerExportado(texto);
+	assert.deepEqual([...sinNumero], [['El Bot', 1]]);
+	const leidos = mensajes.map((m) => (m.archivo ? { ...m, huella: huella(m.archivo).toString('hex') } : m));
 	assert.deepEqual(leidos.slice(0, 4).map((m) => [m.momento - seg('2026-08-10T21:49'), m.tipo, m.texto?.split(' ')[0]]), [
 		[seg('2026-08-01T00:05') - seg('2026-08-10T21:49'), 'sticker', undefined], [0, 'texto', 'jajaja:'], [20, 'foto', 'mirá'], [40, 'texto', 'bien'],
 	]);
@@ -256,6 +258,50 @@ test('un chat exportado se lee ordenado y se carga una sola vez', () => {
 	decir('', '2026-08-10T22:06', 'yo soy Nadie', { autor: { jid: 'lid7', telefono: '5493410000007', apodo: 'Nadie' } });
 	cargarExportado(db, leidos);
 	assert.deepEqual(mencionados(), ['lid0', 'lid7'], 'al saberse de quién es el nombre, se completa');
+});
+
+test('el exportado de una cuenta con la gente agendada se lee con el número de cada nombre', () => {
+	const { db } = preparar();
+	const texto = [
+		'1/2/2026, 10:00 - Ana Facu: Eliminaste este mensaje.',
+		'1/2/2026, 10:01 - Beto 🏀: hola @\u2068Ana Facu\u2069, @\u2068+54 9 341 000-0002\u2069 y @\u2068Otro\u2069',
+		'1/2/2026, 10:02 - +54 9 341 000-0002: <Se omitió el mensaje de voz de reproducción única.>',
+		'1/2/2026, 10:03 - Otro: no sé quién soy',
+		'1/2/2026, 10:04 - Beto 🏀: <Multimedia omitido>',
+		'1/2/2026, 10:05 - Beto 🏀: EVENTO: Juntada',
+	].join('\n');
+	const { mensajes, sinNumero } = leerExportado(texto, new Map([['Ana Facu', '5490000000'], ['Beto 🏀', '5490000001']]));
+	assert.deepEqual([...sinNumero], [['Otro', 1]]);
+	assert.deepEqual(mensajes.map((m) => [m.autor, m.tipo, m.borrado ?? false]), [['5490000000', 'otro', true], ['5490000001', 'texto', false], ['5493410000002', 'audio', false], ['5490000001', 'otro', false], ['5490000001', 'otro', false]]);
+	assert.deepEqual(cargarExportado(db, mensajes), { nuevos: 5, estaban: 0 });
+	assert.equal(db.prepare("SELECT texto FROM chat_mensajes WHERE tipo = 'texto'").pluck().get(), 'hola @5490000000, @5493410000002 y');
+	assert.deepEqual(db.prepare('SELECT telefono FROM chat_menciones c JOIN chat_numeros n ON n.id = c.numero_id ORDER BY 1').pluck().all(), ['5490000000', '5493410000002']);
+
+	// En el de otra cuenta estaba el archivo que en este faltaba.
+	const completo = mensajes.map((m, i) => (i === 3 ? { ...m, tipo: 'sticker' as const, huella: huella('gato').toString('hex') } : m));
+	assert.deepEqual(cargarExportado(db, completo), { nuevos: 0, estaban: 5 });
+	assert.deepEqual(db.prepare('SELECT m.tipo, a.huella FROM chat_mensajes m JOIN chat_archivos a ON a.id = m.archivo_id').all(), [{ tipo: 'sticker', huella: huella('gato') }]);
+});
+
+test('los días que faltan en el exportado no son un silencio ni una ausencia', () => {
+	const { db, decir } = preparar();
+	const viejo = (autor: string, cuando: string) => decir(autor, cuando, 'hola', { waId: `viejo-${autor}${cuando}` });
+	assert.deepEqual(huecosDelChat(db), []);
+	decir('lid0', '2027-03-08T10:00', 'en vivo');
+	decir('lid1', '2027-03-20T10:00', 'en vivo');
+	assert.deepEqual(huecosDelChat(db), [], 'lo que guardó el bot está completo');
+	for (const [autor, cuando] of [['lid0', '2026-12-30T10:00'], ['lid1', '2027-01-01T10:00'], ['lid0', '2027-01-01T11:00'], ['lid0', '2027-03-02T10:00'], ['lid1', '2027-03-06T09:00']] as const) viejo(autor, cuando);
+	assert.deepEqual(huecosDelChat(db), [{ desde: '2027-01-02', hasta: '2027-03-01' }, { desde: '2027-03-03', hasta: '2027-03-05' }]);
+
+	const silencio = (periodo: string, de: number | null = null) => {
+		const s = horariosDelChat(db, rangoDe(periodo), de).silencio;
+		return s && [s.desde / 1000, s.hasta / 1000];
+	};
+	assert.deepEqual(silencio('siempre'), [seg('2027-03-08T10:00'), seg('2027-03-20T10:00')]);
+	assert.deepEqual(silencio('2027-01'), [seg('2027-01-01T10:00'), seg('2027-01-01T11:00')]);
+	assert.deepEqual(podio(db, 'El fantasma', new Date('2027-03-20T12:00:00')), ['Beto: 13 días', 'Ana: 12 días']);
+	assert.deepEqual(resumenDelChat(db, rangoDe('siempre')).evolucion.map((m) => m.n), [1, 2, null, 4]);
+	assert.deepEqual(resumenDelChat(db, rangoDe('2027-03'), new Date('2027-03-31T12:00:00')).evolucion.slice(0, 7).map((d) => d.n), [null, 1, null, null, null, 1, 0]);
 });
 
 test('de quien no está registrado se guarda todo y no se muestra nada, hasta que se registra', () => {

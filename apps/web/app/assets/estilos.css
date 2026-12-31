@@ -192,7 +192,7 @@ summary { cursor: pointer; }
 .globo b { display: inline-block; min-width: 1.6rem; }
 .barras { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
 .barras li { display: grid; grid-template-columns: 5rem 1fr; align-items: center; gap: 0.5rem; }
-.riel { display: flex; align-items: center; gap: 0.5rem; padding-right: 2.5rem; }
+.riel { display: flex; align-items: center; gap: 0.5rem; padding-right: 4rem; }
 .riel i { height: 1.1rem; min-width: 1px; background: var(--serie-1); border-radius: 0 4px 4px 0; flex-shrink: 0; max-width: 100%; }
 .barras li:hover i { filter: brightness(1.12); }
 .pincel:has(:focus-visible) { outline: 2px solid var(--acento); }
@@ -387,7 +387,7 @@ tr.yo td:nth-child(2)::after { content: ' (vos)'; color: var(--suave); font-weig
 .corte { position: absolute; inset-inline: 0; border-top: 1px dashed var(--suave); opacity: 0.7; pointer-events: none; }
 .corte small { position: absolute; right: 0; bottom: 0; color: var(--suave); }
 .columnas-eje { display: flex; gap: 2px; margin-top: 0.25rem; color: var(--suave); font-size: 0.72rem; }
-.columnas-eje span { flex: 1; text-align: center; white-space: nowrap; }
+.columnas-eje span { display: flex; flex: 1; justify-content: center; min-width: 0; white-space: nowrap; }
 
 .pincel input[type='radio'] { width: 1.1rem; height: 1.1rem; }
 .opciones-award { list-style: none; margin: 0; padding: 0; width: 100%; }
@@ -459,9 +459,9 @@ button.lado:focus-visible { outline-offset: -3px; }
 .subir-prueba { display: grid; gap: 0.25rem; margin-top: 0.75rem; }
 
 .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.75rem; margin: 0; }
-.cifras div { padding: 0.7rem 0.9rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--panel); }
+.cifras div { padding: 0.7rem 0.75rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--panel); }
 .cifras dt { font-size: 0.85rem; color: var(--suave); }
-.cifras dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.cifras dd { margin: 0; font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .cifras small { display: block; font-size: 0.8rem; font-weight: 400; color: var(--suave); }
 tr.mia :is(th, td) { font-weight: 600; color: var(--texto); }
 .con-nombres tbody th { font-size: 1rem; font-weight: 400; color: var(--texto); }

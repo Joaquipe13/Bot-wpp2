@@ -1,4 +1,4 @@
-import { archivosDelChat, completoDesde, genteDelChat, horariosDelChat, mesesDelChat, palabrasDelChat, podiosDelChat, rangoDe, resumenDelChat, vinculosDelChat } from '@top/core';
+import { archivosDelChat, completoDesde, genteDelChat, horariosDelChat, huecosDelChat, mesesDelChat, palabrasDelChat, podiosDelChat, rangoDe, resumenDelChat, vinculosDelChat } from '@top/core';
 import { z } from 'zod';
 
 const Pedido = z.object({
@@ -12,19 +12,21 @@ const Pedido = z.object({
 export default endpoint('web:chat.ver', (event, { db }) => {
 	const { seccion, periodo, de = null } = Pedido.parse(getQuery(event));
 	const rango = rangoDe(periodo);
-	const comun = { periodo, de, meses: mesesDelChat(db), gente: [...genteDelChat(db)].map(([id, nombre]) => ({ id, nombre })), completoDesde: completoDesde(db) };
-	switch (seccion) {
-		case 'resumen':
-			return { ...comun, seccion, ...resumenDelChat(db, rango) };
-		case 'podios':
-			return { ...comun, seccion, grupos: podiosDelChat(db, rango) };
-		case 'palabras':
-			return { ...comun, seccion, ...palabrasDelChat(db, rango, de) };
-		case 'archivos':
-			return { ...comun, seccion, archivos: archivosDelChat(db, rango, de) };
-		case 'horarios':
-			return { ...comun, seccion, ...horariosDelChat(db, rango, de) };
-		case 'vinculos':
-			return { ...comun, seccion, ...vinculosDelChat(db, rango) };
-	}
+	return recordarLento(`chat ${seccion} ${periodo} ${de}`, () => {
+		const comun = { periodo, de, meses: mesesDelChat(db), gente: [...genteDelChat(db)].map(([id, nombre]) => ({ id, nombre })), completoDesde: completoDesde(db), huecos: huecosDelChat(db) };
+		switch (seccion) {
+			case 'resumen':
+				return { ...comun, seccion, ...resumenDelChat(db, rango) };
+			case 'podios':
+				return { ...comun, seccion, grupos: podiosDelChat(db, rango) };
+			case 'palabras':
+				return { ...comun, seccion, ...palabrasDelChat(db, rango, de) };
+			case 'archivos':
+				return { ...comun, seccion, archivos: archivosDelChat(db, rango, de) };
+			case 'horarios':
+				return { ...comun, seccion, ...horariosDelChat(db, rango, de) };
+			case 'vinculos':
+				return { ...comun, seccion, ...vinculosDelChat(db, rango) };
+		}
+	});
 });

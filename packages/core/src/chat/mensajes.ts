@@ -23,6 +23,11 @@ export interface Quien {
 	apodo?: string | null;
 }
 
+interface ArchivoNuevo {
+	huella: Buffer;
+	nombre: string | null;
+}
+
 export interface MensajeNuevo {
 	waId: string;
 	grupo: string;
@@ -31,7 +36,7 @@ export interface MensajeNuevo {
 	momento: number;
 	tipo: TipoMensaje;
 	texto: string | null;
-	archivo?: { huella: Buffer; nombre: string | null } | null;
+	archivo?: ArchivoNuevo | null;
 	segundos?: number | null;
 	/** De quién es el mensaje citado. */
 	respondeA?: Quien | null;
@@ -71,6 +76,21 @@ export function guardarMenciones(db: Db, waId: string, menciona: Quien[]): void 
 	for (const quien of menciona) preparar(db, 'INSERT OR IGNORE INTO chat_menciones (mensaje_id, numero_id) VALUES (?, ?)').run(mensajeId, numeroDe(db, quien));
 }
 
+const idDeArchivo = (db: Db, tipo: TipoMensaje, { huella, nombre }: ArchivoNuevo) =>
+	preparar(
+		db,
+		`INSERT INTO chat_archivos (huella, tipo, nombre) VALUES (?, ?, ?)
+		ON CONFLICT (huella) DO UPDATE SET nombre = COALESCE(nombre, excluded.nombre) RETURNING id`
+	)
+		.pluck()
+		.get(huella, tipo, nombre) as number;
+
+/** De uno que se guardó sin saber qué se había mandado. */
+export function completarArchivo(db: Db, waId: string, tipo: TipoMensaje, archivo: ArchivoNuevo, segundos: number | null): void {
+	const falta = preparar(db, "SELECT id FROM chat_mensajes WHERE wa_id = ? AND tipo = 'otro' AND archivo_id IS NULL AND borrado = 0").pluck().get(waId);
+	if (falta) preparar(db, 'UPDATE chat_mensajes SET tipo = ?, archivo_id = ?, segundos = ? WHERE id = ?').run(tipo, idDeArchivo(db, tipo, archivo), segundos, falta);
+}
+
 const buscarGuardado = (db: Db, waId: string) =>
 	preparar(db, 'SELECT id, numero_id AS numeroId, fecha, texto FROM chat_mensajes WHERE wa_id = ? AND borrado = 0').get(waId) as Guardado | undefined;
 
@@ -105,15 +125,7 @@ export function guardarMensaje(db: Db, m: MensajeNuevo): boolean {
 	const [fecha, texto] = [fechaDe(cuando), m.texto || null];
 	return db.transaction(() => {
 		const numeroId = numeroDe(db, m.autor);
-		const archivoId = m.archivo
-			? preparar(
-					db,
-					`INSERT INTO chat_archivos (huella, tipo, nombre) VALUES (?, ?, ?)
-					ON CONFLICT (huella) DO UPDATE SET nombre = COALESCE(nombre, excluded.nombre) RETURNING id`
-				)
-					.pluck()
-					.get(m.archivo.huella, m.tipo, m.archivo.nombre)
-			: null;
+		const archivoId = m.archivo ? idDeArchivo(db, m.tipo, m.archivo) : null;
 		const { changes } = preparar(
 			db,
 			`INSERT OR IGNORE INTO chat_mensajes (wa_id, numero_id, momento, fecha, hora, tipo, texto, palabras, archivo_id, segundos, responde_a, reenviado)

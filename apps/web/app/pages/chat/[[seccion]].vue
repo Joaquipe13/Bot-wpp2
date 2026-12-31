@@ -20,6 +20,8 @@ const pestanas = computed(() =>
 );
 const anios = computed(() => [...new Set((data.value?.meses ?? []).map((m) => m.slice(0, 4)))]);
 const porPersona = computed(() => ['palabras', 'archivos', 'horarios'].includes(seccion.value));
+const enLista = new Intl.ListFormat('es');
+const huecos = computed(() => enLista.format((data.value?.huecos ?? []).map((h) => `del ${diaCorto(h.desde)} al ${diaCorto(h.hasta)}`)));
 const elegir = (dato: 'periodo' | 'de', e: Event) => navigateTo({ query: { ...route.query, [dato]: (e.target as HTMLSelectElement).value || undefined } });
 </script>
 
@@ -52,7 +54,7 @@ const elegir = (dato: 'periodo' | 'de', e: Event) => navigateTo({ query: { ...ro
 				<ChatArchivos v-else-if="data.seccion === 'archivos'" :datos="data" @cambio="refresh()" />
 				<ChatHorarios v-else-if="data.seccion === 'horarios'" :datos="data" />
 				<ChatVinculos v-else :datos="data" />
-				<p class="ayuda">Muestra solo a los que están registrados. Los mensajes de los demás se guardan, y aparecen cuando se registran.<template v-if="data.completoDesde"> Las reacciones, las respuestas y los reenviados, desde el {{ diaCorto(data.completoDesde) }}: lo anterior salió de un chat exportado, que no los trae.</template></p>
+				<p class="ayuda">Muestra solo a los que están registrados. Los mensajes de los demás se guardan, y aparecen cuando se registran.<template v-if="data.completoDesde"> Las reacciones, las respuestas y los reenviados, desde el {{ diaCorto(data.completoDesde) }}: lo anterior salió de un chat exportado, que no los trae.</template><template v-if="data.huecos.length"> Faltan los mensajes {{ huecos }}, que no estaban en ese chat.</template></p>
 			</template>
 		</template>
 	</section>

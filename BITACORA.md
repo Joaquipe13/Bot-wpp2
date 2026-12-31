@@ -2,6 +2,15 @@
 
 Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 
+## 31 de diciembre de 2026: el historial del chat desde 2024
+
+- **De dónde sale.** De un segundo chat exportado, desde la cuenta de alguien que está en el grupo hace años. De ahí se toma lo anterior al primero. Del período que comparten, solo los archivos que al otro le faltaban.
+- **Nombres en lugar de números.** Esa cuenta tiene a la gente agendada, y WhatsApp exporta el nombre del contacto. De quién es cada nombre se sacó comparando los mensajes que están en los dos: mismo minuto y mismo texto. Cada nombre coincidió con un solo número.
+- **Los días que faltan.** El teléfono no tenía algunos tramos. Contarlos como silencio daba un récord falso de 156 días y dejaba a todos como ausentes. Ahora la pantalla los marca como faltantes y no cuentan. Solo se aplica a lo exportado: en lo que guardó el bot, un día sin mensajes es un día sin mensajes.
+- **Lo que no se puede saber.** De los archivos que ya no estaban en el teléfono, WhatsApp no dice si eran fotos, stickers o audios. Cuentan como mensajes y nada más.
+- **Velocidad.** Con 370.000 mensajes, los podios de siempre tardaban 2,7 segundos y ahora 1,7. Un mes sigue en menos de una décima. Lo que tarda más de 0,2 segundos queda listo 10 minutos.
+- **Actualización de la base (versión 26).** Rehace el índice de los mensajes con todo lo que se suma por persona.
+
 ## 31 de diciembre de 2026: los mensajes del chat, por número
 
 - **Qué cambió.** Antes cada mensaje era de un usuario, y los de quien no estaba registrado se perdían. Ahora es de un número: se guardan todos y se muestran solo los de los registrados. El cruce se hace al consultar, así que al registrarse aparece todo lo anterior sin recargar nada.

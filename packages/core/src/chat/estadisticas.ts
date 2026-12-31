@@ -2,6 +2,7 @@ import { preparar, type Db } from '../base/db';
 import { ErrorDeNegocio } from '../base/errores';
 import { diaDeSemana, fechaDe, sumarDias, type Fecha } from '../base/fechas';
 import { normalizar } from '../base/texto';
+import { huecosDelChat } from './exportado';
 import type { TipoMensaje } from './mensajes';
 import { CLASES_TERMINO, PALABRAS_VACIAS, sinEstirar, type ClaseTermino } from './texto';
 
@@ -90,17 +91,19 @@ export const actividadPorPersona = (db: Db, rango: Rango): Actividad[] =>
 		FROM ${MENSAJES} WHERE fecha BETWEEN @desde AND @hasta GROUP BY usuario_id ORDER BY mensajes DESC`
 	).all(rango) as Actividad[];
 
-/** Mensajes por día si es un mes, y si no por mes. Los que no tuvieron van en cero. */
-function evolucion(db: Db, rango: Rango, hoy: Fecha): Array<{ cuando: string; n: number }> {
+/** Mensajes por día si es un mes, y si no por mes. Los que no tuvieron van en cero, y en null los que faltan enteros. */
+function evolucion(db: Db, rango: Rango, hoy: Fecha): Array<{ cuando: string; n: number | null }> {
 	const porMes = rango.desde.slice(0, 7) !== rango.hasta.slice(0, 7);
 	const filas = preparar(db, `SELECT ${porMes ? 'substr(fecha, 1, 7)' : 'fecha'} AS cuando, COUNT(*) AS n FROM ${MENSAJES} WHERE fecha BETWEEN @desde AND @hasta GROUP BY 1`).all(rango) as Array<{ cuando: string; n: number }>;
 	const n = new Map(filas.map((f) => [f.cuando, f.n]));
+	const huecos = huecosDelChat(db);
+	const falta = (desde: Fecha, hasta: Fecha) => huecos.some((h) => h.desde <= desde && h.hasta >= hasta);
 	if (porMes) {
 		const meses = mesesDelChat(db).filter((m) => m >= rango.desde.slice(0, 7) && m <= rango.hasta.slice(0, 7));
-		return meses.reverse().map((cuando) => ({ cuando, n: n.get(cuando) ?? 0 }));
+		return meses.reverse().map((cuando) => ({ cuando, n: n.get(cuando) ?? (falta(`${cuando}-01`, `${cuando}-31`) ? null : 0) }));
 	}
-	const dias: Array<{ cuando: string; n: number }> = [];
-	for (let dia = rango.desde; dia.slice(0, 7) === rango.desde.slice(0, 7) && dia <= hoy; dia = sumarDias(dia, 1)) dias.push({ cuando: dia, n: n.get(dia) ?? 0 });
+	const dias: Array<{ cuando: string; n: number | null }> = [];
+	for (let dia = rango.desde; dia.slice(0, 7) === rango.desde.slice(0, 7) && dia <= hoy; dia = sumarDias(dia, 1)) dias.push({ cuando: dia, n: n.get(dia) ?? (falta(dia, dia) ? null : 0) });
 	return dias;
 }
 
@@ -219,8 +222,10 @@ export function palabrasDelChat(db: Db, rango: Rango, de: number | null) {
 	const gente = genteDelChat(db);
 	const largos = preparar(
 		db,
-		`SELECT usuario_id AS usuarioId, fecha, palabras, texto FROM ${MENSAJES}
-		WHERE fecha BETWEEN @desde AND @hasta AND (@de IS NULL OR usuario_id = @de) AND palabras > 0 ORDER BY palabras DESC, id LIMIT 5`
+		`SELECT s.usuario_id AS usuarioId, s.fecha, s.palabras, m.texto FROM (
+			SELECT id, usuario_id, fecha, palabras FROM ${MENSAJES}
+			WHERE fecha BETWEEN @desde AND @hasta AND (@de IS NULL OR usuario_id = @de) AND palabras > 0 ORDER BY palabras DESC, id LIMIT 5
+		) s JOIN chat_mensajes m ON m.id = s.id ORDER BY s.palabras DESC, s.id`
 	).all({ ...rango, de }) as Array<{ usuarioId: number; fecha: Fecha; palabras: number; texto: string }>;
 	return {
 		palabras: masUsados(db, 'palabra', rango, de, 30, PALABRAS_VACIAS),
@@ -269,25 +274,24 @@ const GRUPOS_DE_ARCHIVOS = {
 export function archivosDelChat(db: Db, rango: Rango, de: number | null): Record<keyof typeof GRUPOS_DE_ARCHIVOS, { mandados: number; distintos: number; repetidos: ArchivoRepetido[] }> {
 	const gente = genteDelChat(db);
 	const ENTRE = 'm.archivo_id IS NOT NULL AND m.fecha BETWEEN @desde AND @hasta AND (@de IS NULL OR m.usuario_id = @de)';
-	const contar = preparar(
+	const porTipo = preparar(
 		db,
-		`SELECT COUNT(*) AS mandados, COUNT(DISTINCT m.archivo_id) AS distintos FROM ${MENSAJES} m JOIN chat_archivos a ON a.id = m.archivo_id
-		WHERE ${ENTRE} AND a.tipo IN (SELECT value FROM json_each(@tipos))`
-	);
+		`SELECT a.tipo, COUNT(*) AS mandados, COUNT(DISTINCT m.archivo_id) AS distintos FROM ${MENSAJES} m JOIN chat_archivos a ON a.id = m.archivo_id WHERE ${ENTRE} GROUP BY a.tipo`
+	).all({ ...rango, de }) as Array<{ tipo: TipoMensaje; mandados: number; distintos: number }>;
 	const repetidos = preparar(
 		db,
-		`SELECT a.id, lower(substr(hex(a.huella), 1, 6)) AS codigo, a.nombre, COUNT(*) AS n, COUNT(DISTINCT m.usuario_id) AS personas
-		FROM ${MENSAJES} m JOIN chat_archivos a ON a.id = m.archivo_id
-		WHERE ${ENTRE} AND a.tipo IN (SELECT value FROM json_each(@tipos)) GROUP BY a.id HAVING n > 1 ORDER BY n DESC, MAX(m.momento) DESC LIMIT 15`
-	);
+		`SELECT a.id, a.tipo, lower(substr(hex(a.huella), 1, 6)) AS codigo, a.nombre, s.n, s.personas FROM (
+			SELECT m.archivo_id, COUNT(*) AS n, COUNT(DISTINCT m.usuario_id) AS personas, MAX(m.momento) AS ultimo FROM ${MENSAJES} m WHERE ${ENTRE} GROUP BY m.archivo_id HAVING n > 1
+		) s JOIN chat_archivos a ON a.id = s.archivo_id ORDER BY s.n DESC, s.ultimo DESC`
+	).all({ ...rango, de }) as Array<Omit<ArchivoRepetido, 'quien' | 'primero'> & { tipo: TipoMensaje }>;
 	const quien = preparar(db, `SELECT m.usuario_id FROM ${MENSAJES} m WHERE m.archivo_id = @id AND ${ENTRE} GROUP BY 1 ORDER BY COUNT(*) DESC, MIN(m.momento) LIMIT 1`).pluck();
 	const primero = preparar(db, `SELECT usuario_id AS usuarioId, momento FROM ${MENSAJES} WHERE archivo_id = ? ORDER BY momento LIMIT 1`);
-	const armar = (tipos: readonly string[]) => {
-		const filtro = { ...rango, de, tipos: JSON.stringify(tipos) };
-		const filas = repetidos.all(filtro) as Array<Omit<ArchivoRepetido, 'quien' | 'primero'>>;
+	const armar = (tipos: readonly TipoMensaje[]) => {
+		const suyos = porTipo.filter((t) => tipos.includes(t.tipo));
 		return {
-			...(contar.get(filtro) as { mandados: number; distintos: number }),
-			repetidos: filas.map((f) => {
+			mandados: suyos.reduce((n, t) => n + t.mandados, 0),
+			distintos: suyos.reduce((n, t) => n + t.distintos, 0),
+			repetidos: repetidos.filter((f) => tipos.includes(f.tipo)).slice(0, 15).map(({ tipo: _, ...f }) => {
 				const p = primero.get(f.id) as { usuarioId: number; momento: number };
 				return { ...f, quien: gente.get(quien.get({ ...rango, de, id: f.id }) as number)!, primero: { nombre: gente.get(p.usuarioId)!, momento: p.momento * 1000 } };
 			}),
@@ -310,10 +314,12 @@ export function horariosDelChat(db: Db, rango: Rango, de: number | null) {
 	}
 	let silencio: { desde: number; hasta: number } | null = null;
 	let anterior: number | null = null;
+	const huecos = huecosDelChat(db).map((h) => new Date(`${h.desde}T00:00:00`).getTime() / 1000);
+	const conHueco = (desde: number, hasta: number) => huecos.some((h) => h > desde && h <= hasta);
 	// Si habló alguien sin registrar tampoco hubo silencio.
 	const momentos = preparar(db, `SELECT momento FROM ${de === null ? 'chat_mensajes' : MENSAJES} WHERE fecha BETWEEN @desde AND @hasta ${de === null ? '' : 'AND usuario_id = @de'} ORDER BY fecha, momento`).pluck();
 	for (const momento of momentos.iterate({ ...rango, ...(de !== null && { de }) }) as Iterable<number>) {
-		if (anterior !== null && (!silencio || momento - anterior > silencio.hasta - silencio.desde)) silencio = { desde: anterior, hasta: momento };
+		if (anterior !== null && (!silencio || momento - anterior > silencio.hasta - silencio.desde) && !conHueco(anterior, momento)) silencio = { desde: anterior, hasta: momento };
 		anterior = momento;
 	}
 	return {
@@ -338,7 +344,8 @@ export function vinculosDelChat(db: Db, rango: Rango) {
 		`SELECT r.usuario_id AS de, m.usuario_id AS a, COUNT(*) AS n FROM ${REACCIONES} r JOIN ${MENSAJES} m ON m.id = r.mensaje_id WHERE r.fecha BETWEEN @desde AND @hasta GROUP BY 1, 2`
 	);
 	const menciones = leer(
-		`SELECT m.usuario_id AS de, g.usuario_id AS a, COUNT(*) AS n FROM chat_menciones x JOIN ${REGISTRADOS} g ON g.numero_id = x.numero_id JOIN ${MENSAJES} m ON m.id = x.mensaje_id
+		`SELECT d.usuario_id AS de, a.usuario_id AS a, COUNT(*) AS n FROM chat_menciones x CROSS JOIN chat_mensajes m ON m.id = x.mensaje_id
+		JOIN ${REGISTRADOS} d ON d.numero_id = m.numero_id JOIN ${REGISTRADOS} a ON a.numero_id = x.numero_id
 		WHERE m.fecha BETWEEN @desde AND @hasta GROUP BY 1, 2`
 	);
 

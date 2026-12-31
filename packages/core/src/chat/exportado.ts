@@ -1,9 +1,9 @@
 import { createHash } from 'crypto';
-import type { Db } from '../base/db';
+import { preparar, type Db } from '../base/db';
 import { ErrorDeNegocio } from '../base/errores';
-import type { Fecha } from '../base/fechas';
+import { sumarDias, type Fecha } from '../base/fechas';
 import { grupoDeAvisos } from '../juntadas/avisos';
-import { borrarMensaje, editarMensaje, guardarMenciones, guardarMensaje, numeroDe, type Quien, type TipoMensaje } from './mensajes';
+import { borrarMensaje, completarArchivo, editarMensaje, guardarMenciones, guardarMensaje, numeroDe, type Quien, type TipoMensaje } from './mensajes';
 
 /**
  * Los mensajes de antes del bot, desde el chat que exporta WhatsApp en Android y en español. No trae
@@ -12,6 +12,8 @@ import { borrarMensaje, editarMensaje, guardarMenciones, guardarMensaje, numeroD
 
 /** Con qué empieza el id de los que salieron de ahí. */
 const VIEJO = 'viejo-';
+/** Los que guardó el bot. Escrito así usa el índice, y no recorre los cientos de miles de viejos. */
+const EN_VIVO = "(wa_id < 'viejo-' OR wa_id >= 'viejo.')";
 
 export interface MensajeExportado {
 	id: string;
@@ -34,6 +36,7 @@ const RENGLON = /^(\d{1,2})\/(\d{1,2})\/(\d{4}), (\d{1,2}):(\d{2})(?:\s*([ap])\.
 const ADJUNTO = /^(.+\.(\w{2,5})) \(archivo adjunto\)$/;
 const EDITADO = '<Se editó este mensaje.>';
 const MENCION = /@\u2068\s*~?\s*([^\u2069]*)\u2069/g;
+const TELEFONO = /^\+[\d\s()-]{6,30}$/;
 const TIPO_DE: Record<string, TipoMensaje> = {
 	jpg: 'foto', jpeg: 'foto', png: 'foto', webp: 'sticker', was: 'sticker', mp4: 'video', '3gp': 'video',
 	opus: 'audio', ogg: 'audio', m4a: 'audio', aac: 'audio', amr: 'audio', mp3: 'audio', vcf: 'otro',
@@ -46,20 +49,26 @@ function contenidoDe(crudo: string): Pick<MensajeExportado, 'tipo' | 'texto' | '
 	const corte = entero.indexOf('\n');
 	const [primero, abajo] = corte < 0 ? [entero, ''] : [entero.slice(0, corte).trim(), entero.slice(corte + 1).trim()];
 	if (!entero || entero.startsWith('Esperando este mensaje')) return null;
-	if (entero === 'Se eliminó este mensaje.') return { tipo: 'otro', texto: null, borrado: true };
+	if (/^(Se eliminó|Eliminaste) este mensaje\.$/.test(entero)) return { tipo: 'otro', texto: null, borrado: true };
 	if (primero === 'ENCUESTA:') return { tipo: 'encuesta', texto: null };
-	if (/^ubicación.*: https:\/\/maps/i.test(primero)) return { tipo: 'otro', texto: null };
+	if (/^ubicación.*: https:\/\/maps/i.test(primero) || primero === 'ubicación en tiempo real compartida' || primero.startsWith('EVENTO: ')) return { tipo: 'otro', texto: null };
 	const marca = editado ? { editado } : {};
 	if (primero === '<Multimedia omitido>') return { tipo: 'otro', texto: abajo || null, ...marca };
 	if (primero === '<Video note omitted>') return { tipo: 'video', texto: abajo || null, ...marca };
+	if (primero.startsWith('<Se omitió el mensaje de voz')) return { tipo: 'audio', texto: null };
 	const [, archivo, extension] = ADJUNTO.exec(primero) ?? [];
 	if (!archivo) return { tipo: 'texto', texto: entero, ...marca };
 	const tipo = TIPO_DE[extension!.toLowerCase()] ?? 'archivo';
 	return { tipo, texto: abajo || null, ...(tipo === 'otro' ? {} : { archivo }), ...marca };
 }
 
-/** Solo los que figuran con el número: con la gente agendada, WhatsApp pone el nombre del contacto. */
-export function leerExportado(todo: string): MensajeExportado[] {
+/**
+ * A quien está agendado, WhatsApp lo pone con el nombre del contacto: `numeros` dice de qué número es
+ * cada nombre. Los de quien no figura ahí ni con su número no se leen, y van contados en `sinNumero`.
+ */
+export function leerExportado(todo: string, numeros: ReadonlyMap<string, string> = new Map()): { mensajes: MensajeExportado[]; sinNumero: Map<string, number> } {
+	const numeroDeNombre = (nombre: string) => numeros.get(nombre.trim()) ?? (TELEFONO.test(nombre.trim()) ? nombre.replace(/\D/g, '') : undefined);
+	const sinNumero = new Map<string, number>();
 	const crudos: Array<{ minuto: number; autor: string; texto: string }> = [];
 	let actual: (typeof crudos)[number] | null = null;
 	for (const renglon of todo.replace(/[\u200e\u200f\ufeff\r]/g, '').split('\n')) {
@@ -70,8 +79,11 @@ export function leerExportado(todo: string): MensajeExportado[] {
 		}
 		const [, dia, mes, anio, hora, minuto, mitad, resto] = m;
 		const h = mitad ? (Number(hora) % 12) + (mitad === 'p' ? 12 : 0) : Number(hora);
-		const [, autor, texto] = /^(\+[\d\s()-]{6,30}): ?([^]*)$/.exec(resto!) ?? [];
-		actual = autor ? { minuto: new Date(Number(anio), Number(mes) - 1, Number(dia), h, Number(minuto)).getTime() / 1000, autor: autor.replace(/\D/g, ''), texto: texto! } : null;
+		// Los avisos del grupo no tienen los dos puntos.
+		const [, nombre, texto] = /^([^:]{1,60}): ?([^]*)$/.exec(resto!) ?? [];
+		const autor = nombre && numeroDeNombre(nombre);
+		if (nombre && !autor) sinNumero.set(nombre, (sinNumero.get(nombre) ?? 0) + 1);
+		actual = autor ? { minuto: new Date(Number(anio), Number(mes) - 1, Number(dia), h, Number(minuto)).getTime() / 1000, autor, texto: texto! } : null;
 		if (actual) crudos.push(actual);
 	}
 	// Los de antes de sumar un celular vienen mezclados con los del momento en que se sumó.
@@ -80,16 +92,17 @@ export function leerExportado(todo: string): MensajeExportado[] {
 	const enEseMinuto = new Map<number, number>();
 	for (const { minuto } of crudos) enEseMinuto.set(minuto, (enEseMinuto.get(minuto) ?? 0) + 1);
 	const [iguales, puestos] = [new Map<string, number>(), new Map<number, number>()];
-	return crudos.flatMap(({ minuto, autor, texto }) => {
+	const mensajes = crudos.flatMap(({ minuto, autor, texto }) => {
 		const puesto = puestos.get(minuto) ?? 0;
 		puestos.set(minuto, puesto + 1);
 		const clave = createHash('sha256').update(`${minuto}|${autor}|${texto}`).digest('hex').slice(0, 16);
 		const vez = iguales.get(clave) ?? 0;
 		iguales.set(clave, vez + 1);
-		const contenido = contenidoDe(texto);
+		const contenido = contenidoDe(texto.replace(MENCION, (entera, nombre: string) => (numeroDeNombre(nombre) ? `@\u2068${numeroDeNombre(nombre)}\u2069` : entera)));
 		// No dice los segundos: se reparten en el minuto para que quede en qué orden hablaron.
 		return contenido ? [{ id: `${VIEJO}${clave}-${vez}`, autor, momento: minuto + Math.floor((puesto * 60) / enEseMinuto.get(minuto)!), ...contenido }] : [];
 	});
+	return { mensajes, sinNumero };
 }
 
 /** Cuántos se guardaron y cuántos ya estaban. */
@@ -104,8 +117,8 @@ export function cargarExportado(db: Db, mensajes: MensajeExportado[]): { nuevos:
 	// El chat trae solo el teléfono, y el bot puede haber visto a esa persona solo por el otro id.
 	const jidDe = new Map(nombrados.map(({ jid, telefono }) => [telefono, jid]));
 	// Desde el primero que guardó el bot, los de esa persona ya están.
-	const desde = new Map(db.prepare(`SELECT numero_id, MIN(momento) FROM chat_mensajes WHERE wa_id NOT LIKE '${VIEJO}%' GROUP BY numero_id`).raw().all() as Array<[number, number]>);
-	const enEseMinuto = db.prepare(`SELECT 1 FROM chat_mensajes WHERE numero_id = ? AND momento BETWEEN ? AND ? AND texto IS ? AND wa_id NOT LIKE '${VIEJO}%'`);
+	const desde = new Map(db.prepare(`SELECT numero_id, MIN(momento) FROM chat_mensajes WHERE ${EN_VIVO} GROUP BY numero_id`).raw().all() as Array<[number, number]>);
+	const enEseMinuto = db.prepare(`SELECT 1 FROM chat_mensajes WHERE numero_id = ? AND momento BETWEEN ? AND ? AND texto IS ? AND ${EN_VIVO}`);
 
 	const cuenta = { nuevos: 0, estaban: 0 };
 	db.transaction(() => {
@@ -114,7 +127,7 @@ export function cargarExportado(db: Db, mensajes: MensajeExportado[]): { nuevos:
 			const numeroId = numeroDe(db, autor);
 			const menciona: Quien[] = [];
 			const texto = m.texto?.replace(MENCION, (_, nombre: string) => {
-				const quien = porNombre.get(nombre.trim());
+				const quien = porNombre.get(nombre.trim()) ?? (/^\d{7,}$/.test(nombre) ? { telefono: nombre, jid: jidDe.get(nombre) } : undefined);
 				if (quien) menciona.push(quien);
 				return quien ? `@${quien.jid ?? quien.telefono}` : nombre.trim() === 'todos' ? '@todos' : '';
 			}).trim() || null;
@@ -122,8 +135,9 @@ export function cargarExportado(db: Db, mensajes: MensajeExportado[]): { nuevos:
 			const esta = minuto > primero || (minuto + 59 >= primero && enEseMinuto.get(numeroId, minuto, minuto + 59, texto) !== undefined);
 			const archivo = m.huella ? { huella: Buffer.from(m.huella, 'hex'), nombre: m.tipo === 'archivo' ? (m.archivo ?? null) : null } : null;
 			if (esta || !guardarMensaje(db, { waId: m.id, grupo, autor, momento: m.momento, tipo: m.tipo, texto, archivo, segundos: m.segundos ?? null, menciona })) {
-				// La vez anterior podía no saberse de quién era un nombre.
+				// La vez anterior podía no saberse de quién era un nombre, o faltar el archivo.
 				guardarMenciones(db, m.id, menciona);
+				if (archivo) completarArchivo(db, m.id, m.tipo, archivo, m.segundos ?? null);
 				cuenta.estaban++;
 				continue;
 			}
@@ -137,6 +151,33 @@ export function cargarExportado(db: Db, mensajes: MensajeExportado[]): { nuevos:
 
 /** Desde qué día hay reacciones, respuestas y reenviados, si se cargó un chat exportado. */
 export function completoDesde(db: Db): Fecha | null {
-	if (!db.prepare(`SELECT 1 FROM chat_mensajes WHERE wa_id LIKE '${VIEJO}%' LIMIT 1`).get()) return null;
-	return db.prepare(`SELECT MIN(fecha) FROM chat_mensajes WHERE wa_id NOT LIKE '${VIEJO}%'`).pluck().get() as Fecha | null;
+	if (!preparar(db, "SELECT 1 FROM chat_mensajes WHERE wa_id >= 'viejo-' AND wa_id < 'viejo.' LIMIT 1").get()) return null;
+	// El primero que se guardó en vivo. Los exportados se cargan después, y quedan atrás.
+	return (preparar(db, `SELECT fecha FROM chat_mensajes WHERE wa_id NOT LIKE '${VIEJO}%' ORDER BY id LIMIT 1`).pluck().get() as Fecha | undefined) ?? null;
+}
+
+/** Menos que esto puede ser un silencio de verdad. */
+const DIAS_VACIOS = 2;
+
+export interface Hueco {
+	desde: Fecha;
+	hasta: Fecha;
+}
+
+/**
+ * Los días sin ningún mensaje porque el teléfono del que salió el chat exportado no los tenía. No son
+ * un silencio del grupo ni una ausencia. En lo que guardó el bot no hay: si no escribió nadie, es cierto.
+ */
+export function huecosDelChat(db: Db): Hueco[] {
+	const completo = completoDesde(db);
+	if (!completo) return [];
+	// Salta de un día al siguiente por el índice, sin recorrer los mensajes.
+	const dias = preparar(
+		db,
+		`WITH RECURSIVE dias (dia) AS (
+			SELECT MIN(fecha) FROM chat_mensajes
+			UNION ALL SELECT (SELECT MIN(fecha) FROM chat_mensajes WHERE fecha > dia) FROM dias WHERE dia < @completo
+		) SELECT dia FROM dias WHERE dia IS NOT NULL`
+	).pluck().all({ completo }) as Fecha[];
+	return dias.slice(1).flatMap((dia, i) => (sumarDias(dias[i]!, DIAS_VACIOS) < dia ? [{ desde: sumarDias(dias[i]!, 1), hasta: sumarDias(dia, -1) }] : []));
 }

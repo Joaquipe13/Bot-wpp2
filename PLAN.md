@@ -95,7 +95,7 @@ Están en la pestaña **Awards**, cada una con sus permisos, que al principio ti
 - Si alguien borra un mensaje para todos, el texto se borra también de la base. Si lo edita, queda el nuevo.
 - La pestaña **Chat** tiene resumen, podios, palabras, fotos y stickers, horarios y quién le contesta o reacciona a quién, por mes, por año o de siempre. Al principio la ve solo el owner.
 - SQLite no tiene procedimientos: las consultas están en `packages/core/src/chat/`. Las palabras y los emojis se cuentan al llegar cada mensaje (`chat_cuentas`), así la pantalla no lee todos los textos. Si cambia cómo se cuentan, `recontar` rehace esa tabla.
-- Los mensajes de antes del bot se cargan desde el chat exportado de WhatsApp, con `chatExportado.ts`. No trae reacciones, respuestas ni reenviados: la pantalla avisa desde cuándo están. Se puede repetir sin duplicar.
+- Los mensajes de antes del bot se cargan desde el chat exportado de WhatsApp, con `chatExportado.ts`. No trae reacciones, respuestas ni reenviados: la pantalla avisa desde cuándo están, y qué días faltan. Repetir el mismo no duplica. Si sale de una cuenta con la gente agendada, hay que decirle de qué número es cada nombre.
 
 ## 4. Avisos por mail
 

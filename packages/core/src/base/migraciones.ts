@@ -804,4 +804,9 @@ export const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 	ALTER TABLE chat_cuentas_nueva RENAME TO chat_cuentas;
 	CREATE INDEX idx_chat_cuentas ON chat_cuentas(termino_id);
 	`,
+	// 26: con años de mensajes, contar por persona leía todos los textos. Ahora sale del índice.
+	`
+	DROP INDEX idx_chat_mensajes;
+	CREATE INDEX idx_chat_mensajes ON chat_mensajes(fecha, momento, numero_id, tipo, hora, palabras, segundos, responde_a, reenviado, editado, borrado);
+	`,
 ];

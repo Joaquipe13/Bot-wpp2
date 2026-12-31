@@ -1,10 +1,12 @@
 /**
  * Suma a las estadísticas un chat exportado de WhatsApp. Va en dos pasos, para no subir los archivos:
  *
- * 1. En la PC, con la carpeta del chat: `pnpm chat:leer <carpeta> <salida.json>`. De cada archivo
- *    anota solo la huella y cuánto dura.
+ * 1. En la PC, con la carpeta del chat: `pnpm chat:leer <carpeta> <salida.json> [numeros.json]`. De
+ *    cada archivo anota solo la huella y cuánto dura. Si se exportó desde una cuenta con la gente
+ *    agendada, numeros.json dice de quién es cada nombre: `{ "Ana": "5493410000000" }`.
  * 2. Adentro del contenedor: `node apps/bot/dist/chatExportado.js cargar < salida.json`.
  *
+ * Repetir el mismo no duplica, pero el de otra cuenta sí: de ese hay que cargar solo las fechas que faltan.
  * Los dos tienen mensajes de la gente: ni la carpeta ni el JSON van al repositorio.
  */
 import { cargarExportado, leerExportado, type MensajeExportado } from '@top/core';
@@ -28,12 +30,14 @@ function segundosDe(nombre: string, datos: Buffer): number | undefined {
 	return segundos > 0 && Number.isFinite(segundos) ? Math.max(1, Math.round(segundos)) : undefined;
 }
 
-function leer(carpeta: string, salida: string): void {
+function leer(carpeta: string, salida: string, numeros?: string): void {
 	const texto = fs.readdirSync(carpeta).find((f) => f.endsWith('.txt') && f.startsWith('Chat de WhatsApp'));
 	if (!texto) throw new Error('En esa carpeta no está el "Chat de WhatsApp con… .txt".');
 	const vistos = new Map<string, Pick<MensajeExportado, 'huella' | 'segundos'>>();
 	let faltan = 0;
-	const mensajes = leerExportado(fs.readFileSync(path.join(carpeta, texto), 'utf8')).map((m) => {
+	const deQuien = new Map(Object.entries(numeros ? (JSON.parse(fs.readFileSync(numeros, 'utf8')) as Record<string, string>) : {}));
+	const leido = leerExportado(fs.readFileSync(path.join(carpeta, texto), 'utf8'), deQuien);
+	const mensajes = leido.mensajes.map((m) => {
 		if (!m.archivo) return m;
 		if (!vistos.has(m.archivo)) {
 			// El nombre sale del chat: que no apunte afuera de la carpeta.
@@ -46,6 +50,7 @@ function leer(carpeta: string, salida: string): void {
 	});
 	fs.writeFileSync(salida, JSON.stringify(mensajes));
 	console.log(`✅ ${mensajes.length} mensajes y ${vistos.size} archivos${faltan ? ` (${faltan} no estaban en la carpeta)` : ''}.`);
+	if (leido.sinNumero.size) console.log(`⚠️ Sin número, no van: ${[...leido.sinNumero].map(([nombre, n]) => `${nombre} (${n})`).join(', ')}.`);
 }
 
 async function cargar(): Promise<void> {
@@ -62,9 +67,9 @@ async function cargar(): Promise<void> {
 
 const [paso, ...datos] = process.argv.slice(2);
 (async () => {
-	if (paso === 'leer' && datos.length === 2) leer(datos[0]!, datos[1]!);
+	if (paso === 'leer' && (datos.length === 2 || datos.length === 3)) leer(datos[0]!, datos[1]!, datos[2]);
 	else if (paso === 'cargar') await cargar();
-	else throw new Error('Uso: leer <carpeta> <salida.json>, o cargar < salida.json');
+	else throw new Error('Uso: leer <carpeta> <salida.json> [numeros.json], o cargar < salida.json');
 })().catch((error: Error) => {
 	console.error('❌', error.message);
 	process.exit(1);

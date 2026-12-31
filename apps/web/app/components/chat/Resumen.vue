@@ -15,17 +15,17 @@ const cifras = computed(() => {
 	];
 });
 const tope = computed(() => Math.max(1, ...props.datos.personas.map((p) => p.mensajes)));
-const mesCorto = new Intl.DateTimeFormat('es-AR', { month: 'short', timeZone: 'UTC' });
 const columnas = computed(() => {
 	const { evolucion } = props.datos;
-	const cada = Math.ceil(evolucion.length / 12);
+	const variosAnios = evolucion.length > 1 && evolucion[0]!.cuando.slice(0, 4) !== evolucion.at(-1)!.cuando.slice(0, 4);
+	const cada = Math.ceil(evolucion.length / (variosAnios ? 7 : 12));
 	return evolucion.map(({ cuando, n }, i) => {
 		const esMes = cuando.length === 7;
 		return {
 			fecha: cuando,
 			valor: n,
 			titulo: esMes ? mesLargo(cuando) : fechaLarga(cuando),
-			corto: (evolucion.length - 1 - i) % cada ? '' : esMes ? mesCorto.format(new Date(`${cuando}-01T00:00:00Z`)) : String(Number(cuando.slice(8))),
+			corto: (evolucion.length - 1 - i) % cada ? '' : esMes ? mesCorto(cuando, variosAnios) : String(Number(cuando.slice(8))),
 		};
 	});
 });

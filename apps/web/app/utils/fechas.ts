@@ -17,6 +17,11 @@ const formatoMes = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'nume
 /** "2027-03" → "marzo de 2027" */
 export const mesLargo = (mes: string) => formatoMes.format(new Date(`${mes}-01T00:00:00Z`));
 
+const formatoMesCorto = new Intl.DateTimeFormat('es-AR', { month: 'short', timeZone: 'UTC' });
+
+/** "2027-03" → "mar", o "mar 27" */
+export const mesCorto = (mes: string, conAnio = false) => `${formatoMesCorto.format(new Date(`${mes}-01T00:00:00Z`))}${conAnio ? ` ${mes.slice(2, 4)}` : ''}`;
+
 const formatoMomento = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires' });
 
 /** Un momento en milisegundos → "15 mar, 21:10" */

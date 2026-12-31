@@ -4,6 +4,7 @@ import { fechaDe, type Fecha } from '../base/fechas';
 import { motivoSinTop } from '../facultad/calendario';
 import { clasesDelDia } from '../facultad/horarios';
 import { actividadPorPersona, CUENTAS, genteDelChat, MENSAJES, REGISTRADOS, vinculosDelChat, type Actividad, type Rango, type Vinculo } from './estadisticas';
+import { huecosDelChat, type Hueco } from './exportado';
 import { CLASES_TERMINO, PUTEADAS, type ClaseTermino, type Rasgo } from './texto';
 
 /** Quién más hace cada cosa. Cada podio trae a todos los que tienen algo, de mayor a menor. */
@@ -84,16 +85,17 @@ function ritmo(db: Db, rango: Rango) {
 const DIA_MS = 86_400_000;
 const entre = (a: Fecha, b: Fecha) => Math.round((Date.parse(b) - Date.parse(a)) / DIA_MS);
 
-/** La mayor cantidad de días seguidos escribiendo, y sin escribir hasta que volvió o hasta hoy. */
-function rachas(suyos: Map<number, Fecha[]>, hasta: Fecha): { seguidos: Conteo; ausente: Conteo } {
+/** La mayor cantidad de días seguidos escribiendo, y sin escribir hasta que volvió o hasta hoy. Los días que faltan no cuentan. */
+function rachas(suyos: Map<number, Fecha[]>, hasta: Fecha, huecos: Hueco[]): { seguidos: Conteo; ausente: Conteo } {
+	const faltan = (a: Fecha, b: Fecha) => huecos.reduce((n, h) => n + (h.desde > a && h.hasta <= b ? entre(h.desde, h.hasta) + 1 : 0), 0);
 	const [seguidos, ausente] = [new Map(), new Map()] as [Conteo, Conteo];
 	for (const [id, fechas] of suyos) {
-		let [racha, mejor, hueco] = [1, 1, Math.max(0, entre(fechas.at(-1)!, hasta))];
+		let [racha, mejor, hueco] = [1, 1, Math.max(0, entre(fechas.at(-1)!, hasta) - faltan(fechas.at(-1)!, hasta))];
 		for (let i = 1; i < fechas.length; i++) {
 			const salto = entre(fechas[i - 1]!, fechas[i]!);
 			racha = salto === 1 ? racha + 1 : 1;
 			mejor = Math.max(mejor, racha);
-			hueco = Math.max(hueco, salto - 1);
+			if (salto - 1 > hueco) hueco = Math.max(hueco, salto - 1 - faltan(fechas[i - 1]!, fechas[i]!));
 		}
 		seguidos.set(id, mejor);
 		ausente.set(id, hueco);
@@ -135,7 +137,7 @@ export function podiosDelChat(db: Db, rango: Rango, ahora = new Date()): GrupoDe
 	const actividad = new Map(actividadPorPersona(db, rango).map((a) => [a.usuarioId, a]));
 	const hoy = fechaDe(ahora);
 	const { mata, revive, abre, monologo, suyos } = ritmo(db, rango);
-	const { seguidos, ausente } = rachas(suyos, rango.hasta < hoy ? rango.hasta : hoy);
+	const { seguidos, ausente } = rachas(suyos, rango.hasta < hoy ? rango.hasta : hoy, huecosDelChat(db));
 	const { respuestas, reacciones, menciones } = vinculosDelChat(db, rango);
 
 	const podio = (titulo: string, conteo: Conteo, detalle: (n: number, id: number) => string, ayuda?: string): Podio => ({
