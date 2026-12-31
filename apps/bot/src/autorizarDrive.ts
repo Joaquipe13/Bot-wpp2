@@ -7,10 +7,12 @@ import crypto from 'crypto';
 import fs from 'fs';
 import http from 'http';
 import { AddressInfo } from 'net';
-import { biblioteca } from './biblioteca';
-import { CARPETA_DRIVE } from './entorno';
+import path from 'path';
+import { GoogleDrive } from '@top/core';
+import { CARPETA_DRIVE, RAIZ } from './entorno';
 
-const { drive } = biblioteca;
+// Sin ./biblioteca, que abre la base: en la PC, la ruta del .env es la de Docker y no existe.
+const drive = new GoogleDrive(path.join(RAIZ, 'data'));
 
 function abrirNavegador(url: string): void {
 	const [cmd, args] =
