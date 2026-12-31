@@ -9,6 +9,7 @@ export * from './base/errores';
 export * from './base/fechas';
 export * from './base/limite';
 export * from './base/texto';
+export * from './chat/copias';
 export * from './chat/estadisticas';
 export * from './chat/exportado';
 export * from './chat/mensajes';

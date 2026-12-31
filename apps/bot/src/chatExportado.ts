@@ -6,16 +6,23 @@
  *    agendada, numeros.json dice de quién es cada nombre: `{ "Ana": "5493410000000" }`.
  * 2. Adentro del contenedor: `node apps/bot/dist/chatExportado.js cargar < salida.json`.
  *
+ * Para ver lo más mandado hacen falta los archivos: `node apps/bot/dist/chatExportado.js copias <carpeta>`,
+ * también en el contenedor, guarda los que estén entre los primeros puestos y saltea los demás.
+ *
  * Repetir el mismo no duplica, pero el de otra cuenta sí: de ese hay que cargar solo las fechas que faltan.
  * Los dos tienen mensajes de la gente: ni la carpeta ni el JSON van al repositorio.
  */
-import { cargarExportado, leerExportado, type MensajeExportado } from '@top/core';
+import { cargarExportado, copiasQueFaltan, guardarCopia, leerExportado, prepararCopia, recortarCopias, type MensajeExportado } from '@top/core';
 import { createHash } from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { setTimeout as esperar } from 'timers/promises';
 
 const DE_A = 500;
+/** Las copias esperan en la base a que el bot las pase a Drive: que no se junten muchas. */
+const MAXIMO_EN_ESPERA = 100;
+
+const huellaDe = (datos: Buffer) => createHash('sha256').update(datos).digest('hex');
 
 /** De un audio .opus o un video .mp4. En los demás no se sabe. */
 function segundosDe(nombre: string, datos: Buffer): number | undefined {
@@ -44,7 +51,7 @@ function leer(carpeta: string, salida: string, numeros?: string): void {
 			const ruta = path.join(carpeta, path.basename(m.archivo));
 			const datos = fs.existsSync(ruta) ? fs.readFileSync(ruta) : null;
 			if (!datos) faltan++;
-			vistos.set(m.archivo, datos ? { huella: createHash('sha256').update(datos).digest('hex'), segundos: segundosDe(m.archivo, datos) } : {});
+			vistos.set(m.archivo, datos ? { huella: huellaDe(datos), segundos: segundosDe(m.archivo, datos) } : {});
 		}
 		return { ...m, ...vistos.get(m.archivo) };
 	});
@@ -65,11 +72,37 @@ async function cargar(): Promise<void> {
 	console.log(`✅ ${total.nuevos} mensajes nuevos y ${total.estaban} que ya estaban.`);
 }
 
+async function copias(carpeta: string): Promise<void> {
+	const { biblioteca } = await import('./biblioteca');
+	const { db } = await import('./db');
+	const faltan = copiasQueFaltan(db);
+	const enEspera = db.prepare("SELECT COUNT(*) FROM adjuntos WHERE carpeta = 'chat' AND contenido IS NOT NULL").pluck();
+	const total = { guardadas: 0, fallidas: 0 };
+	for (const nombre of fs.readdirSync(carpeta)) {
+		const datos = fs.readFileSync(path.join(carpeta, nombre));
+		const huella = huellaDe(datos);
+		const archivo = faltan.get(huella);
+		if (!archivo) continue;
+		faltan.delete(huella);
+		try {
+			guardarCopia(db, archivo.id, await prepararCopia(archivo.tipo, datos));
+			total.guardadas++;
+		} catch (error) {
+			total.fallidas++;
+			console.warn(`⚠️ ${archivo.tipo} ${huella.slice(0, 6)}: ${(error as Error).message}`);
+		}
+		while (biblioteca.usaDrive && (enEspera.get() as number) >= MAXIMO_EN_ESPERA) await esperar(5_000);
+	}
+	recortarCopias(db);
+	console.log(`✅ ${total.guardadas} copias guardadas, ${total.fallidas} que no se pudieron y ${faltan.size} que no estaban en la carpeta.`);
+}
+
 const [paso, ...datos] = process.argv.slice(2);
 (async () => {
 	if (paso === 'leer' && (datos.length === 2 || datos.length === 3)) leer(datos[0]!, datos[1]!, datos[2]);
 	else if (paso === 'cargar') await cargar();
-	else throw new Error('Uso: leer <carpeta> <salida.json> [numeros.json], o cargar < salida.json');
+	else if (paso === 'copias' && datos.length === 1) await copias(datos[0]!);
+	else throw new Error('Uso: leer <carpeta> <salida.json> [numeros.json], cargar < salida.json, o copias <carpeta>');
 })().catch((error: Error) => {
 	console.error('❌', error.message);
 	process.exit(1);

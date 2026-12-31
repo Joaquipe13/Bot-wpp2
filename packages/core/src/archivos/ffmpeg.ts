@@ -3,6 +3,7 @@ import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { ErrorDeNegocio } from '../base/errores';
+import { tipoDeImagen } from './biblioteca';
 
 const TIMEOUT_MS = 60_000;
 
@@ -45,6 +46,22 @@ export const entrada = (formato: string, archivo: string) => [
 ];
 
 export const OPUS = ['-c:a', 'libopus', '-b:a', '48k', '-ac', '1', '-ar', '48000'];
+
+/** Para verla en la web: hasta 800 píxeles de lado, en webp. */
+export async function fotoChica(origen: Buffer): Promise<Buffer> {
+	const { extension } = tipoDeImagen(origen);
+	return enCola(() =>
+		conCarpetaTemporal(async (dir) => {
+			const [antes, despues] = [path.join(dir, 'origen'), path.join(dir, 'salida.webp')];
+			await fs.writeFile(antes, origen);
+			await correr('ffmpeg', [
+				...entrada(`${extension === 'jpg' ? 'jpeg' : extension}_pipe`, antes),
+				'-vf', "scale='min(800,iw)':'min(800,ih)':force_original_aspect_ratio=decrease", '-frames:v', '1', '-map_metadata', '-1', '-c:v', 'libwebp', '-quality', '75', '-y', despues,
+			]);
+			return fs.readFile(despues);
+		})
+	);
+}
 
 /** Formato según los primeros bytes; el nombre del archivo no es confiable. */
 function formatoDeAudio(b: Buffer): string | null {

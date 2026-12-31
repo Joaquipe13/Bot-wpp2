@@ -136,3 +136,19 @@ test('las capturas y las pruebas que estaban en la base pasan a ser adjuntos, si
 	db.exec('DELETE FROM finales WHERE id = 3');
 	assert.equal(db.prepare('SELECT COUNT(*) FROM final_capturas').pluck().get(), 1); // se sigue yendo con el final
 });
+
+test('al sumar las copias del chat, los adjuntos siguen iguales y no se repite un id', () => {
+	const db = new Database(':memory:');
+	db.pragma('foreign_keys = OFF');
+	for (const m of MIGRACIONES.slice(0, 26)) typeof m === 'string' ? db.exec(m) : m(db);
+	db.pragma('user_version = 26');
+	db.exec(`INSERT INTO usuarios (id, nombre, jid, estado) VALUES (5, 'Ana', 'a', 'activo');
+		INSERT INTO adjuntos (id, carpeta, nombre, mimetype, subido_por, subido_en, drive_id) VALUES (3, 'finales', 'uno', 'image/png', 5, '2026-12-03 10:00:00', 'D3'), (8, 'clases', 'dos', 'image/png', 5, '2026-12-03 10:00:00', 'D8');
+		DELETE FROM adjuntos WHERE id = 8`);
+	const antes = db.prepare('SELECT * FROM adjuntos').all();
+	migrar(db);
+	assert.deepEqual(db.prepare('SELECT * FROM adjuntos').all(), antes);
+	assert.equal(db.prepare("INSERT INTO adjuntos (carpeta, nombre, mimetype, contenido) VALUES ('chat', 'x', 'image/webp', x'00')").run().lastInsertRowid, 9);
+	assert.deepEqual(db.pragma('foreign_key_check'), []);
+	assert.throws(() => db.exec("INSERT INTO final_capturas (final_id, adjunto_id) VALUES (1, 99)"), /FOREIGN KEY/);
+});

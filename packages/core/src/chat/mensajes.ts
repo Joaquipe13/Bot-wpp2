@@ -8,8 +8,8 @@ import { CLASES_TERMINO, contarPalabras, desarmar } from './texto';
 
 /**
  * Los mensajes del grupo, para las estadísticas. Se guardan los de todos, cada uno con su número. De
- * una foto, un sticker o un audio queda la huella que le pone WhatsApp: el archivo no se descarga ni
- * se guarda.
+ * una foto, un sticker o un audio queda la huella que le pone WhatsApp. El archivo se guarda solo si
+ * está entre los más mandados: ver copias.ts.
  */
 
 export const TIPOS_MENSAJE = ['texto', 'foto', 'sticker', 'video', 'gif', 'audio', 'archivo', 'encuesta', 'otro'] as const;

@@ -123,7 +123,7 @@ test('las fotos y los stickers repetidos se reconocen por la huella, y se les pu
 	const { stickers, fotos, archivos } = archivosDelChat(db, rangoDe('siempre'), null);
 	assert.deepEqual([stickers.mandados, stickers.distintos, fotos.mandados, fotos.repetidos.length], [3, 1, 1, 0]);
 	const gato = stickers.repetidos[0]!;
-	assert.deepEqual(gato, { id: gato.id, codigo: huella('gato').toString('hex').slice(0, 6), nombre: null, n: 3, personas: 2, quien: 'Ana', primero: { nombre: 'Beto', momento: seg('2027-03-01T10:00') * 1000 } });
+	assert.deepEqual(gato, { id: gato.id, codigo: huella('gato').toString('hex').slice(0, 6), nombre: null, copia: false, n: 3, personas: 2, quien: 'Ana', primero: { nombre: 'Beto', momento: seg('2027-03-01T10:00') * 1000 } });
 	assert.equal(archivos.repetidos[0]!.nombre, 'apunte.pdf');
 	nombrarArchivo(db, admin, gato.id, '  El  gato ');
 	assert.equal(archivosDelChat(db, rangoDe('2027-03'), ana.id).stickers.repetidos[0]!.nombre, 'El gato');

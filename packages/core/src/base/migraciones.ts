@@ -809,4 +809,31 @@ export const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 	DROP INDEX idx_chat_mensajes;
 	CREATE INDEX idx_chat_mensajes ON chat_mensajes(fecha, momento, numero_id, tipo, hora, palabras, segundos, responde_a, reenviado, editado, borrado);
 	`,
+	// 27: copia de lo más mandado en el chat. La guarda el bot: no la subió nadie.
+	`
+	CREATE TABLE adjuntos_nueva (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		carpeta TEXT NOT NULL CHECK (carpeta IN ('finales', 'clases', 'pokemon', 'chat')),
+		nombre TEXT NOT NULL,
+		mimetype TEXT NOT NULL,
+		-- NULL: el bot.
+		subido_por INTEGER REFERENCES usuarios(id),
+		subido_en TEXT NOT NULL DEFAULT (datetime('now')),
+		-- El archivo en Drive. NULL: todavía no se subió.
+		drive_id TEXT,
+		contenido BLOB,
+		CHECK (drive_id IS NOT NULL OR contenido IS NOT NULL)
+	);
+	INSERT INTO adjuntos_nueva SELECT * FROM adjuntos;
+	-- El id va en el nombre del archivo en Drive: que siga la cuenta, para que no se repita.
+	DELETE FROM sqlite_sequence WHERE name = 'adjuntos_nueva';
+	UPDATE sqlite_sequence SET name = 'adjuntos_nueva' WHERE name = 'adjuntos';
+	DROP TABLE adjuntos;
+	ALTER TABLE adjuntos_nueva RENAME TO adjuntos;
+
+	ALTER TABLE chat_archivos ADD COLUMN adjunto_id INTEGER REFERENCES adjuntos(id);
+	-- Lo que pesa la copia.
+	ALTER TABLE chat_archivos ADD COLUMN bytes INTEGER;
+	CREATE UNIQUE INDEX idx_chat_archivos_adjunto ON chat_archivos(adjunto_id) WHERE adjunto_id IS NOT NULL;
+	`,
 ];

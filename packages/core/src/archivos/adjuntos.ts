@@ -4,27 +4,29 @@ import type { Usuario } from '../personas/usuarios';
 import { type Biblioteca, errorDeDrive, tipoDeImagen } from './biblioteca';
 
 /**
- * Lo que adjunta la gente: capturas de finales, pruebas de clases suspendidas y de combates. Se
- * guarda en Drive. Entra primero a la base, junto con aquello de lo que es prueba, y el bot lo pasa
+ * Lo que adjunta la gente: capturas de finales, pruebas de clases suspendidas y de combates. También
+ * las copias de lo más mandado en el chat, que guarda el bot. Va a Drive. Entra primero a la base, junto con aquello de lo que es prueba, y el bot lo pasa
  * en menos de un minuto: así, si Drive no responde, no se pierde nada. Sin Drive configurado queda
  * en la base.
  */
 
 export const MAXIMO_ADJUNTO = 5 * 1024 * 1024;
-export type CarpetaAdjuntos = 'finales' | 'clases' | 'pokemon';
+export type CarpetaAdjuntos = 'finales' | 'clases' | 'pokemon' | 'chat';
 
 const REPETICION = { extension: 'html', mimetype: 'text/html' };
 /** La que se descarga de Pokémon Showdown es una página con la partida adentro. */
 const esRepeticion = (contenido: Buffer) => contenido.includes('name="replayid"') && contenido.includes('battle-log-data');
 
 /** Quien llama guarda el id en la tabla de aquello de lo que es prueba, en la misma transacción. */
+export function agregarAdjunto(db: Db, { carpeta, nombre, mimetype, contenido }: Adjunto & { carpeta: CarpetaAdjuntos }, subidoPor: number | null = null): number {
+	const { lastInsertRowid } = db.prepare('INSERT INTO adjuntos (carpeta, nombre, mimetype, subido_por, contenido) VALUES (?, ?, ?, ?, ?)').run(carpeta, nombre, mimetype, subidoPor, contenido);
+	return Number(lastInsertRowid);
+}
+
 export function adjuntar(db: Db, actor: Usuario, { carpeta, nombre, contenido }: { carpeta: CarpetaAdjuntos; nombre: string; contenido: Buffer }): number {
 	if (contenido.length > MAXIMO_ADJUNTO) throw new ErrorDeNegocio('El archivo es muy pesado (máximo 5 MB).', 413);
 	const tipo = carpeta === 'pokemon' && esRepeticion(contenido) ? REPETICION : tipoDeImagen(contenido);
-	const { lastInsertRowid } = db
-		.prepare('INSERT INTO adjuntos (carpeta, nombre, mimetype, subido_por, contenido) VALUES (?, ?, ?, ?, ?)')
-		.run(carpeta, nombre, tipo.mimetype, actor.id, contenido);
-	return Number(lastInsertRowid);
+	return agregarAdjunto(db, { carpeta, nombre, mimetype: tipo.mimetype, contenido }, actor.id);
 }
 
 interface Fila {
@@ -59,7 +61,7 @@ export async function leerAdjunto(db: Db, biblioteca: Biblioteca, id: number): P
 	}
 }
 
-const SUELTOS = ['final_capturas', 'asistencia_pruebas', 'pokemon_pruebas'].map((t) => `NOT EXISTS (SELECT 1 FROM ${t} WHERE adjunto_id = a.id)`).join(' AND ');
+const SUELTOS = ['final_capturas', 'asistencia_pruebas', 'pokemon_pruebas', 'chat_archivos'].map((t) => `NOT EXISTS (SELECT 1 FROM ${t} WHERE adjunto_id = a.id)`).join(' AND ');
 const yaNoEsta = (error: unknown) => error instanceof Error && error.message.startsWith('Google Drive 404');
 
 /**

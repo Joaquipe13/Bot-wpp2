@@ -54,7 +54,7 @@ export async function listarMedios(tipo: Tipo, carpeta?: string): Promise<string
 export const fotoDe = ({ datos }: Pedido) => datos.mensaje.imageMessage ?? datos.citado?.mensaje.imageMessage ?? null;
 
 /** Corta si pesa más de `maximo`: el tamaño declarado lo pone quien manda el mensaje. */
-export async function descargar(media: Parameters<typeof downloadContentFromMessage>[0], tipo: 'audio' | 'image' | 'video', maximo: number): Promise<Buffer | null> {
+export async function descargar(media: Parameters<typeof downloadContentFromMessage>[0], tipo: 'audio' | 'image' | 'sticker' | 'video', maximo: number): Promise<Buffer | null> {
 	const partes: Buffer[] = [];
 	let total = 0;
 	for await (const parte of await downloadContentFromMessage(media, tipo)) {

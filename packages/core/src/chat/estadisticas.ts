@@ -255,6 +255,8 @@ export interface ArchivoRepetido {
 	/** El principio de la huella: es lo que lo distingue de los demás. */
 	codigo: string;
 	nombre: string | null;
+	/** Si se guardó para verlo o escucharlo. */
+	copia: boolean;
 	n: number;
 	personas: number;
 	quien: string;
@@ -270,6 +272,9 @@ const GRUPOS_DE_ARCHIVOS = {
 	archivos: ['archivo'],
 } as const satisfies Record<string, readonly TipoMensaje[]>;
 
+/** Los que se muestran de cada tipo. */
+export const PUESTOS = 15;
+
 /** Los que se mandaron más de una vez. */
 export function archivosDelChat(db: Db, rango: Rango, de: number | null): Record<keyof typeof GRUPOS_DE_ARCHIVOS, { mandados: number; distintos: number; repetidos: ArchivoRepetido[] }> {
 	const gente = genteDelChat(db);
@@ -280,10 +285,10 @@ export function archivosDelChat(db: Db, rango: Rango, de: number | null): Record
 	).all({ ...rango, de }) as Array<{ tipo: TipoMensaje; mandados: number; distintos: number }>;
 	const repetidos = preparar(
 		db,
-		`SELECT a.id, a.tipo, lower(substr(hex(a.huella), 1, 6)) AS codigo, a.nombre, s.n, s.personas FROM (
+		`SELECT a.id, a.tipo, lower(substr(hex(a.huella), 1, 6)) AS codigo, a.nombre, a.adjunto_id IS NOT NULL AS copia, s.n, s.personas FROM (
 			SELECT m.archivo_id, COUNT(*) AS n, COUNT(DISTINCT m.usuario_id) AS personas, MAX(m.momento) AS ultimo FROM ${MENSAJES} m WHERE ${ENTRE} GROUP BY m.archivo_id HAVING n > 1
 		) s JOIN chat_archivos a ON a.id = s.archivo_id ORDER BY s.n DESC, s.ultimo DESC`
-	).all({ ...rango, de }) as Array<Omit<ArchivoRepetido, 'quien' | 'primero'> & { tipo: TipoMensaje }>;
+	).all({ ...rango, de }) as Array<Omit<ArchivoRepetido, 'quien' | 'primero' | 'copia'> & { tipo: TipoMensaje; copia: number }>;
 	const quien = preparar(db, `SELECT m.usuario_id FROM ${MENSAJES} m WHERE m.archivo_id = @id AND ${ENTRE} GROUP BY 1 ORDER BY COUNT(*) DESC, MIN(m.momento) LIMIT 1`).pluck();
 	const primero = preparar(db, `SELECT usuario_id AS usuarioId, momento FROM ${MENSAJES} WHERE archivo_id = ? ORDER BY momento LIMIT 1`);
 	const armar = (tipos: readonly TipoMensaje[]) => {
@@ -291,9 +296,9 @@ export function archivosDelChat(db: Db, rango: Rango, de: number | null): Record
 		return {
 			mandados: suyos.reduce((n, t) => n + t.mandados, 0),
 			distintos: suyos.reduce((n, t) => n + t.distintos, 0),
-			repetidos: repetidos.filter((f) => tipos.includes(f.tipo)).slice(0, 15).map(({ tipo: _, ...f }) => {
+			repetidos: repetidos.filter((f) => tipos.includes(f.tipo)).slice(0, PUESTOS).map(({ tipo: _, ...f }) => {
 				const p = primero.get(f.id) as { usuarioId: number; momento: number };
-				return { ...f, quien: gente.get(quien.get({ ...rango, de, id: f.id }) as number)!, primero: { nombre: gente.get(p.usuarioId)!, momento: p.momento * 1000 } };
+				return { ...f, copia: !!f.copia, quien: gente.get(quien.get({ ...rango, de, id: f.id }) as number)!, primero: { nombre: gente.get(p.usuarioId)!, momento: p.momento * 1000 } };
 			}),
 		};
 	};

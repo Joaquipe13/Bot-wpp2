@@ -1,6 +1,7 @@
 import { borrarMensaje, editarMensaje, guardarMensaje, guardarReaccion, type MensajeNuevo, type Quien, type TipoMensaje } from '@top/core';
 import { normalizeMessageContent, proto, WAMessageStubType, type WAMessage, type WAMessageUpdate } from '@whiskeysockets/baileys';
 import { db } from '../db';
+import { copiarSiEntra } from './copias';
 import { autorDe, esGrupo, quienEs, telefonoDe, textoDe } from './mensaje';
 
 /** De lo que manda WhatsApp a lo que guarda la base para las estadísticas. Nunca contesta nada. */
@@ -72,7 +73,7 @@ export const anotarMensaje = (recibido: WAMessage): void =>
 	sinFrenar('guardar un mensaje', () => {
 		const mensaje = leerMensaje(recibido);
 		if (!mensaje) return;
-		guardarMensaje(db, mensaje);
+		if (guardarMensaje(db, mensaje) && mensaje.archivo) void copiarSiEntra(normalizeMessageContent(recibido.message)!, mensaje.tipo, mensaje.archivo.huella);
 		// Al volver de un corte llega todo junto: las reacciones y la edición vienen pegadas al mensaje, sin aviso aparte.
 		if (recibido.message?.editedMessage) editarMensaje(db, mensaje.waId, mensaje.texto);
 		for (const { key, text } of recibido.reactions ?? []) {
