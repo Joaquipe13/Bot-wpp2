@@ -651,4 +651,9 @@ export const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 	);
 	CREATE INDEX idx_pokemon_pruebas ON pokemon_pruebas(combate_id);
 	`,
+	// 23: el histórico está adentro de cada competencia, y lo ve quien la puede ver.
+	`
+	DELETE FROM rol_permisos WHERE permiso = 'web:historico.ver';
+	DELETE FROM permisos WHERE clave = 'web:historico.ver';
+	`,
 ];

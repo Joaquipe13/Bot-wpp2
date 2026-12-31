@@ -31,7 +31,7 @@ const publicar = () => {
 	if (!confirm(`${antes}¿Publicar los resultados ${edicion.value!.anio}? Los van a ver todos los que entran al histórico.`)) return;
 	return ejecutar(async () => {
 		const { anio } = await $fetch<{ anio: number }>('/api/awards/publicar', { method: 'POST' });
-		await navigateTo({ path: '/historico', query: { cual: anio } });
+		await navigateTo({ path: '/awards/historico', query: { cual: anio } });
 	});
 };
 const borrar = () => {
@@ -53,11 +53,12 @@ async function guardado(mensaje: string) {
 			<h1>Awards {{ edicion?.anio }}</h1>
 			<button v-if="puedeProponer" class="derecha" @click="modal?.abrir()">Proponer una categoría</button>
 		</div>
+		<PestanasAwards />
 		<p v-if="error" class="error" role="alert">{{ error }}</p>
 		<p v-if="aviso" role="status">{{ aviso }}</p>
 
 		<template v-if="!awards">
-			<p>No hay ninguna edición en curso. <NuxtLink v-if="puede('web:historico.ver')" to="/historico">Ver las anteriores</NuxtLink></p>
+			<p>No hay ninguna edición en curso.</p>
 			<button v-if="puede('web:awards.editar')" @click="fechas?.abrir()">Abrir una edición</button>
 		</template>
 		<template v-else>

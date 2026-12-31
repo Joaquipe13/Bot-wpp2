@@ -10,10 +10,7 @@ const principal = computed(() =>
 		{ titulo: 'Calendario', a: '/calendario', ruta: '/calendario', ver: puede('web:calendario.ver') },
 		{ titulo: 'Juntadas', a: '/juntadas', ruta: '/juntadas', ver: puede('web:juntadas.ver') },
 		{ titulo: 'Horario', a: '/horario', ruta: '/horario', ver: puede('web:horario.ver') },
-		{ titulo: 'Awards', a: '/awards', ruta: '/awards', ver: puede('web:awards.ver') },
-		{ titulo: 'FIM', a: '/fim', ruta: '/fim', ver: puede('web:fim.ver') },
-		{ titulo: 'Pokémon', a: '/pokemon', ruta: '/pokemon', ver: puede('web:pokemon.ver') },
-		{ titulo: 'Histórico', a: '/historico', ruta: '/historico', ver: puede('web:historico.ver') },
+		{ titulo: 'Awards', a: COMPETENCIAS.find((c) => puede(c.ver))?.a ?? '/awards', ruta: '/awards', ver: COMPETENCIAS.some((c) => puede(c.ver)) },
 	].filter((l) => l.ver)
 );
 const administrar = computed(() =>

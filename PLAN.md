@@ -64,7 +64,7 @@ El bot escribe dentro de límites y mide el riesgo de baneo. Las invitaciones va
 
 ## Awards, FIM y Pokémon (hecho)
 
-Tres pestañas con sus permisos, que al principio tiene solo el owner, y una cuarta, **Histórico**, con lo que ya terminó. Lo que cada uno tiene pendiente aparece en el inicio.
+Están en la pestaña **Awards**, cada una con sus permisos, que al principio tiene solo el owner. Adentro de cada una se elige entre la de este año y el histórico. Lo que cada uno tiene pendiente aparece en el inicio.
 
 **Awards.** Una edición por año, con cuatro fechas: proponer categorías, votarlas, votar a los ganadores y la premiación.
 

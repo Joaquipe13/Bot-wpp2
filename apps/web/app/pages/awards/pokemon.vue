@@ -7,7 +7,7 @@ const { data, refresh } = await useFetch('/api/pokemon');
 async function refrescar() {
 	const estaba = !!torneo.value;
 	await refresh();
-	if (estaba && !torneo.value && puede('web:historico.ver') && !borrado) await navigateTo('/historico/pokemon');
+	if (estaba && !torneo.value && !borrado) await navigateTo('/awards/pokemon/historico');
 }
 let borrado = false;
 const { ocupado, error, aviso, ejecutar } = useAccion(refrescar);
@@ -49,11 +49,12 @@ async function guardado(mensaje: string) {
 <template>
 	<section v-if="data">
 		<h1>{{ torneo?.nombre ?? 'Pokémon' }}</h1>
+		<PestanasAwards />
 		<p v-if="error" class="error" role="alert">{{ error }}</p>
 		<p v-if="aviso" role="status">{{ aviso }}</p>
 
 		<template v-if="!torneo">
-			<p>No hay ningún torneo en curso. <NuxtLink v-if="puede('web:historico.ver')" to="/historico/pokemon">Ver los anteriores</NuxtLink></p>
+			<p>No hay ningún torneo en curso.</p>
 			<button v-if="organiza" @click="datos?.abrir()">Crear un torneo</button>
 		</template>
 		<template v-else>

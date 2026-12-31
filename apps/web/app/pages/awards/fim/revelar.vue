@@ -45,7 +45,7 @@ const elegir = (desempata: boolean) => ejecutar(() => terminar(desempata));
 	<section class="revelar">
 		<template v-if="!estado">
 			<h1>Todavía no se puede revelar</h1>
-			<p>Hace falta que todos los jurados puntúen a todos. <NuxtLink to="/fim">Ver cómo viene</NuxtLink></p>
+			<p>Hace falta que todos los jurados puntúen a todos. <NuxtLink to="/awards/fim">Ver cómo viene</NuxtLink></p>
 		</template>
 		<template v-else>
 			<h1>{{ estado.nombre }}</h1>
@@ -71,7 +71,7 @@ const elegir = (desempata: boolean) => ejecutar(() => terminar(desempata));
 					<button :disabled="ocupado" @click="elegir(true)">Revelar ganador</button>
 					<button class="discreto" :disabled="ocupado" @click="elegir(false)">Dejar el empate</button>
 				</template>
-				<NuxtLink v-else-if="terminado" class="boton" to="/historico/fim">Ver la tabla completa</NuxtLink>
+				<NuxtLink v-else-if="terminado" class="boton" to="/awards/fim/historico">Ver la tabla completa</NuxtLink>
 				<button v-else :disabled="ocupado" @click="ejecutar(() => terminar(null))">Terminar</button>
 			</div>
 			<ol v-if="puestos.length" class="podio">

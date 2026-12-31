@@ -2,6 +2,12 @@
 
 Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 
+## 31 de diciembre de 2026: una sola pestaña para Awards, Pokémon y FIM
+
+- **Qué cambió.** Había cuatro pestañas en el menú. Ahora está solo Awards, con las tres competencias adentro y el histórico de cada una.
+- **Un permiso menos.** El histórico tenía el suyo. Ahora lo ve quien puede ver esa competencia: si no, quien jugó un torneo podía quedarse sin ver cómo terminó.
+- **Actualización de la base (versión 23).** Borra ese permiso.
+
 ## 30 de diciembre de 2026: respuestas de la IA con más gracia
 
 - **Qué cambió.** Contesta con una ocurrencia sobre lo que le preguntaron. Si no tiene que ver con el top, contesta un chiste en lugar de decir que no sabe. El relato de cada top sigue igual.

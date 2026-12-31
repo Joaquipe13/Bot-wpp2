@@ -1,29 +1,26 @@
 <script setup lang="ts">
 definePageMeta({
-	permiso: 'web:historico.ver',
-	key: 'historico', // cambiar de pestaña no recarga la página
-	validate: ({ params }) => ['', 'fim', 'pokemon'].includes(String(params.seccion ?? '')),
+	permiso: ['web:awards.ver', 'web:fim.ver', 'web:pokemon.ver'],
+	validate: ({ params }) => ['', 'fim', 'pokemon'].includes(String(params.de ?? '')),
+	middleware: ({ params }) => {
+		if (!useYo().puede(`web:${(params.de || 'awards') as 'awards' | 'fim' | 'pokemon'}.ver`)) return navigateTo('/');
+	},
 });
 
 const { yo, puede } = useYo();
 const route = useRoute();
-const seccion = computed(() => String((route.params as { seccion?: string }).seccion || 'awards') as 'awards' | 'fim' | 'pokemon');
-const pestanas = computed(() => [
-	{ titulo: 'Awards', a: '/historico', activa: seccion.value === 'awards' },
-	{ titulo: 'FIM', a: '/historico/fim', activa: seccion.value === 'fim' },
-	{ titulo: 'Pokémon', a: '/historico/pokemon', activa: seccion.value === 'pokemon' },
-]);
+const de = String((route.params as { de?: string }).de || 'awards') as 'awards' | 'fim' | 'pokemon';
 
 const pedir = useRequestFetch();
 const { data, refresh } = await useAsyncData(
-	'historico',
+	`historico-${de}`,
 	async () => {
 		const query = { cual: route.query.cual };
-		if (seccion.value === 'fim') return { de: 'fim' as const, ...(await pedir('/api/historico/fim', { query })) };
-		if (seccion.value === 'pokemon') return { de: 'pokemon' as const, ...(await pedir('/api/historico/pokemon', { query })) };
-		return { de: 'awards' as const, ...(await pedir('/api/historico/awards', { query })) };
+		if (de === 'fim') return { de: 'fim' as const, ...(await pedir('/api/fim/historico', { query })) };
+		if (de === 'pokemon') return { de: 'pokemon' as const, ...(await pedir('/api/pokemon/historico', { query })) };
+		return { de: 'awards' as const, ...(await pedir('/api/awards/historico', { query })) };
 	},
-	{ watch: [seccion, () => route.query.cual] },
+	{ watch: [() => route.query.cual] },
 );
 const { ocupado, error, ejecutar } = useAccion(refresh);
 const combate = useTemplateRef('combate');
@@ -47,14 +44,14 @@ const borrar = () => {
 async function trasElCombate() {
 	const antes = ediciones.value.actual?.id;
 	await refresh();
-	if (ediciones.value.actual?.id !== antes) await navigateTo('/pokemon');
+	if (ediciones.value.actual?.id !== antes) await navigateTo('/awards/pokemon');
 }
 </script>
 
 <template>
 	<section>
-		<h1>Histórico</h1>
-		<PestanasPagina :pestanas="pestanas" />
+		<h1>Histórico de {{ { awards: 'los Awards', fim: 'FIM', pokemon: 'Pokémon' }[de] }}</h1>
+		<PestanasAwards />
 		<p v-if="error" class="error" role="alert">{{ error }}</p>
 		<template v-if="data">
 			<p v-if="!data.historico">{{ { awards: 'Todavía no se publicó ninguna edición.', fim: 'Todavía no se reveló ningún concurso.', pokemon: 'Todavía no terminó ningún torneo.' }[data.de] }}</p>
@@ -62,7 +59,7 @@ async function trasElCombate() {
 				<NuxtLink v-for="e in ediciones.lista" :key="e.cual" :to="{ path: route.path, query: { cual: e.cual } }" :aria-current="e.cual === ediciones.actual?.cual ? 'page' : undefined">{{ e.titulo }}</NuxtLink>
 			</nav>
 
-			<HistoricoAwards v-if="data.de === 'awards' && data.historico" :historico="data.historico" />
+			<AwardsTabla v-if="data.de === 'awards' && data.historico" :historico="data.historico" />
 			<template v-else-if="data.de === 'fim' && data.historico">
 				<h2>{{ data.historico.resultado.nombre }}</h2>
 				<p>{{ conAnio(data.historico.resultado.fecha) }}</p>

@@ -21,17 +21,17 @@ export function pendientesDeEventos(db: Db, usuario: Usuario, hoy: Fecha): Pendi
 	const lista: Pendiente[] = [];
 
 	const porRevelar = esOwner(usuario) ? fimPorRevelar(db) : null;
-	if (porRevelar) lista.push({ texto: `${porRevelar.nombre}: ya puntuaron todos los jurados.`, a: '/fim/revelar', boton: 'Revelar ganador' });
+	if (porRevelar) lista.push({ texto: `${porRevelar.nombre}: ya puntuaron todos los jurados.`, a: '/awards/fim/revelar', boton: 'Revelar ganador' });
 	const fim = puedo('web:fim.ver') ? verFim(db, usuario, { organiza: false, anota: false }) : null;
 	if (fim?.estado === 'puntuacion' && fim.misNotas) {
 		const criterios = fim.grupos.reduce((n, g) => n + g.criterios.length, 0);
 		const faltan = fim.competidores.filter((c) => Object.keys(fim.misNotas![c.id] ?? {}).length < criterios).length;
-		if (faltan) lista.push({ texto: `${fim.nombre}: te ${cuantas(faltan, 'falta puntuar a una persona', 'faltan puntuar # personas')}.`, a: '/fim', boton: 'Puntuar' });
+		if (faltan) lista.push({ texto: `${fim.nombre}: te ${cuantas(faltan, 'falta puntuar a una persona', 'faltan puntuar # personas')}.`, a: '/awards/fim', boton: 'Puntuar' });
 	}
 
 	const torneo = puedo('web:pokemon.ver') ? verPokemon(db, { organiza: false }) : null;
 	if (torneo?.estado === 'inscripcion' && puedo('web:pokemon.participar') && !torneo.inscriptos.some((i) => i.id === usuario.id)) {
-		lista.push({ texto: `${torneo.nombre}: está abierta la inscripción.`, a: '/pokemon', boton: 'Anotarme' });
+		lista.push({ texto: `${torneo.nombre}: está abierta la inscripción.`, a: '/awards/pokemon', boton: 'Anotarme' });
 	}
 	if (torneo?.estado === 'jugando') {
 		for (const c of [...torneo.rondas.flatMap((r) => r.combates), ...(torneo.tercero ? [torneo.tercero] : [])]) {
@@ -39,8 +39,8 @@ export function pendientesDeEventos(db: Db, usuario: Usuario, hoy: Fecha): Pendi
 			const lado = [c.jugador1.id, c.jugador2.id].indexOf(usuario.id);
 			if (lado < 0) continue;
 			const rival = (lado ? c.jugador1 : c.jugador2).nombre;
-			if (!c.ganados) lista.push({ texto: `${torneo.nombre}: tenés que jugar contra ${rival}, al mejor de ${c.mejorDe}.`, a: '/pokemon', boton: 'Ver' });
-			else if (!c.confirmaron[lado]) lista.push({ texto: `${torneo.nombre}: ${rival} cargó el resultado y falta que lo confirmes.`, a: '/pokemon', boton: 'Confirmar' });
+			if (!c.ganados) lista.push({ texto: `${torneo.nombre}: tenés que jugar contra ${rival}, al mejor de ${c.mejorDe}.`, a: '/awards/pokemon', boton: 'Ver' });
+			else if (!c.confirmaron[lado]) lista.push({ texto: `${torneo.nombre}: ${rival} cargó el resultado y falta que lo confirmes.`, a: '/awards/pokemon', boton: 'Confirmar' });
 		}
 	}
 

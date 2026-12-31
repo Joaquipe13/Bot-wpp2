@@ -51,11 +51,12 @@ const todosPuntuaron = computed(() => fim.value?.estado === 'puntuacion' && fim.
 <template>
 	<section v-if="data">
 		<h1>{{ fim?.nombre ?? 'FIM' }}</h1>
+		<PestanasAwards />
 		<p v-if="aviso" role="status">{{ aviso }}</p>
 		<p v-if="error" class="error" role="alert">{{ error }}</p>
 
 		<template v-if="!fim">
-			<p>No hay ningún concurso en curso. <NuxtLink v-if="puede('web:historico.ver')" to="/historico/fim">Ver los anteriores</NuxtLink></p>
+			<p>No hay ningún concurso en curso.</p>
 			<form v-if="puede('web:fim.editar')" class="linea" @submit.prevent="crear">
 				<label>Nombre <input v-model="nuevo.nombre" required maxlength="80" /></label>
 				<label>Día <input v-model="nuevo.fecha" type="date" required /></label>
@@ -65,7 +66,7 @@ const todosPuntuaron = computed(() => fim.value?.estado === 'puntuacion' && fim.
 
 		<template v-else>
 			<p>{{ fechaLarga(fim.fecha) }}. <template v-if="fim.estado === 'armado'">Todavía se está armando.</template><template v-else>Terminaron de puntuar {{ fim.terminaron }} de {{ fim.jurados }} jurados.</template></p>
-			<p v-if="todosPuntuaron && puede('owner')"><NuxtLink class="boton" to="/fim/revelar">Revelar ganador</NuxtLink></p>
+			<p v-if="todosPuntuaron && puede('owner')"><NuxtLink class="boton" to="/awards/fim/revelar">Revelar ganador</NuxtLink></p>
 			<p v-else-if="todosPuntuaron">Ya está todo puntuado: falta que se revele el ganador.</p>
 
 			<template v-if="fim.estado === 'puntuacion' && fim.misNotas">
