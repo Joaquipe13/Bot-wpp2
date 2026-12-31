@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { test } from 'node:test';
 import {
-	abrirBase, archivosDelChat, Biblioteca, borrarMensaje, conCarpetaTemporal, copiasQueFaltan, correr, crearUsuario, faltaCopia, guardarCopia, guardarGrupos, guardarMensaje, leerCopia, pasarAdjuntosADrive, prepararCopia, rangoDe,
+	abrirBase, archivosDelChat, Biblioteca, borrarMensaje, buscarCopia, conCarpetaTemporal, copiasQueFaltan, correr, crearUsuario, faltaCopia, guardarCopia, guardarGrupos, guardarMensaje, leerAdjunto, pasarAdjuntosADrive, prepararCopia, rangoDe,
 	recortarCopias, type TipoMensaje,
 } from '../src';
 
@@ -88,17 +88,17 @@ test('se ve solo lo que mandó alguien registrado', async () => {
 	for (const nombre of ['a', 'de otro']) guardarCopia(db, id(nombre), webp(20));
 	const vistos = () => archivosDelChat(db, rangoDe('siempre'), null).stickers.repetidos.map((r) => [r.id, r.copia]);
 	assert.deepEqual(vistos(), [[id('a'), true]]);
-	const { nombre, mimetype, contenido } = await leerCopia(db, biblioteca, id('a'));
+	const { nombre, mimetype, contenido } = await leerAdjunto(db, biblioteca, buscarCopia(db, id('a')));
 	assert.deepEqual([nombre.endsWith('.webp'), mimetype, contenido.length], [true, 'image/webp', 20]);
-	await assert.rejects(leerCopia(db, biblioteca, id('de otro')), /no hay copia/);
-	await assert.rejects(leerCopia(db, biblioteca, 999), /no hay copia/);
+	assert.throws(() => buscarCopia(db, id('de otro')), /no hay copia/);
+	assert.throws(() => buscarCopia(db, 999), /no hay copia/);
 	crearUsuario(db, { nombre: 'Otro', jid: 'otro', estado: 'activo' });
-	assert.equal((await leerCopia(db, biblioteca, id('de otro'))).contenido.length, 20);
+	assert.ok(buscarCopia(db, id('de otro')));
 
 	// Si lo borran para todos y queda uno solo, sale.
 	borrarMensaje(db, ultimo);
 	recortarCopias(db);
-	await assert.rejects(leerCopia(db, biblioteca, id('a')), /no hay copia/);
+	assert.throws(() => buscarCopia(db, id('a')), /no hay copia/);
 });
 
 test('las fotos se achican, los audios quedan como nota de voz y lo que no es no pasa', async () => {

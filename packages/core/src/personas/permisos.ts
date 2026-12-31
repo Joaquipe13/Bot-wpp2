@@ -137,7 +137,11 @@ export const CATALOGO = {
 		},
 		chat: {
 			titulo: 'Estadísticas del chat',
-			acciones: { ver: ver(NADIE, 'También algunos mensajes: los más repetidos, los más largos y los que más reacciones tienen'), editar: editar(NADIE, 'Ponerle nombre a las fotos y los stickers') },
+			acciones: {
+				ver: ver(NADIE, 'También algunos mensajes: los más repetidos, los más largos y los que más reacciones tienen'),
+				abrir: otra('Ver las fotos y los stickers, y escuchar los audios', NADIE, 'Los más mandados. Sin esto están en la lista igual, con un código'),
+				editar: editar(NADIE, 'Ponerle nombre a las fotos y los stickers'),
+			},
 		},
 		sugerencias: { titulo: 'Sugerencias propias', acciones: { ver: ver(TODOS), crear: crear(TODOS) } },
 		recibidas: { titulo: 'Sugerencias de todos', acciones: { ver: ver(ADMINS), editar: editar(ADMINS, 'Responder, aceptar y rechazar') } },

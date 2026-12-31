@@ -8,7 +8,7 @@ Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 - **Cuáles se guardan.** Los que se ven en la pantalla: los primeros de siempre, de cada año y de cada mes, y los de cada persona. Al final, los de quien todavía no se registró. Del historial son unos 900 y ocupan cerca de 80 MB.
 - **El límite.** 100 MB entre todos. Si se pasa, se sueltan los de los últimos puestos, y nunca antes que los primeros de un período.
 - **De ahora en más.** El bot baja un archivo solo cuando, con ese mensaje, entró entre los primeros. Comprueba que sea el que dice la huella. Lo de ver una sola vez no se baja.
-- **Quién los ve.** Los que tienen permiso para ver las estadísticas, y solo lo que mandó alguien registrado.
+- **Quién los ve.** Es un permiso aparte, que al principio tiene solo el owner. Quien puede ver las estadísticas y no tiene este ve la misma lista de antes, con el código de cada uno. En los dos casos, solo lo que mandó alguien registrado.
 - **Actualización de la base (versión 27).** Los adjuntos admiten los que guarda el bot, y cada archivo del chat apunta a su copia.
 
 ## 31 de diciembre de 2026: estadísticas que quedaban viejas

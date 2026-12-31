@@ -1,5 +1,5 @@
-import { agregarAdjunto, leerAdjunto, type Adjunto } from '../archivos/adjuntos';
-import { tipoDeImagen, type Biblioteca } from '../archivos/biblioteca';
+import { agregarAdjunto, type Adjunto } from '../archivos/adjuntos';
+import { tipoDeImagen } from '../archivos/biblioteca';
 import { audioAOgg, fotoChica } from '../archivos/ffmpeg';
 import { preparar, type Db } from '../base/db';
 import { ErrorDeNegocio } from '../base/errores';
@@ -99,9 +99,9 @@ export function recortarCopias(db: Db, limite = LIMITE_COPIAS): void {
 	}).immediate();
 }
 
-/** Solo si la mandó alguien que se muestra en las estadísticas. */
-export async function leerCopia(db: Db, biblioteca: Biblioteca, id: number): Promise<Adjunto> {
+/** El adjunto con la copia. Falla si no hay, o si no la mandó nadie que se muestre en las estadísticas. */
+export function buscarCopia(db: Db, id: number): number {
 	const adjuntoId = preparar(db, `SELECT adjunto_id FROM chat_archivos WHERE id = ? AND EXISTS (SELECT 1 FROM ${MENSAJES} WHERE archivo_id = chat_archivos.id)`).pluck().get(id) as number | null | undefined;
 	if (!adjuntoId) throw new ErrorDeNegocio('De ese archivo no hay copia.', 404);
-	return leerAdjunto(db, biblioteca, adjuntoId);
+	return adjuntoId;
 }

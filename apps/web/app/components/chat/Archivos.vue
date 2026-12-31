@@ -3,7 +3,7 @@ const props = defineProps<{ datos: DatosChat<'archivos'> }>();
 const emit = defineEmits<{ cambio: [] }>();
 const { puede } = useYo();
 
-/** `conCopia`: los más mandados se ven o se escuchan. De los demás, solo la tabla. */
+/** `conCopia`: con permiso, los más mandados se ven o se escuchan. De los demás, solo la tabla. */
 const GRUPOS = [
 	{ clave: 'stickers', titulo: 'Stickers', uno: 'sticker', conCopia: true },
 	{ clave: 'fotos', titulo: 'Fotos', uno: 'foto', conCopia: true },
@@ -39,13 +39,15 @@ async function guardar() {
 <template>
 	<p v-if="!grupos.length">En ese período no mandaron nada.</p>
 	<p v-else class="ayuda">
-		Se guardan solo los stickers, las fotos y los audios más mandados. Una foto reenviada cuenta como la misma, pero si alguien la descarga y la vuelve a subir es otra.
+		<template v-if="puede('web:chat.abrir')">Se guardan solo los stickers, las fotos y los audios más mandados.</template>
+		<template v-else>Cada uno se reconoce por un código. Para saber cuál es, buscá en el chat el día en que apareció por primera vez.</template>
+		Una foto reenviada cuenta como la misma, pero si alguien la descarga y la vuelve a subir es otra.
 	</p>
 	<template v-for="g in grupos" :key="g.clave">
 		<h2>{{ g.titulo }}</h2>
 		<p>Mandaron {{ enMiles(g.mandados) }}<template v-if="g.distintos < g.mandados">, {{ enMiles(g.distintos) }} sin contar los repetidos</template>.</p>
 		<p v-if="!g.repetidos.length" class="ayuda">Todavía no se repitió ninguno.</p>
-		<template v-else-if="g.conCopia">
+		<template v-else-if="g.conCopia && puede('web:chat.abrir')">
 			<ol :class="['galeria', { chica: g.clave !== 'audios' }]">
 				<li v-for="(a, i) in completos.includes(g.clave) ? g.repetidos : g.repetidos.slice(0, AL_PRINCIPIO)" :key="a.id">
 					<p v-if="!a.copia" class="sin-copia ayuda">No hay copia para mostrar <code>{{ a.codigo }}</code></p>
