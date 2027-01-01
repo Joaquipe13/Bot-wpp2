@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { normalizar } from '../base/texto';
 
 /** Desarma un mensaje en lo que después se cuenta. No toca la base. */
@@ -85,6 +86,9 @@ export function desarmar(texto: string | null): Termino[] {
 	}
 	return [...terminos.values()];
 }
+
+/** Un número que entra justo en los de JavaScript. Dos frases con el mismo serían muchísima casualidad. */
+export const huellaDeFrase = (valor: string): number => parseInt(createHash('sha1').update(valor).digest('hex').slice(0, 13), 16);
 
 /** Las que no dicen nada de quien las usa. Se descartan al consultar, así se pueden cambiar sin volver a contar. */
 export const PALABRAS_VACIAS: readonly string[] = `

@@ -28,9 +28,11 @@ export function migrar(db: Db): void {
 }
 
 export function abrirBase(ruta: string): Db {
-	const db = new Database(ruta, { timeout: 5000 });
+	// El bot y la web arrancan juntos, y una migración puede tardar más de lo que se espera de costumbre.
+	const db = new Database(ruta, { timeout: 120_000 });
 	db.pragma('journal_mode = WAL');
 	migrar(db);
+	db.pragma('busy_timeout = 5000');
 	return db;
 }
 

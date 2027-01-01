@@ -4,7 +4,7 @@ import { ErrorDeNegocio } from '../base/errores';
 import { fechaDe } from '../base/fechas';
 import { grupoDeAvisos } from '../juntadas/avisos';
 import type { Usuario } from '../personas/usuarios';
-import { CLASES_TERMINO, contarPalabras, desarmar } from './texto';
+import { CLASES_TERMINO, contarPalabras, desarmar, huellaDeFrase, type Termino } from './texto';
 
 /**
  * Los mensajes del grupo, para las estadísticas. Se guardan los de todos, cada uno con su número. De
@@ -94,8 +94,10 @@ export function completarArchivo(db: Db, waId: string, tipo: TipoMensaje, archiv
 const buscarGuardado = (db: Db, waId: string) =>
 	preparar(db, 'SELECT id, numero_id AS numeroId, fecha, texto FROM chat_mensajes WHERE wa_id = ? AND borrado = 0').get(waId) as Guardado | undefined;
 
-/** Suma lo que tiene el texto a las cuentas de ese mes, o lo resta si se editó o se borró. */
-function contarTexto(db: Db, { numeroId, fecha, texto }: Pick<Guardado, 'numeroId' | 'fecha' | 'texto'>, cuanto: 1 | -1): void {
+const claveDe = ({ clase, valor }: Termino) => ({ clase: CLASES_TERMINO[clase], valor });
+
+function sumarTermino(db: Db, { numeroId, fecha }: Guardado, termino: Termino, cuanto: 1 | -1): void {
+	const { clase, valor } = claveDe(termino);
 	// Si la primera vez se escribió sin tilde y después con tilde, se muestra con tilde.
 	const anotar = preparar(
 		db,
@@ -103,17 +105,42 @@ function contarTexto(db: Db, { numeroId, fecha, texto }: Pick<Guardado, 'numeroI
 		ON CONFLICT (clase, valor) DO UPDATE SET muestra = CASE WHEN muestra = valor THEN excluded.muestra ELSE muestra END
 		RETURNING id`
 	).pluck();
-	const sumar = preparar(
+	const id = anotar.get({ clase, valor, muestra: termino.muestra }) as number;
+	const mes = fecha.slice(0, 7);
+	preparar(
 		db,
 		`INSERT INTO chat_cuentas (clase, mes, numero_id, termino_id, n) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT (clase, mes, numero_id, termino_id) DO UPDATE SET n = n + excluded.n`
-	);
-	const mes = fecha.slice(0, 7);
-	for (const { clase: nombre, valor, muestra } of desarmar(texto)) {
-		const clase = CLASES_TERMINO[nombre];
-		const id = anotar.get({ clase, valor, muestra }) as number;
-		sumar.run(clase, mes, numeroId, id, cuanto);
-		if (cuanto < 0) preparar(db, 'DELETE FROM chat_cuentas WHERE clase = ? AND mes = ? AND numero_id = ? AND termino_id = ? AND n <= 0').run(clase, mes, numeroId, id);
+	).run(clase, mes, numeroId, id, cuanto);
+	if (cuanto < 0) preparar(db, 'DELETE FROM chat_cuentas WHERE clase = ? AND mes = ? AND numero_id = ? AND termino_id = ? AND n <= 0').run(clase, mes, numeroId, id);
+}
+
+/**
+ * Casi todas las frases se dicen una sola vez, y esas no entran en ningún ranking. Hasta que una se
+ * repite queda solo en qué mensaje está; la segunda vez se cuentan las dos.
+ */
+function seRepite(db: Db, mensaje: Guardado, frase: Termino, cuanto: 1 | -1): boolean {
+	if (preparar(db, 'SELECT 1 FROM chat_terminos WHERE clase = @clase AND valor = @valor').get(claveDe(frase))) return true;
+	const huella = huellaDeFrase(frase.valor);
+	if (cuanto < 0) {
+		preparar(db, 'DELETE FROM chat_frases WHERE huella = ? AND mensaje_id = ?').run(huella, mensaje.id);
+		return false;
+	}
+	const otro = preparar(db, 'SELECT m.id, m.numero_id AS numeroId, m.fecha, m.texto FROM chat_frases f JOIN chat_mensajes m ON m.id = f.mensaje_id WHERE f.huella = ?').get(huella) as Guardado | undefined;
+	const suya = otro && desarmar(otro.texto).find((t) => t.clase === 'frase' && t.valor === frase.valor);
+	if (!suya) {
+		preparar(db, 'INSERT OR REPLACE INTO chat_frases (huella, mensaje_id) VALUES (?, ?)').run(huella, mensaje.id);
+		return false;
+	}
+	preparar(db, 'DELETE FROM chat_frases WHERE huella = ?').run(huella);
+	sumarTermino(db, otro, suya, 1);
+	return true;
+}
+
+/** Suma lo que tiene el texto a las cuentas de ese mes, o lo resta si se editó o se borró. */
+function contarTexto(db: Db, mensaje: Guardado, cuanto: 1 | -1): void {
+	for (const termino of desarmar(mensaje.texto)) {
+		if (termino.clase !== 'frase' || seRepite(db, mensaje, termino, cuanto)) sumarTermino(db, mensaje, termino, cuanto);
 	}
 }
 
@@ -129,7 +156,7 @@ export function guardarMensaje(db: Db, m: MensajeNuevo): boolean {
 	return db.transaction(() => {
 		const numeroId = numeroDe(db, m.autor);
 		const archivoId = m.archivo ? idDeArchivo(db, m.tipo, m.archivo) : null;
-		const { changes } = preparar(
+		const { changes, lastInsertRowid } = preparar(
 			db,
 			`INSERT OR IGNORE INTO chat_mensajes (wa_id, numero_id, momento, fecha, hora, tipo, texto, palabras, archivo_id, segundos, responde_a, reenviado)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
@@ -140,7 +167,7 @@ export function guardarMensaje(db: Db, m: MensajeNuevo): boolean {
 		// Al reconectarse, WhatsApp puede mandar de nuevo los últimos.
 		if (!changes) return false;
 		guardarMenciones(db, m.waId, m.menciona ?? []);
-		contarTexto(db, { numeroId, fecha, texto }, 1);
+		contarTexto(db, { id: Number(lastInsertRowid), numeroId, fecha, texto }, 1);
 		return true;
 	}).immediate();
 }
@@ -183,11 +210,11 @@ export function guardarReaccion(db: Db, waId: string, autor: Quien, emoji: strin
 /** Vuelve a contar todo desde los textos. Hace falta si cambia cómo se desarman. */
 export function recontar(db: Db): void {
 	db.transaction(() => {
-		db.exec('DELETE FROM chat_cuentas; DELETE FROM chat_terminos;');
-		const palabras = db.prepare('UPDATE chat_mensajes SET palabras = ? WHERE id = ?');
+		db.exec('DELETE FROM chat_cuentas; DELETE FROM chat_terminos; DELETE FROM chat_frases;');
+		const palabras = db.prepare('UPDATE chat_mensajes SET palabras = @n WHERE id = @id AND palabras <> @n');
 		const todos = db.prepare('SELECT id, numero_id AS numeroId, fecha, texto FROM chat_mensajes WHERE texto IS NOT NULL ORDER BY id').all() as Guardado[];
 		for (const mensaje of todos) {
-			palabras.run(contarPalabras(mensaje.texto), mensaje.id);
+			palabras.run({ id: mensaje.id, n: contarPalabras(mensaje.texto) });
 			contarTexto(db, mensaje, 1);
 		}
 	}).immediate();

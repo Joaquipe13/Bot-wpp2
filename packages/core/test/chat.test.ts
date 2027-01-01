@@ -2,8 +2,8 @@ import assert from 'assert/strict';
 import { createHash } from 'crypto';
 import { test } from 'node:test';
 import {
-	abrirBase, archivosDelChat, asignarTopero, borrarMensaje, buscarEnElChat, buscarUsuario, cargarExportado, completoDesde, contarPalabras, crearEvento, crearTopero, crearUsuario, desarmar, duracion, editarMensaje,
-	guardarClase, guardarConfig, guardarGrupos, guardarMensaje, guardarReaccion, horariosDelChat, huecosDelChat, leerExportado, mesesDelChat, nombrarArchivo, palabrasDelChat, podiosDelChat, rangoDe, recontar, resumenDelChat, toperosDelChat,
+	actividadPorPersona, abrirBase, archivosDelChat, asignarTopero, borrarMensaje, buscarEnElChat, buscarUsuario, cargarExportado, completoDesde, contarPalabras, crearEvento, crearTopero, crearUsuario, desarmar, duracion, editarMensaje,
+	guardarClase, guardarConfig, guardarGrupos, guardarMensaje, guardarReaccion, horariosDelChat, huecosDelChat, leerExportado, mesesDelChat, nombrarArchivo, palabrasDelChat, podiosDelChat, rangoDe, recontar, resumenDelChat,
 	vinculosDelChat, type Db, type MensajeNuevo,
 } from '../src';
 
@@ -70,7 +70,7 @@ test('al editar o borrar, las cuentas se corrigen y el texto borrado no queda', 
 	editarMensaje(db, 'A', 'examen fácil 😂');
 	editarMensaje(db, 'no-esta', 'nada');
 	assert.deepEqual(cuentas(), [
-		[1, 'examen', 2], [1, 'facil', 1], [2, '😂', 1], [3, 'examen', 1], [3, 'examen facil', 1], [5, 'risa', 1],
+		[1, 'examen', 2], [1, 'facil', 1], [2, '😂', 1], [5, 'risa', 1],
 	]);
 	const antes = cuentas();
 	recontar(db);
@@ -84,6 +84,49 @@ test('al editar o borrar, las cuentas se corrigen y el texto borrado no queda', 
 	assert.deepEqual(podio(db, 'El que más borra'), ['Ana: 1 mensaje']);
 	assert.deepEqual(podio(db, 'El que más edita'), ['Ana: 1 mensaje']);
 	assert.ok(ana);
+});
+
+test('una frase se cuenta desde que se repite, con la primera vez incluida', () => {
+	const { db, decir } = preparar();
+	const frases = () => db.prepare("SELECT t.muestra, c.mes, c.numero_id, c.n FROM chat_cuentas c JOIN chat_terminos t ON t.id = c.termino_id WHERE t.clase = 3 ORDER BY 1, 2, 3").raw().all();
+	const sueltas = () => db.prepare('SELECT COUNT(*) FROM chat_frases').pluck().get();
+	decir('lid0', '2027-03-01T10:00', 'Quién va', { waId: 'A' });
+	decir('lid0', '2027-03-01T10:01', 'yo no', { waId: 'B' });
+	assert.deepEqual([frases(), sueltas()], [[], 2]);
+	editarMensaje(db, 'B', 'yo sí');
+	decir('lid1', '2027-04-01T10:00', 'yo no');
+	assert.deepEqual([frases(), sueltas()], [[], 3], 'la que se editó ya no estaba');
+	decir('lid1', '2027-04-01T10:01', 'quien va!');
+	decir('lid1', '2027-04-01T10:02', 'quién va');
+	assert.deepEqual([frases(), sueltas()], [[['Quién va', '2027-03', 1, 1], ['Quién va', '2027-04', 2, 2]], 2]);
+	const antes = frases();
+	recontar(db);
+	assert.deepEqual([frases(), sueltas()], [antes, 2]);
+	borrarMensaje(db, 'A');
+	assert.deepEqual(frases(), [['Quién va', '2027-04', 2, 2]]);
+});
+
+test('lo sumado por hora es siempre lo mismo que contar los mensajes', () => {
+	const { db, decir } = preparar();
+	const contado = () => db.prepare(`SELECT fecha, numero_id, hora, COUNT(*) AS mensajes, SUM(palabras > 0) AS textos, SUM(palabras) AS palabras, MAX(palabras) AS mas_largo, SUM(tipo = 'foto') AS fotos,
+		SUM(tipo = 'sticker') AS stickers, SUM(tipo IN ('video', 'gif')) AS videos, SUM(tipo = 'audio') AS audios, SUM(IIF(tipo = 'audio', COALESCE(segundos, 0), 0)) AS segundos,
+		MAX(IIF(tipo = 'audio', COALESCE(segundos, 0), 0)) AS audio_mas_largo, SUM(reenviado) AS reenviados, SUM(editado) AS editados, SUM(borrado) AS borrados FROM chat_mensajes GROUP BY 1, 2, 3`).all();
+	const igual = (cuando: string) => assert.deepEqual(db.prepare('SELECT * FROM chat_horas ORDER BY 1, 2, 3').all(), contado(), cuando);
+	decir('lid0', '2027-03-01T10:00', 'uno dos tres cuatro', { waId: 'A' });
+	decir('lid0', '2027-03-01T10:00', 'repetido', { waId: 'A' });
+	decir('lid0', '2027-03-01T10:30', 'uno', { reenviado: true });
+	decir('lid0', '2027-03-01T11:00', null, { tipo: 'audio', segundos: 40, waId: 'V' });
+	decir('lid0', '2027-03-01T11:10', null, { tipo: 'video', segundos: 90 });
+	decir('777', '2027-03-01T10:00', 'otro', { waId: 'O' });
+	igual('al guardar');
+	editarMensaje(db, 'A', 'dos palabras');
+	borrarMensaje(db, 'V');
+	igual('al editar y borrar');
+	assert.equal(actividadPorPersona(db, rangoDe('siempre'))[0]!.masLargo, 2, 'el más largo baja si se editó');
+	recontar(db);
+	igual('al contar de nuevo');
+	db.exec("DELETE FROM chat_mensajes WHERE wa_id = 'O'");
+	igual('al sacar uno a mano');
 });
 
 test('palabras, emojis y frases más usadas, de todos y de cada uno', () => {
@@ -134,7 +177,7 @@ test('las fotos y los stickers repetidos se reconocen por la huella, y se les pu
 	assert.deepEqual([59, 60, 3600, 3660].map(duracion), ['59 s', '1 min', '1 h', '1 h 1 min']);
 });
 
-test('reacciones, respuestas y menciones entre registrados', () => {
+test('reacciones, respuestas y menciones entre toperos', () => {
 	const { db, ana, beto, decir } = preparar();
 	decir('lid0', '2027-03-01T10:00', 'aprobé', { waId: 'A' });
 	decir('lid1', '2027-03-01T10:01', '@lid0 bien', { waId: 'B', respondeA: { jid: 'lid0' }, menciona: ['lid0', 'lid0', '777'].map((jid) => ({ jid })) });
@@ -147,12 +190,12 @@ test('reacciones, respuestas y menciones entre registrados', () => {
 	guardarReaccion(db, 'B', { jid: 'lid0' }, '👍', new Date('2027-03-01T10:07:00'));
 	guardarReaccion(db, 'B', { jid: 'lid0' }, null);
 	const v = vinculosDelChat(db, rangoDe('2027-03'));
-	assert.deepEqual(v.emojis, [{ texto: '🎉', n: 2 }]);
-	assert.deepEqual(v.destacados, [{ nombre: 'Ana', fecha: '2027-03-01', tipo: 'texto', texto: 'aprobé', n: 2, emojis: '🎉' }]);
+	assert.deepEqual(v.emojis, [{ texto: '🎉', n: 1 }], 'la de quien no tiene topero no cuenta');
+	assert.deepEqual(v.destacados, [{ nombre: 'Ana', fecha: '2027-03-01', tipo: 'texto', texto: 'aprobé', n: 1, emojis: '🎉' }]);
 	assert.deepEqual(v.respuestas, [{ de: ana.id, a: ana.id, n: 1 }, { de: beto.id, a: ana.id, n: 1 }]);
 	assert.deepEqual(v.menciones, [{ de: beto.id, a: ana.id, n: 1 }]);
 	assert.deepEqual(v.parejas[0], { nombres: ['Ana', 'Beto'], n: 3 });
-	assert.deepEqual(podio(db, 'Al que más le reaccionan'), ['Ana: 2 reacciones']);
+	assert.deepEqual(podio(db, 'Al que más le reaccionan'), ['Ana: 1 reacción']);
 	assert.deepEqual(podio(db, 'El que se contesta solo'), ['Ana: 1 vez']);
 	assert.deepEqual(podio(db, 'El más mencionado'), ['Ana: 1 mención']);
 });
@@ -179,23 +222,22 @@ test('horarios, rachas, silencios y mensajes en clase', () => {
 	assert.deepEqual(podio(db, 'El que mata la charla'), ['Ana: 2 veces', 'Beto: 2 veces']);
 	assert.deepEqual(podio(db, 'Más días seguidos escribiendo'), ['Ana: 2 días', 'Beto: 1 día']);
 	assert.deepEqual(podio(db, 'El fantasma'), ['Beto: 16 días', 'Ana: 9 días']);
-	assert.deepEqual(podio(db, 'El más callado'), ['admin: 0 mensajes', 'Beto: 2 mensajes', 'Ana: 5 mensajes']);
+	assert.deepEqual(podio(db, 'El más callado'), ['Beto: 2 mensajes', 'Ana: 5 mensajes']);
 	const h = horariosDelChat(db, rangoDe('siempre'), null);
 	assert.deepEqual([h.grilla[0]![8], h.grilla[1]![8], h.grilla[6]![8]], [4, 1, 0]);
 	assert.deepEqual(h.diasTop[0], { fecha: '2027-03-15', n: 5 });
 	assert.deepEqual(h.silencio, { desde: seg('2027-03-16T08:10') * 1000, hasta: seg('2027-03-22T08:10') * 1000 });
 });
 
-test('resumen: totales, todos los registrados y la evolución sin huecos', () => {
+test('resumen: totales, todos los toperos y la evolución sin huecos', () => {
 	const { db, decir } = preparar();
 	const vacio = resumenDelChat(db, rangoDe('siempre'));
-	assert.deepEqual([vacio.total.mensajes, vacio.personas.length, vacio.evolucion, podiosDelChat(db, rangoDe('siempre')).length], [0, 3, [], 1]);
+	assert.deepEqual([vacio.total.mensajes, vacio.personas.length, vacio.evolucion, podiosDelChat(db, rangoDe('siempre')).length], [0, 2, [], 1]);
 	decir('lid0', '2027-03-01T10:00', 'uno dos');
 	decir('lid0', '2027-03-03T10:00', 'tres');
 	decir('lid1', '2027-05-03T10:00', null, { tipo: 'audio', segundos: 30, archivo: { huella: huella('v'), nombre: null } });
 	const todo = resumenDelChat(db, rangoDe('siempre'));
-	assert.deepEqual(todo.personas.map((p) => [p.nombre, p.mensajes, p.porcentaje]), [['Ana', 2, 67], ['Beto', 1, 33], ['admin', 0, 0]]);
-	assert.deepEqual(toperosDelChat(db).map((g) => g.nombre), ['Ana', 'Beto'], 'para filtrar, solo los que tienen topero');
+	assert.deepEqual(todo.personas.map((p) => [p.nombre, p.mensajes, p.porcentaje]), [['Ana', 2, 67], ['Beto', 1, 33]]);
 	assert.deepEqual([todo.total.palabras, todo.total.audios, todo.total.segundos, todo.total.dias], [3, 1, 30, 3]);
 	assert.deepEqual(todo.evolucion, [{ cuando: '2027-03', n: 2 }, { cuando: '2027-04', n: 0 }, { cuando: '2027-05', n: 1 }]);
 	const marzo = resumenDelChat(db, rangoDe('2027-03'), new Date('2027-03-04T12:00:00'));
@@ -305,7 +347,7 @@ test('los días que faltan en el exportado no son un silencio ni una ausencia', 
 	assert.deepEqual(resumenDelChat(db, rangoDe('2027-03'), new Date('2027-03-31T12:00:00')).evolucion.slice(0, 7).map((d) => d.n), [null, 1, null, null, null, 1, 0]);
 });
 
-test('de quien no está registrado se guarda todo y no se muestra nada, hasta que se registra', () => {
+test('de quien no tiene topero se guarda todo y no se muestra nada, hasta que se le asigna uno', () => {
 	const { db, ana, beto, decir } = preparar();
 	const ceci = { jid: '777', telefono: '549777' };
 	const gato = { tipo: 'sticker' as const, archivo: { huella: huella('gato'), nombre: null } };
@@ -326,14 +368,15 @@ test('de quien no está registrado se guarda todo y no se muestra nada, hasta qu
 	assert.deepEqual(mesesDelChat(db), ['2027-03']);
 	const v = vinculosDelChat(db, todo);
 	assert.deepEqual([v.respuestas, v.reacciones, v.menciones, v.emojis, v.destacados], [[], [], [], [], []]);
-	assert.deepEqual(podio(db, 'El monólogo más largo'), ['Ana: 1 mensaje', 'Beto: 1 mensaje'], 'en el medio habló alguien');
-	assert.equal(podio(db, 'El que mata la charla')?.join(), 'Ana: 1 vez', 'después de Ana nadie escribió por 3 horas');
-	assert.deepEqual(podio(db, 'El que la revive'), ['Ana: 1 vez'], 'la de las 14 fue de quien no está registrado');
+	assert.deepEqual(podio(db, 'El monólogo más largo'), ['Ana: 2 mensajes', 'Beto: 1 mensaje'], 'los del medio no eran de un topero');
+	assert.deepEqual([podio(db, 'El que mata la charla'), podio(db, 'El que la revive')], [['Ana: 1 vez'], ['Beto: 1 vez']]);
+	assert.deepEqual(horariosDelChat(db, todo, null).silencio, { desde: seg('2027-03-01T10:03') * 1000, hasta: seg('2027-03-01T15:00') * 1000 });
 
 	const { id } = crearUsuario(db, { nombre: 'Ceci', jid: '777', telefono: '549777' });
-	assert.equal(resumenDelChat(db, todo).total.mensajes, 3, 'falta que la aprueben');
 	db.prepare("UPDATE usuarios SET estado = 'activo' WHERE id = ?").run(id);
-	assert.deepEqual(resumenDelChat(db, todo).personas.map((p) => [p.nombre, p.mensajes]), [['Ceci', 4], ['Ana', 2], ['Beto', 1], ['admin', 0]]);
+	assert.equal(resumenDelChat(db, todo).total.mensajes, 3, 'registrada, pero sin topero');
+	asignarTopero(db, id, crearTopero(db, 'Ceci').id);
+	assert.deepEqual(resumenDelChat(db, todo).personas.map((p) => [p.nombre, p.mensajes]), [['Ceci', 4], ['Ana', 2], ['Beto', 1]]);
 	assert.deepEqual(buscarEnElChat(db, todo, 'mandioca'), { buscado: 'mandioca', total: 2, personas: [{ nombre: 'Ceci', n: 2 }] });
 	const { repetidos } = archivosDelChat(db, todo, null).stickers;
 	assert.deepEqual([repetidos[0]!.n, repetidos[0]!.quien, repetidos[0]!.primero.nombre], [3, 'Ceci', 'Ceci']);

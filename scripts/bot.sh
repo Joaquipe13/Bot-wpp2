@@ -31,9 +31,11 @@ backup() {
 	docker compose run --rm -T --no-deps --entrypoint sqlite3 bot-wpp \
 		/app/data/data.db ".backup '/app/data/backups/$archivo'" </dev/null
 	[ -s "data/backups/$archivo" ] || { echo "❌ No se pudo hacer el backup."; return 1; }
-	# Quedan los últimos 7
-	ls -1t data/backups/auto-*.db | tail -n +8 | xargs -r rm --
-	echo "✅ Backup: data/backups/$archivo"
+	gzip "data/backups/$archivo"
+	chown 1001:1001 "data/backups/$archivo.gz"
+	# Quedan los últimos 3. Además, el bot hace uno por día y guarda los de la última semana.
+	ls -1t data/backups/auto-*.db* | tail -n +4 | xargs -r rm --
+	echo "✅ Backup: data/backups/$archivo.gz"
 }
 
 # No muestra los logs del bot: esta salida también se ve en GitHub Actions, que es
@@ -75,7 +77,8 @@ actualizar() {
 	docker compose up -d --build
 	verificar
 	docker image prune -f >/dev/null
-	docker builder prune -f --filter until=168h >/dev/null
+	# Lo que guarda para compilar más rápido la próxima vez, hasta 1 GB
+	docker builder prune -f --max-used-space 1GB >/dev/null
 }
 
 estado() {

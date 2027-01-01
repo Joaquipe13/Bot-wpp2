@@ -312,6 +312,10 @@ export class Biblioteca {
 		return id;
 	}
 
+	async listarPropia(nombre: string): Promise<ArchivoDrive[]> {
+		return this.drive.listar(await this.idPropia(nombre));
+	}
+
 	/** Si ya había uno con ese nombre no lo repite: el pase anterior se cortó a la mitad. */
 	async subirAdjunto(carpeta: string, nombre: string, mimetype: string, contenido: Buffer): Promise<string> {
 		try {

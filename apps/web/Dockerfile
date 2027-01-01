@@ -12,8 +12,9 @@ RUN pnpm --filter @top/web build
 
 FROM node:24-alpine
 WORKDIR /app
-# ffmpeg: pasa los audios que se suben al formato de WhatsApp
-RUN apk add --no-cache ffmpeg
+# ffmpeg: pasa los audios que se suben al formato de WhatsApp.
+# Este renglón es igual al del bot a propósito: así las dos imágenes comparten esos 140 MB.
+RUN apk add --no-cache sqlite ffmpeg
 RUN addgroup -g 1001 -S nodejs && adduser -S web -u 1001 -G nodejs
 COPY --from=builder --chown=web:nodejs /app/apps/web/.output ./
 RUN mkdir -p /app/data && chown web:nodejs /app/data

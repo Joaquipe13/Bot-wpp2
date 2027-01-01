@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { test } from 'node:test';
 import {
-	abrirBase, archivosDelChat, Biblioteca, borrarMensaje, buscarCopia, conCarpetaTemporal, copiasQueFaltan, correr, crearUsuario, faltaCopia, guardarCopia, guardarGrupos, guardarMensaje, leerAdjunto, pasarAdjuntosADrive, prepararCopia, rangoDe,
+	abrirBase, archivosDelChat, asignarTopero, Biblioteca, borrarMensaje, buscarCopia, conCarpetaTemporal, copiasQueFaltan, correr, crearTopero, crearUsuario, faltaCopia, guardarCopia, guardarGrupos, guardarMensaje, leerAdjunto, pasarAdjuntosADrive, prepararCopia, rangoDe,
 	recortarCopias, type TipoMensaje,
 } from '../src';
 
@@ -14,8 +14,9 @@ const webp = (relleno: number) => ({ mimetype: 'image/webp', contenido: Buffer.c
 
 function preparar() {
 	const db = abrirBase(':memory:');
-	crearUsuario(db, { nombre: 'Ana', jid: 'ana', estado: 'activo' });
-	crearUsuario(db, { nombre: 'Beto', jid: 'beto', estado: 'activo' });
+	const topero = (nombre: string) => asignarTopero(db, crearUsuario(db, { nombre, jid: nombre.toLowerCase(), estado: 'activo' }).id, crearTopero(db, nombre).id);
+	topero('Ana');
+	topero('Beto');
 	guardarGrupos(db, [{ jid: GRUPO, nombre: 'Grupo', personas: 13 }]);
 	let n = 0;
 	const mandar = (nombre: string, veces: number, { mes = '2027-03', autor = 'ana', tipo = 'sticker' as TipoMensaje } = {}) => {
@@ -26,7 +27,7 @@ function preparar() {
 	};
 	const id = (nombre: string) => db.prepare('SELECT id FROM chat_archivos WHERE huella = ?').pluck().get(huella(nombre)) as number;
 	const conCopia = () => (db.prepare('SELECT huella FROM chat_archivos WHERE adjunto_id IS NOT NULL ORDER BY id').pluck().all() as Buffer[]).map((h) => h.toString('hex'));
-	return { db, mandar, id, conCopia };
+	return { db, mandar, id, conCopia, topero };
 }
 const hex = (...nombres: string[]) => nombres.map((n) => huella(n).toString('hex'));
 
@@ -52,7 +53,7 @@ test('hay que tener copia de los primeros de cada período, y no de los demás',
 	for (let i = 0; i < 16; i++) mandar(`beto${i}`, 4, { autor: 'beto', mes: '2026-05' });
 	mandar('de beto', 3, { autor: 'beto' });
 	assert.ok(faltan().includes(hex('de beto')[0]!));
-	// Y lo de alguien sin registrar va al final, para cuando se registre.
+	// Y lo de alguien sin topero va al final, para cuando tenga uno.
 	mandar('de otro', 50, { autor: 'otro' });
 	const orden = faltan();
 	assert.ok(orden.indexOf(hex('de otro')[0]!) > orden.indexOf(hex('de beto')[0]!));
@@ -80,8 +81,8 @@ test('al pasarse del límite se sueltan las menos importantes, y las que saliero
 	assert.equal(db.prepare('SELECT nombre FROM adjuntos').pluck().get(), `sticker ${hex('a')[0]!.slice(0, 6)}`);
 });
 
-test('se ve solo lo que mandó alguien registrado', async () => {
-	const { db, mandar, id } = preparar();
+test('se ve solo lo que mandó un topero', async () => {
+	const { db, mandar, id, topero } = preparar();
 	const biblioteca = { usaDrive: false } as Biblioteca;
 	mandar('a', 1);
 	const ultimo = mandar('a', 1);
@@ -93,7 +94,7 @@ test('se ve solo lo que mandó alguien registrado', async () => {
 	assert.deepEqual([nombre.endsWith('.webp'), mimetype, contenido.length], [true, 'image/webp', 20]);
 	assert.throws(() => buscarCopia(db, id('de otro')), /no hay copia/);
 	assert.throws(() => buscarCopia(db, 999), /no hay copia/);
-	crearUsuario(db, { nombre: 'Otro', jid: 'otro', estado: 'activo' });
+	topero('Otro');
 	assert.ok(buscarCopia(db, id('de otro')));
 
 	// Si lo borran para todos y queda uno solo, sale.

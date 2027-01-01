@@ -1,4 +1,4 @@
-import { Biblioteca, pasarAdjuntosADrive } from '@top/core';
+import { backupEnDrive, Biblioteca, faltaBackup, hacerBackup, leerConfig, pasarAdjuntosADrive } from '@top/core';
 import path from 'path';
 import { db } from './db';
 import { CARPETA_DRIVE, DATOS, RAIZ } from './entorno';
@@ -44,4 +44,14 @@ export async function pasarAdjuntos(): Promise<void> {
 		console.error('❌ No se pudieron pasar los adjuntos a Drive, pruebo de nuevo en media hora:', error);
 		proximoPase = Date.now() + 30 * MINUTO;
 	}
+}
+
+/** Se llama cada hora y hace uno por día. */
+export async function hacerBackups(): Promise<void> {
+	if (!faltaBackup(DATOS)) return;
+	const { nombre, bytes } = await hacerBackup(db, DATOS);
+	console.log(`✅ Backup: ${nombre} (${Math.round(bytes / 1e6)} MB)`);
+	if (!leerConfig(db).backupEnDrive) return;
+	const subido = await backupEnDrive(db, DATOS, biblioteca);
+	if (subido) console.log('✅ Copia de la base en Drive');
 }

@@ -28,6 +28,7 @@ WORKDIR /app
 
 # sqlite: CLI para consultar/cargar datos a mano en /app/data/data.db
 # ffmpeg: convierte fotos y videos en stickers
+# El mismo renglón está en la imagen de la web, para compartirlo.
 RUN apk add --no-cache sqlite ffmpeg
 
 RUN addgroup -g 1001 -S nodejs \

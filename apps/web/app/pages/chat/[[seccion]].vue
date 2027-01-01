@@ -31,7 +31,7 @@ const elegir = (dato: 'periodo' | 'de', e: Event) => navigateTo({ query: { ...ro
 		<PestanasPagina :pestanas="pestanas" />
 		<p v-if="error" class="error" role="alert">{{ mensajeDeError(error) }}</p>
 		<template v-if="data">
-			<p v-if="!data.meses.length">Todavía no hay mensajes guardados. Van a aparecer a medida que escriban en el grupo los que están registrados.</p>
+			<p v-if="!data.meses.length">Todavía no hay mensajes guardados. Van a aparecer a medida que escriban en el grupo los que tienen un topero.</p>
 			<template v-else>
 				<div class="linea separada">
 					<label>Período
@@ -57,7 +57,7 @@ const elegir = (dato: 'periodo' | 'de', e: Event) => navigateTo({ query: { ...ro
 					<ChatHorarios v-else-if="data.seccion === 'horarios'" :datos="data" />
 					<ChatVinculos v-else :datos="data" />
 				</div>
-				<p class="ayuda">Muestra solo a los que están registrados. Los mensajes de los demás se guardan, y aparecen cuando se registran.<template v-if="data.completoDesde"> Las reacciones, las respuestas y los reenviados, desde el {{ diaCorto(data.completoDesde) }}: lo anterior salió de un chat exportado, que no los trae.</template><template v-if="data.huecos.length"> Faltan los mensajes {{ huecos }}, que no estaban en ese chat.</template></p>
+				<p class="ayuda">Cuenta solo a los toperos. Los mensajes de los demás se guardan, y aparecen cuando se les asigna uno.<template v-if="data.completoDesde"> Las reacciones, las respuestas y los reenviados, desde el {{ diaCorto(data.completoDesde) }}: lo anterior salió de un chat exportado, que no los trae.</template><template v-if="data.huecos.length"> Faltan los mensajes {{ huecos }}, que no estaban en ese chat.</template></p>
 			</template>
 		</template>
 	</section>

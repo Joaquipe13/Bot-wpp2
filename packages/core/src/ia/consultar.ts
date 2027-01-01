@@ -1,4 +1,3 @@
-import Anthropic from '@anthropic-ai/sdk';
 import type { Db } from '../base/db';
 import { anotarUsoDeIa, enOrdenDeUso, type ModeloConClave, type Proveedor } from './modelos';
 
@@ -76,6 +75,8 @@ const LLAMAR: Record<Proveedor, Llamar> = {
 	})),
 	gemini: chat('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', () => ({ reasoning_effort: 'low' })),
 	async claude({ modelo, clave }, { sistema, mensaje }) {
+		// Ocupa unos 30 MB de memoria: se carga recién la primera vez que se usa.
+		const { default: Anthropic } = await import('@anthropic-ai/sdk');
 		const cliente = new Anthropic({ apiKey: clave, authToken: null, timeout: ESPERA_MS, maxRetries: 0 });
 		try {
 			const respuesta = await cliente.messages.create({

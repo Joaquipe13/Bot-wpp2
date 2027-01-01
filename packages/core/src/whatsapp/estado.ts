@@ -53,6 +53,8 @@ export interface EstadoWhatsapp {
 	cupo: { usados: number; total: number; aviso: 'ninguno' | 'primero' | 'segundo' | 'agotado' } | null;
 	/** Última señal de vida del proceso. */
 	latido: number;
+	/** Lo que ocupa el bot, en bytes. */
+	memoria: number;
 }
 
 const INICIAL: EstadoWhatsapp = {
@@ -60,6 +62,7 @@ const INICIAL: EstadoWhatsapp = {
 	restriccion: null,
 	cupo: null,
 	latido: 0,
+	memoria: 0,
 };
 
 export function leerEstado(db: Db): EstadoWhatsapp {

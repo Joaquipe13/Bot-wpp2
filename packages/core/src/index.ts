@@ -37,6 +37,8 @@ export * from './personas/permisos';
 export * from './personas/roles';
 export * from './personas/sesiones';
 export * from './personas/usuarios';
+export * from './servidor/backups';
+export * from './servidor/recursos';
 export * from './sugerencias';
 export * from './top/calcular';
 export * from './top/campeones';

@@ -16,6 +16,7 @@ export const SECCIONES = {
 	chat: 'Estadísticas del chat',
 	limites: 'Límites para que no baneen el número',
 	facultad: 'Facultad',
+	servidor: 'Servidor',
 } as const;
 export type Seccion = keyof typeof SECCIONES;
 
@@ -127,7 +128,7 @@ export const OPCIONES = {
 		tipo: 'booleano',
 		valor: true,
 		titulo: 'Guardar los mensajes del grupo',
-		ayuda: 'Los de todos, en el grupo donde avisa. Las estadísticas muestran solo a los registrados. De las fotos, los stickers y los audios guarda un código, y una copia solo de los más mandados.',
+		ayuda: 'Los de todos, en el grupo donde avisa. Las estadísticas son solo de los que tienen un topero. De las fotos, los stickers y los audios guarda un código, y una copia solo de los más mandados.',
 	},
 	mensajesPorMinuto: {
 		seccion: 'limites',
@@ -173,6 +174,14 @@ export const OPCIONES = {
 			'20:00-20:45, 21:05-21:50, 21:50-22:35, 22:40-23:25, 23:25-00:10',
 		titulo: 'Horas cátedra',
 		ayuda: 'En orden y separadas por coma. Si las cambiás, cada uno tiene que revisar su horario.',
+	},
+	// Esta sección no está en Configuración: se cambia en la pantalla Servidor, que tiene su permiso.
+	backupEnDrive: {
+		seccion: 'servidor',
+		tipo: 'booleano',
+		valor: false,
+		titulo: 'Guardar también una copia en Drive',
+		ayuda: 'Una por semana, en la carpeta backups. Lleva los mensajes del grupo, y no las sesiones ni las API keys.',
 	},
 } as const satisfies Record<string, Opcion>;
 

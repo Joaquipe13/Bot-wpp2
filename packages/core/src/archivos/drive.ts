@@ -72,7 +72,8 @@ export class GoogleDrive {
 			...init,
 			body: typeof init.body === 'object' ? new Uint8Array(init.body) : init.body,
 			headers: { ...init.headers, Authorization: `Bearer ${await this.accessToken()}` },
-			signal: AbortSignal.timeout(TIMEOUT_MS),
+			// Un backup pesa decenas de MB: se espera más según lo que se manda.
+			signal: AbortSignal.timeout(TIMEOUT_MS + (init.body?.length ?? 0) / 100),
 		});
 		if (!res.ok) {
 			const json: any = await res.json().catch(() => ({}));

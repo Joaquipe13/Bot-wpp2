@@ -9,19 +9,21 @@ import { CLASES_TERMINO, PALABRAS_VACIAS, sinEstirar, type ClaseTermino } from '
 /**
  * Las consultas sobre los mensajes guardados. Las que comparan personas están en podios.ts.
  *
- * Se guardan los de todos, pero solo se muestran los de quien está registrado: para mostrar algo hay
- * que leer de MENSAJES y de CUENTAS, y no de las tablas.
+ * Se guardan los de todos, pero las estadísticas son solo de los toperos: hay que leer de MENSAJES,
+ * de HORAS y de CUENTAS, y no de las tablas.
  */
 
-/** De qué usuario es cada número. Se cruza al consultar: al registrarse aparece lo que ya había escrito. */
-export const REGISTRADOS = `(
+/** De qué topero es cada número. Se cruza al consultar: al asignarle uno a alguien aparece lo que ya había escrito. */
+export const TOPEROS = `(
 	SELECT n.id AS numero_id, MIN(u.id) AS usuario_id FROM chat_numeros n JOIN usuarios u ON u.telefono = n.telefono OR u.jid = n.jid OR u.jid = n.telefono
-	WHERE u.estado <> 'pendiente' AND u.nombre IS NOT u.jid GROUP BY n.id
+	JOIN toperos t ON t.usuario_id = u.id WHERE u.estado <> 'pendiente' GROUP BY n.id
 )`;
 // CROSS JOIN: recorre los mensajes en el orden de su índice, y no una vez por persona.
-export const MENSAJES = `(SELECT m.*, g.usuario_id FROM chat_mensajes m CROSS JOIN ${REGISTRADOS} g ON g.numero_id = m.numero_id)`;
-export const CUENTAS = `(SELECT c.*, g.usuario_id FROM chat_cuentas c CROSS JOIN ${REGISTRADOS} g ON g.numero_id = c.numero_id)`;
-const REACCIONES = `(SELECT r.mensaje_id, r.emoji, r.fecha, g.usuario_id FROM chat_reacciones r CROSS JOIN ${REGISTRADOS} g ON g.numero_id = r.numero_id)`;
+export const MENSAJES = `(SELECT m.*, g.usuario_id FROM chat_mensajes m CROSS JOIN ${TOPEROS} g ON g.numero_id = m.numero_id)`;
+/** Lo mismo ya sumado por persona y hora. Lo mantiene la base sola: ver la migración 28. */
+export const HORAS = `(SELECT h.*, g.usuario_id FROM chat_horas h CROSS JOIN ${TOPEROS} g ON g.numero_id = h.numero_id)`;
+export const CUENTAS = `(SELECT c.*, g.usuario_id FROM chat_cuentas c CROSS JOIN ${TOPEROS} g ON g.numero_id = c.numero_id)`;
+const REACCIONES = `(SELECT r.mensaje_id, r.emoji, r.fecha, g.usuario_id FROM chat_reacciones r CROSS JOIN ${TOPEROS} g ON g.numero_id = r.numero_id)`;
 
 export interface Rango {
 	desde: Fecha;
@@ -38,7 +40,7 @@ export function rangoDe(periodo: string): Rango {
 
 /** Los meses desde el primer mensaje hasta el último, el más nuevo primero. */
 export function mesesDelChat(db: Db): string[] {
-	const { primero, ultimo } = preparar(db, `SELECT (SELECT fecha FROM ${MENSAJES} ORDER BY fecha LIMIT 1) AS primero, (SELECT fecha FROM ${MENSAJES} ORDER BY fecha DESC LIMIT 1) AS ultimo`).get() as Record<'primero' | 'ultimo', Fecha | null>;
+	const { primero, ultimo } = preparar(db, `SELECT (SELECT fecha FROM ${HORAS} ORDER BY fecha LIMIT 1) AS primero, (SELECT fecha FROM ${HORAS} ORDER BY fecha DESC LIMIT 1) AS ultimo`).get() as Record<'primero' | 'ultimo', Fecha | null>;
 	if (!primero || !ultimo) return [];
 	const meses: string[] = [];
 	for (let [anio, mes] = ultimo.split('-').map(Number) as [number, number]; ; mes--) {
@@ -49,21 +51,14 @@ export function mesesDelChat(db: Db): string[] {
 	}
 }
 
-/** Con el nombre de topero, que es como se conocen. Los que se fueron siguen si escribieron algo. */
+/** Los toperos, por el id de su usuario. Los que se fueron siguen si escribieron algo. */
 export function genteDelChat(db: Db): Map<number, string> {
 	const filas = preparar(
 		db,
-		`SELECT u.id, COALESCE(t.name, u.nombre) AS nombre FROM usuarios u LEFT JOIN toperos t ON t.usuario_id = u.id
-		WHERE (u.estado = 'activo' AND u.nombre IS NOT u.jid) OR u.id IN (SELECT usuario_id FROM ${REGISTRADOS})
-		ORDER BY nombre COLLATE NOCASE`
+		`SELECT u.id, t.name AS nombre FROM toperos t JOIN usuarios u ON u.id = t.usuario_id
+		WHERE u.estado = 'activo' OR u.id IN (SELECT usuario_id FROM ${TOPEROS}) ORDER BY nombre COLLATE NOCASE`
 	).all() as Array<{ id: number; nombre: string }>;
 	return new Map(filas.map((f) => [f.id, f.nombre]));
-}
-
-/** Por quién se puede filtrar: solo los toperos. */
-export function toperosDelChat(db: Db): Array<{ id: number; nombre: string }> {
-	const toperos = new Set(preparar(db, 'SELECT usuario_id FROM toperos WHERE usuario_id IS NOT NULL').pluck().all() as number[]);
-	return [...genteDelChat(db)].filter(([id]) => toperos.has(id)).map(([id, nombre]) => ({ id, nombre }));
 }
 
 export interface Actividad {
@@ -89,18 +84,17 @@ export interface Actividad {
 export const actividadPorPersona = (db: Db, rango: Rango): Actividad[] =>
 	preparar(
 		db,
-		`SELECT usuario_id AS usuarioId, COUNT(*) AS mensajes, SUM(palabras > 0) AS textos, SUM(palabras) AS palabras, MAX(palabras) AS masLargo,
-			SUM(tipo = 'foto') AS fotos, SUM(tipo = 'sticker') AS stickers, SUM(tipo IN ('video', 'gif')) AS videos, SUM(tipo = 'audio') AS audios,
-			COALESCE(SUM(CASE WHEN tipo = 'audio' THEN segundos END), 0) AS segundos, COALESCE(MAX(CASE WHEN tipo = 'audio' THEN segundos END), 0) AS audioMasLargo,
-			COUNT(DISTINCT fecha) AS dias, SUM(reenviado) AS reenviados, SUM(editado) AS editados, SUM(borrado) AS borrados,
-			SUM(hora < 5) AS madrugada, SUM(hora BETWEEN 5 AND 8) AS temprano
-		FROM ${MENSAJES} WHERE fecha BETWEEN @desde AND @hasta GROUP BY usuario_id ORDER BY mensajes DESC`
+		`SELECT usuario_id AS usuarioId, SUM(mensajes) AS mensajes, SUM(textos) AS textos, SUM(palabras) AS palabras, MAX(mas_largo) AS masLargo,
+			SUM(fotos) AS fotos, SUM(stickers) AS stickers, SUM(videos) AS videos, SUM(audios) AS audios, SUM(segundos) AS segundos, MAX(audio_mas_largo) AS audioMasLargo,
+			COUNT(DISTINCT fecha) AS dias, SUM(reenviados) AS reenviados, SUM(editados) AS editados, SUM(borrados) AS borrados,
+			SUM(CASE WHEN hora < 5 THEN mensajes ELSE 0 END) AS madrugada, SUM(CASE WHEN hora BETWEEN 5 AND 8 THEN mensajes ELSE 0 END) AS temprano
+		FROM ${HORAS} WHERE fecha BETWEEN @desde AND @hasta GROUP BY usuario_id ORDER BY mensajes DESC`
 	).all(rango) as Actividad[];
 
 /** Mensajes por día si es un mes, y si no por mes. Los que no tuvieron van en cero, y en null los que faltan enteros. */
 function evolucion(db: Db, rango: Rango, hoy: Fecha): Array<{ cuando: string; n: number | null }> {
 	const porMes = rango.desde.slice(0, 7) !== rango.hasta.slice(0, 7);
-	const filas = preparar(db, `SELECT ${porMes ? 'substr(fecha, 1, 7)' : 'fecha'} AS cuando, COUNT(*) AS n FROM ${MENSAJES} WHERE fecha BETWEEN @desde AND @hasta GROUP BY 1`).all(rango) as Array<{ cuando: string; n: number }>;
+	const filas = preparar(db, `SELECT ${porMes ? 'substr(fecha, 1, 7)' : 'fecha'} AS cuando, SUM(mensajes) AS n FROM ${HORAS} WHERE fecha BETWEEN @desde AND @hasta GROUP BY 1`).all(rango) as Array<{ cuando: string; n: number }>;
 	const n = new Map(filas.map((f) => [f.cuando, f.n]));
 	const huecos = huecosDelChat(db);
 	const falta = (desde: Fecha, hasta: Fecha) => huecos.some((h) => h.desde <= desde && h.hasta >= hasta);
@@ -152,7 +146,7 @@ export function resumenDelChat(db: Db, rango: Rango, ahora = new Date()) {
 			audios: sumar('audios'),
 			segundos: sumar('segundos'),
 			reacciones: [...recibidas.values()].reduce((a, b) => a + b, 0),
-			dias: preparar(db, `SELECT COUNT(DISTINCT fecha) FROM ${MENSAJES} WHERE fecha BETWEEN @desde AND @hasta`).pluck().get(rango) as number,
+			dias: preparar(db, `SELECT COUNT(DISTINCT fecha) FROM ${HORAS} WHERE fecha BETWEEN @desde AND @hasta`).pluck().get(rango) as number,
 		},
 		personas,
 		evolucion: evolucion(db, rango, fechaDe(ahora)),
@@ -226,12 +220,14 @@ const recortar = (texto: string | null, letras: number) => (texto && texto.lengt
 /** `de`: solo lo de esa persona. */
 export function palabrasDelChat(db: Db, rango: Rango, de: number | null) {
 	const gente = genteDelChat(db);
+	// Los cinco más largos están en las cinco horas con el más largo: así no se leen todos.
 	const largos = preparar(
 		db,
-		`SELECT s.usuario_id AS usuarioId, s.fecha, s.palabras, m.texto FROM (
-			SELECT id, usuario_id, fecha, palabras FROM ${MENSAJES}
-			WHERE fecha BETWEEN @desde AND @hasta AND (@de IS NULL OR usuario_id = @de) AND palabras > 0 ORDER BY palabras DESC, id LIMIT 5
-		) s JOIN chat_mensajes m ON m.id = s.id ORDER BY s.palabras DESC, s.id`
+		`SELECT s.usuario_id AS usuarioId, m.fecha, m.palabras, m.texto FROM (
+			SELECT usuario_id, numero_id, fecha, hora FROM ${HORAS}
+			WHERE fecha BETWEEN @desde AND @hasta AND (@de IS NULL OR usuario_id = @de) AND mas_largo > 0 ORDER BY mas_largo DESC, fecha, hora LIMIT 5
+		) s CROSS JOIN chat_mensajes m ON m.fecha = s.fecha AND m.numero_id = s.numero_id AND m.hora = s.hora
+		WHERE m.palabras > 0 ORDER BY m.palabras DESC, m.momento LIMIT 5`
 	).all({ ...rango, de }) as Array<{ usuarioId: number; fecha: Fecha; palabras: number; texto: string }>;
 	return {
 		palabras: masUsados(db, 'palabra', rango, de, 30, PALABRAS_VACIAS),
@@ -314,7 +310,7 @@ export function archivosDelChat(db: Db, rango: Rango, de: number | null): Record
 export function horariosDelChat(db: Db, rango: Rango, de: number | null) {
 	const filas = preparar(
 		db,
-		`SELECT fecha, hora, COUNT(*) AS n FROM ${MENSAJES} WHERE fecha BETWEEN @desde AND @hasta AND (@de IS NULL OR usuario_id = @de) GROUP BY fecha, hora`
+		`SELECT fecha, hora, SUM(mensajes) AS n FROM ${HORAS} WHERE fecha BETWEEN @desde AND @hasta AND (@de IS NULL OR usuario_id = @de) GROUP BY fecha, hora`
 	).all({ ...rango, de }) as Array<{ fecha: Fecha; hora: number; n: number }>;
 	/** De lunes a domingo, con sus 24 horas. */
 	const grilla = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
@@ -327,16 +323,15 @@ export function horariosDelChat(db: Db, rango: Rango, de: number | null) {
 	let anterior: number | null = null;
 	const huecos = huecosDelChat(db).map((h) => new Date(`${h.desde}T00:00:00`).getTime() / 1000);
 	const conHueco = (desde: number, hasta: number) => huecos.some((h) => h > desde && h <= hasta);
-	// Si habló alguien sin registrar tampoco hubo silencio.
-	const momentos = preparar(db, `SELECT momento FROM ${de === null ? 'chat_mensajes' : MENSAJES} WHERE fecha BETWEEN @desde AND @hasta ${de === null ? '' : 'AND usuario_id = @de'} ORDER BY fecha, momento`).pluck();
-	for (const momento of momentos.iterate({ ...rango, ...(de !== null && { de }) }) as Iterable<number>) {
+	const momentos = preparar(db, `SELECT momento FROM ${MENSAJES} WHERE fecha BETWEEN @desde AND @hasta AND (@de IS NULL OR usuario_id = @de) ORDER BY fecha, momento`).pluck();
+	for (const momento of momentos.iterate({ ...rango, de }) as Iterable<number>) {
 		if (anterior !== null && (!silencio || momento - anterior > silencio.hasta - silencio.desde) && !conHueco(anterior, momento)) silencio = { desde: anterior, hasta: momento };
 		anterior = momento;
 	}
 	return {
 		grilla,
 		diasTop: [...porDia].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? 1 : -1)).slice(0, 5).map(([fecha, n]) => ({ fecha, n })),
-		/** El rato más largo sin que nadie escriba. */
+		/** El rato más largo sin que escriba ningún topero. */
 		silencio: silencio && { desde: silencio.desde * 1000, hasta: silencio.hasta * 1000 },
 	};
 }
@@ -350,13 +345,13 @@ export interface Vinculo {
 export function vinculosDelChat(db: Db, rango: Rango) {
 	const gente = genteDelChat(db);
 	const leer = (sql: string) => preparar(db, sql).all(rango) as Vinculo[];
-	const respuestas = leer(`SELECT m.usuario_id AS de, g.usuario_id AS a, COUNT(*) AS n FROM ${MENSAJES} m JOIN ${REGISTRADOS} g ON g.numero_id = m.responde_a WHERE m.fecha BETWEEN @desde AND @hasta GROUP BY 1, 2`);
+	const respuestas = leer(`SELECT m.usuario_id AS de, g.usuario_id AS a, COUNT(*) AS n FROM ${MENSAJES} m JOIN ${TOPEROS} g ON g.numero_id = m.responde_a WHERE m.responde_a IS NOT NULL AND m.fecha BETWEEN @desde AND @hasta GROUP BY 1, 2`);
 	const reacciones = leer(
 		`SELECT r.usuario_id AS de, m.usuario_id AS a, COUNT(*) AS n FROM ${REACCIONES} r JOIN ${MENSAJES} m ON m.id = r.mensaje_id WHERE r.fecha BETWEEN @desde AND @hasta GROUP BY 1, 2`
 	);
 	const menciones = leer(
 		`SELECT d.usuario_id AS de, a.usuario_id AS a, COUNT(*) AS n FROM chat_menciones x CROSS JOIN chat_mensajes m ON m.id = x.mensaje_id
-		JOIN ${REGISTRADOS} d ON d.numero_id = m.numero_id JOIN ${REGISTRADOS} a ON a.numero_id = x.numero_id
+		JOIN ${TOPEROS} d ON d.numero_id = m.numero_id JOIN ${TOPEROS} a ON a.numero_id = x.numero_id
 		WHERE m.fecha BETWEEN @desde AND @hasta GROUP BY 1, 2`
 	);
 

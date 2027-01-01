@@ -78,7 +78,7 @@ bot estado
 bot backup        # copia de la base en data/backups
 ```
 
-La sesión y la base no se pierden al actualizar: viven en `data/`, fuera de la imagen. Si el build falla, sigue andando la versión anterior. Se guardan los últimos 7 backups.
+La sesión y la base no se pierden al actualizar: viven en `data/`, fuera de la imagen. Si el build falla, sigue andando la versión anterior.
 
 ### Web
 
@@ -149,7 +149,11 @@ docker compose ps               # estado
 
 ## Backup de datos
 
-`bot backup` deja la copia en `data/backups` y se puede correr con el bot prendido. Incluye la sesión de WhatsApp, así que no hay que compartirla.
+El bot hace una copia por día en `data/backups`, a partir de las 5, y guarda las de la última semana (`diario-AAAA-MM-DD.db.gz`). Además, `bot backup` y `bot actualizar` hacen otra en el momento (`auto-…`), de las que quedan las últimas tres. Se pueden hacer con el bot prendido. Incluyen la sesión de WhatsApp y las API keys, así que no hay que compartirlas.
+
+Para volver a una: `bot parar`, descomprimirla con `gunzip -c data/backups/<copia>.db.gz > data/data.db`, borrar `data/data.db-wal` y `data/data.db-shm`, `chown 1001:1001 data/data.db` y `bot levantar`.
+
+Todas están en el mismo disco que la base. Con "Guardar también una copia en Drive" (apagado hasta que el owner lo prenda) sube además una por semana, sin las sesiones ni las API keys, y quedan las últimas cuatro.
 
 No copiar solo `data.db`: los últimos datos pueden estar todavía en `data.db-wal`.
 

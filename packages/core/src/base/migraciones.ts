@@ -1,4 +1,5 @@
 import { tipoDeImagen } from '../archivos/biblioteca';
+import { CLASES_TERMINO, desarmar, huellaDeFrase } from '../chat/texto';
 import { cargarPlan } from '../facultad/planDeEstudios';
 import type { Db } from './db';
 
@@ -836,4 +837,62 @@ export const MIGRACIONES: Array<string | ((db: Db) => void)> = [
 	ALTER TABLE chat_archivos ADD COLUMN bytes INTEGER;
 	CREATE UNIQUE INDEX idx_chat_archivos_adjunto ON chat_archivos(adjunto_id) WHERE adjunto_id IS NOT NULL;
 	`,
+	// 28: con años de mensajes, cada pantalla los recorría todos. Ahora se leen ya sumados por persona y
+	// hora, y de las frases que se dijeron una sola vez no se guarda el texto otra vez.
+	(db) => {
+		const SUMAS = `COUNT(*), SUM(palabras > 0), SUM(palabras), MAX(palabras), SUM(tipo = 'foto'), SUM(tipo = 'sticker'), SUM(tipo IN ('video', 'gif')), SUM(tipo = 'audio'),
+			SUM(CASE WHEN tipo = 'audio' THEN COALESCE(segundos, 0) ELSE 0 END), MAX(CASE WHEN tipo = 'audio' THEN COALESCE(segundos, 0) ELSE 0 END), SUM(reenviado), SUM(editado), SUM(borrado)`;
+		// Se rehace esa hora entera. No se usa OR REPLACE: dentro de un trigger manda el OR de afuera.
+		const rehacer = (fila: 'NEW' | 'OLD') => `BEGIN
+			DELETE FROM chat_horas WHERE fecha = ${fila}.fecha AND numero_id = ${fila}.numero_id AND hora = ${fila}.hora;
+			INSERT INTO chat_horas SELECT fecha, numero_id, hora, ${SUMAS} FROM chat_mensajes
+				WHERE fecha = ${fila}.fecha AND numero_id = ${fila}.numero_id AND hora = ${fila}.hora GROUP BY fecha, numero_id, hora;
+		END;`;
+		db.exec(`
+			DROP INDEX idx_chat_mensajes;
+			CREATE INDEX idx_chat_mensajes ON chat_mensajes(fecha, momento, numero_id, hora);
+			CREATE INDEX idx_chat_respuestas ON chat_mensajes(fecha, numero_id, responde_a) WHERE responde_a IS NOT NULL;
+			CREATE TABLE chat_horas (
+				fecha TEXT NOT NULL,
+				numero_id INTEGER NOT NULL REFERENCES chat_numeros(id),
+				hora INTEGER NOT NULL,
+				mensajes INTEGER NOT NULL,
+				textos INTEGER NOT NULL,
+				palabras INTEGER NOT NULL,
+				mas_largo INTEGER NOT NULL,
+				fotos INTEGER NOT NULL,
+				stickers INTEGER NOT NULL,
+				videos INTEGER NOT NULL,
+				audios INTEGER NOT NULL,
+				segundos INTEGER NOT NULL,
+				audio_mas_largo INTEGER NOT NULL,
+				reenviados INTEGER NOT NULL,
+				editados INTEGER NOT NULL,
+				borrados INTEGER NOT NULL,
+				PRIMARY KEY (fecha, numero_id, hora)
+			) WITHOUT ROWID;
+			INSERT INTO chat_horas SELECT fecha, numero_id, hora, ${SUMAS} FROM chat_mensajes GROUP BY fecha, numero_id, hora;
+			CREATE TRIGGER chat_horas_guardar AFTER INSERT ON chat_mensajes ${rehacer('NEW')}
+			CREATE TRIGGER chat_horas_cambiar AFTER UPDATE OF tipo, palabras, segundos, reenviado, editado, borrado ON chat_mensajes ${rehacer('NEW')}
+			CREATE TRIGGER chat_horas_borrar AFTER DELETE ON chat_mensajes ${rehacer('OLD')}
+
+			-- Las frases que por ahora se dijeron una sola vez. Sin REFERENCES: si el mensaje no está, se pisa.
+			CREATE TABLE chat_frases (huella INTEGER PRIMARY KEY, mensaje_id INTEGER NOT NULL);
+		`);
+		const FRASE = CLASES_TERMINO.frase;
+		const unicas = new Set(db.prepare('SELECT valor FROM chat_terminos WHERE clase = ? AND id IN (SELECT termino_id FROM chat_cuentas WHERE clase = ? GROUP BY termino_id HAVING SUM(n) = 1)').pluck().all(FRASE, FRASE) as string[]);
+		const anotar = db.prepare('INSERT OR REPLACE INTO chat_frases (huella, mensaje_id) VALUES (?, ?)');
+		const halladas: Array<[valor: string, mensaje: number]> = [];
+		if (unicas.size) {
+			for (const [id, texto] of db.prepare('SELECT id, texto FROM chat_mensajes WHERE texto IS NOT NULL').raw().iterate() as Iterable<[number, string]>) {
+				const valor = desarmar(texto).find((t) => t.clase === 'frase')?.valor;
+				if (valor !== undefined && unicas.has(valor)) halladas.push([valor, id]);
+			}
+		}
+		for (const [valor, id] of halladas) anotar.run(huellaDeFrase(valor), id);
+		db.exec(`
+			DELETE FROM chat_cuentas WHERE clase = ${FRASE} AND termino_id IN (SELECT termino_id FROM chat_cuentas WHERE clase = ${FRASE} GROUP BY termino_id HAVING SUM(n) = 1);
+			DELETE FROM chat_terminos WHERE clase = ${FRASE} AND id NOT IN (SELECT termino_id FROM chat_cuentas WHERE clase = ${FRASE});
+		`);
+	},
 ];

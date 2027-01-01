@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { test } from 'node:test';
-import { abrirBase, borrarChiste, chisteAlAzar, crearUsuario, guardarChiste, importarChistes, listarChistes, listarRoles, migrar } from '../src';
+import { abrirBase, borrarChiste, chisteAlAzar, crearUsuario, guardarChiste, importarChistes, listarChistes, listarRoles, migrar, recontar } from '../src';
 import { MIGRACIONES } from '../src/base/migraciones';
 
 /** Una base como la que dejaba la versión anterior a la limpieza. */
@@ -151,4 +151,23 @@ test('al sumar las copias del chat, los adjuntos siguen iguales y no se repite u
 	assert.equal(db.prepare("INSERT INTO adjuntos (carpeta, nombre, mimetype, contenido) VALUES ('chat', 'x', 'image/webp', x'00')").run().lastInsertRowid, 9);
 	assert.deepEqual(db.pragma('foreign_key_check'), []);
 	assert.throws(() => db.exec("INSERT INTO final_capturas (final_id, adjunto_id) VALUES (1, 99)"), /FOREIGN KEY/);
+});
+
+test('los mensajes que ya estaban quedan sumados por hora, y de las frases se guardan solo las repetidas', () => {
+	const db = new Database(':memory:');
+	db.pragma('foreign_keys = OFF');
+	for (const m of MIGRACIONES.slice(0, 27)) typeof m === 'string' ? db.exec(m) : m(db);
+	db.pragma('user_version = 27');
+	db.exec(`INSERT INTO chat_numeros (id, telefono) VALUES (1, '5491'), (2, '5492');
+		INSERT INTO chat_mensajes (id, wa_id, numero_id, momento, fecha, hora, tipo, texto, palabras) VALUES
+			(1, 'a', 1, 10, '2027-03-01', 10, 'texto', 'Buen día', 2), (2, 'b', 2, 20, '2027-03-01', 10, 'texto', 'buen dia', 2), (3, 'c', 1, 30, '2027-03-01', 10, 'texto', 'una sola vez', 3);
+		INSERT INTO chat_terminos (id, clase, valor, muestra) VALUES (1, 3, 'buen dia', 'Buen día'), (2, 3, 'una sola vez', 'una sola vez'), (3, 1, 'vez', 'vez');
+		INSERT INTO chat_cuentas VALUES (3, '2027-03', 1, 1, 1), (3, '2027-03', 2, 1, 1), (3, '2027-03', 1, 2, 1), (1, '2027-03', 1, 3, 1)`);
+	migrar(db);
+	assert.deepEqual(db.prepare('SELECT valor FROM chat_terminos ORDER BY id').pluck().all(), ['buen dia', 'vez']);
+	assert.deepEqual(db.prepare('SELECT SUM(n) FROM chat_cuentas').pluck().get(), 3);
+	assert.deepEqual(db.prepare('SELECT mensaje_id FROM chat_frases').pluck().all(), [3]);
+	assert.deepEqual(db.prepare('SELECT numero_id, mensajes, palabras, mas_largo FROM chat_horas').raw().all(), [[1, 2, 5, 3], [2, 1, 2, 2]]);
+	recontar(db);
+	assert.deepEqual(db.prepare('SELECT mensaje_id FROM chat_frases').pluck().all(), [3], 'contar de nuevo la encuentra igual');
 });

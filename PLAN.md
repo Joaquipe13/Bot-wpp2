@@ -90,12 +90,12 @@ Están en la pestaña **Awards**, cada una con sus permisos, que al principio ti
 
 ## Estadísticas del chat (hecho)
 
-- El bot guarda los mensajes del grupo donde avisa, los de todos, cada uno con su número. Las estadísticas muestran solo a quien está registrado: apenas alguien se registra aparece con todo lo que ya había escrito. Se apaga en **Administrar → Configuración**.
+- El bot guarda los mensajes del grupo donde avisa, los de todos, cada uno con su número. Las estadísticas cuentan solo a los toperos: apenas a alguien se le asigna uno, aparece con todo lo que ya había escrito. Se apaga en **Administrar → Configuración**.
 - De las fotos, stickers, audios y videos se guarda la huella que les pone WhatsApp. Reenviado tiene la misma; descargado y vuelto a subir, otra.
 - De los 15 stickers, fotos y audios más mandados de cada período, en general y de cada persona, se guarda además una copia, para verlos y escucharlos en la web. Van a la carpeta `chat` de Drive y entre todos no pasan de 100 MB: si no entran, se sueltan primero los de los últimos puestos. Las fotos y los stickers se achican. Los videos no se guardan, porque pesan mucho, y los stickers animados en formato Lottie tampoco, porque un navegador no los muestra. Verlos es un permiso aparte: sin él aparecen en la lista con su código.
 - Si alguien borra un mensaje para todos, el texto se borra también de la base. Si lo edita, queda el nuevo.
 - La pestaña **Chat** tiene resumen, podios, palabras, fotos y stickers, horarios y quién le contesta o reacciona a quién, por mes, por año o de siempre. Al principio la ve solo el owner.
-- SQLite no tiene procedimientos: las consultas están en `packages/core/src/chat/`. Las palabras y los emojis se cuentan al llegar cada mensaje (`chat_cuentas`), así la pantalla no lee todos los textos. Si cambia cómo se cuentan, `recontar` rehace esa tabla.
+- SQLite no tiene procedimientos: las consultas están en `packages/core/src/chat/`. Las palabras y los emojis se cuentan al llegar cada mensaje (`chat_cuentas`), y los totales de cada hora también (`chat_horas`), así la pantalla no lee todos los mensajes. Una frase se empieza a contar cuando se repite: guardar también las que se dijeron una sola vez ocupaba mucho y no servía para nada. Si cambia cómo se cuentan, `recontar` rehace esa tabla.
 - Los mensajes de antes del bot se cargan desde el chat exportado de WhatsApp, con `chatExportado.ts`. No trae reacciones, respuestas ni reenviados: la pantalla avisa desde cuándo están, y qué días faltan. Repetir el mismo no duplica. Si sale de una cuenta con la gente agendada, hay que decirle de qué número es cada nombre.
 
 ## 4. Avisos por mail

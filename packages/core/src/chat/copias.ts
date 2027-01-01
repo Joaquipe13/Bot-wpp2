@@ -2,7 +2,7 @@ import { agregarAdjunto, type Adjunto } from '../archivos/adjuntos';
 import { audioAOgg, esAnimado, imagenChica } from '../archivos/ffmpeg';
 import { preparar, type Db } from '../base/db';
 import { ErrorDeNegocio } from '../base/errores';
-import { MENSAJES, PUESTOS, REGISTRADOS } from './estadisticas';
+import { MENSAJES, PUESTOS, TOPEROS } from './estadisticas';
 import type { TipoMensaje } from './mensajes';
 
 /**
@@ -26,14 +26,14 @@ const PERIODOS = ["'siempre'", 'substr(mes, 1, 4)', 'mes'];
 
 /**
  * De qué archivos hay que tener copia, del más importante al menos: los que se ven sin filtrar en cada
- * período, los de cada persona, y los que se verían si se registrara el resto del grupo.
+ * período, los de cada topero, y los que se verían si el resto del grupo tuviera uno.
  */
 const elegidos = (db: Db) =>
 	preparar(
 		db,
 		`WITH vistos AS MATERIALIZED (
 			SELECT m.archivo_id, a.tipo, substr(m.fecha, 1, 7) AS mes, g.usuario_id, COALESCE(g.usuario_id, -m.numero_id) AS persona, COUNT(*) AS n, MAX(m.momento) AS ultimo
-			FROM chat_mensajes m JOIN chat_archivos a ON a.id = m.archivo_id LEFT JOIN ${REGISTRADOS} g ON g.numero_id = m.numero_id
+			FROM chat_mensajes m JOIN chat_archivos a ON a.id = m.archivo_id LEFT JOIN ${TOPEROS} g ON g.numero_id = m.numero_id
 			WHERE m.archivo_id IS NOT NULL AND a.tipo IN (${TIPOS.map((t) => `'${t}'`)}) GROUP BY m.archivo_id, mes, persona
 		)
 		SELECT archivo_id FROM (${[

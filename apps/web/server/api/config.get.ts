@@ -1,7 +1,9 @@
 import { grupoDeAvisos, leerConfig, listarGrupos, OPCIONES, SECCIONES } from '@top/core';
 
+const { servidor: _, ...secciones } = SECCIONES;
+
 export default endpoint('web:configuracion.ver', (_event, { db }) => ({
-	secciones: SECCIONES,
+	secciones,
 	opciones: OPCIONES,
 	valores: leerConfig(db),
 	grupos: listarGrupos(db),
