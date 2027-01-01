@@ -2,6 +2,42 @@
 
 Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 
+## 31 de diciembre de 2026: revisión de recursos, interfaz y funciones nuevas
+
+### Recursos
+
+El servidor está holgado: usa un cuarto de la memoria y casi nada de procesador. Lo que crecía era el disco.
+
+- **La base bajó de 133 a 88 MB.** Se contaba cada frase del chat aunque se hubiera dicho una sola vez. Ahora se cuenta recién cuando se repite, y el resultado que se muestra es el mismo.
+- **Las estadísticas del chat hacen la mitad del trabajo.** Los totales de cada hora ya están sumados (`chat_horas`), así que no se leen los 370.000 mensajes en cada pantalla. El resumen pasó de 379 a 61 milisegundos y los podios, de 1.240 a 640. Se comparó todo contra la versión anterior, en siete períodos: da lo mismo, salvo lo que cambia por contar solo a los toperos.
+- **Backups.** Había uno solo por actualización, sin comprimir. Ahora hay uno por día y pesan la cuarta parte.
+- **Imágenes de Docker.** Las dos comparten ffmpeg, y lo que guarda Docker para compilar más rápido tiene un tope de 1 GB.
+- **La biblioteca de Claude se carga solo si se usa.** Ocupaba 28 MB de memoria en cada proceso, aunque las claves cargadas fueran de otros.
+- **Lo que se probó y no sirvió:** juntar los archivos chicos de la web. El compilador no los une.
+
+### Solo toperos
+
+Las estadísticas del chat cuentan solo a quien tiene un topero. Un mensaje de otra persona tampoco corta un monólogo ni revive el chat.
+
+### Interfaz
+
+Se revisaron las 34 pantallas, en computadora y en celular.
+
+- En el celular el menú pasó abajo, con dibujos. Antes ocupaba tres renglones arriba.
+- El inicio junta lo que hay que hacer, las clases de hoy, los primeros del top y las juntadas.
+- Las tablas que siguen al costado lo muestran con una sombra. En Pala los puntos van al lado del nombre: en el celular no se veían.
+- «Tops por semana» abre en la semana actual, y no en la primera.
+- Los horarios de los demás muestran solo las horas en que cursan.
+- Con todos en cero no se destaca a nadie.
+- La web se puede agregar a la pantalla de inicio del celular, y los errores están en castellano.
+
+### Funciones nuevas
+
+Toperos, Servidor y `/resumen`. Arrancan apagadas para todos menos el owner.
+
+- **Por qué `/resumen` no sale solo a fin de mes:** cada mensaje que nadie pidió suma riesgo de baneo.
+- **Por qué los backups no se descargan desde la web:** llevan la sesión de WhatsApp. Con eso alguien se puede hacer pasar por el bot.
+
 ## 31 de diciembre de 2026: los más mandados se ven y se escuchan
 
 - **Qué cambió.** En **Chat → Fotos y stickers**, los 15 stickers, fotos y audios más mandados de cada período se muestran. Antes había solo un código.

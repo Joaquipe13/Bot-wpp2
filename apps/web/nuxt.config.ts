@@ -11,8 +11,16 @@ export default defineNuxtConfig({
 			htmlAttrs: { lang: 'es-AR' },
 			title: 'Top Antipala',
 			meta: [
-				{ name: 'viewport', content: 'width=device-width, initial-scale=1' },
+				{ name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
 				{ name: 'robots', content: 'noindex' },
+				{ name: 'theme-color', content: '#ffffff', media: '(prefers-color-scheme: light)' },
+				{ name: 'theme-color', content: '#1d211e', media: '(prefers-color-scheme: dark)' },
+			],
+			// Con el manifiesto se puede agregar a la pantalla de inicio del celular, como una app.
+			link: [
+				{ rel: 'icon', href: '/icono.svg', type: 'image/svg+xml' },
+				{ rel: 'apple-touch-icon', href: '/icono-180.png' },
+				{ rel: 'manifest', href: '/app.webmanifest' },
 			],
 		},
 	},

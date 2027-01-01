@@ -22,7 +22,7 @@ function guardado(mensaje: string) {
 			<h2>{{ t }} <span v-if="top.enJuego.includes(t)" class="etiqueta pendiente">en juego</span></h2>
 			<div class="tabla"><table>
 				<thead><tr><th scope="col">#</th><th scope="col">Nombre</th><th scope="col" class="numero">Puntos</th><th scope="col" class="numero" title="Días en que entró al top">Días</th></tr></thead>
-				<tbody><tr v-for="f in top.antipala[t]" :key="f.nombre" :class="{ primero: f.puesto === 1, yo: f.nombre === yo?.topero?.nombre }">
+				<tbody><tr v-for="f in top.antipala[t]" :key="f.nombre" :class="{ primero: f.puesto === 1 && hayPrimero(top.antipala[t]), yo: f.nombre === yo?.topero?.nombre }">
 					<td>{{ f.puesto }}</td><td>{{ f.nombre }}</td><td class="numero"><strong>{{ f.puntos }}</strong></td><td class="numero">{{ f.diasEnTop }}</td>
 				</tr></tbody>
 			</table></div>

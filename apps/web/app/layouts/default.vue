@@ -6,14 +6,19 @@ const en = (ruta: string) => route.path === ruta || route.path.startsWith(`${rut
 
 const principal = computed(() =>
 	[
-		{ titulo: 'Top', a: puede('web:top.ver') ? '/top' : '/top/campeones', ruta: '/top', ver: puede('web:top.ver', 'web:campeones.ver') },
-		{ titulo: 'Calendario', a: '/calendario', ruta: '/calendario', ver: puede('web:calendario.ver') },
-		{ titulo: 'Juntadas', a: '/juntadas', ruta: '/juntadas', ver: puede('web:juntadas.ver') },
-		{ titulo: 'Horario', a: '/horario', ruta: '/horario', ver: puede('web:horario.ver') },
-		{ titulo: 'Awards', a: COMPETENCIAS.find((c) => puede(c.ver))?.a ?? '/awards', ruta: '/awards', ver: COMPETENCIAS.some((c) => puede(c.ver)) },
-		{ titulo: 'Chat', a: '/chat', ruta: '/chat', ver: puede('web:chat.ver') },
+		{ titulo: 'Top', icono: 'top' as const, a: puede('web:top.ver') ? '/top' : '/top/campeones', ruta: '/top', ver: puede('web:top.ver', 'web:campeones.ver') },
+		{ titulo: 'Calendario', icono: 'calendario' as const, a: '/calendario', ruta: '/calendario', ver: puede('web:calendario.ver') },
+		{ titulo: 'Juntadas', icono: 'juntadas' as const, a: '/juntadas', ruta: '/juntadas', ver: puede('web:juntadas.ver') },
+		{ titulo: 'Horario', icono: 'horario' as const, a: '/horario', ruta: '/horario', ver: puede('web:horario.ver') },
+		{ titulo: 'Awards', icono: 'awards' as const, a: COMPETENCIAS.find((c) => puede(c.ver))?.a ?? '/awards', ruta: '/awards', ver: COMPETENCIAS.some((c) => puede(c.ver)) },
+		{ titulo: 'Chat', icono: 'chat' as const, a: '/chat', ruta: '/chat', ver: puede('web:chat.ver') },
 	].filter((l) => l.ver)
 );
+/** En el celular van abajo, al alcance del pulgar. Entran cinco; con más, las últimas quedan en «Más». */
+const abajo = computed(() => {
+	const entran = principal.value.length > 5 ? 4 : 5;
+	return { fijas: principal.value.slice(0, entran), resto: principal.value.slice(entran) };
+});
 const administrar = computed(() =>
 	[
 		{ titulo: 'Sugerencias recibidas', a: '/sugerencias/recibidas', ver: puede('web:recibidas.ver') },
@@ -21,6 +26,7 @@ const administrar = computed(() =>
 		{ titulo: 'Archivos', a: '/admin/archivos', ver: puede('web:archivos.ver') },
 		{ titulo: 'WhatsApp', a: '/admin/whatsapp', ver: puede('web:whatsapp.ver') },
 		{ titulo: 'Configuración', a: '/admin/configuracion', ver: puede('web:configuracion.ver') },
+		{ titulo: 'Servidor', a: '/admin/servidor', ver: puede('web:servidor.ver') },
 		{ titulo: 'Permisos', a: '/admin/permisos', ver: puede('owner') },
 		{ titulo: 'API Keys', a: '/admin/ia', ver: puede('owner') },
 	].filter((l) => l.ver)
@@ -53,4 +59,12 @@ async function salir() {
 	<main>
 		<slot />
 	</main>
+	<nav v-if="yo && principal.length" class="abajo" aria-label="Principal">
+		<NuxtLink to="/" :class="{ activo: route.path === '/' }" :aria-current="route.path === '/' ? 'page' : undefined"><Icono nombre="inicio" />Inicio</NuxtLink>
+		<NuxtLink v-for="l in abajo.fijas" :key="l.ruta" :to="l.a" :class="{ activo: en(l.ruta) }" :aria-current="en(l.ruta) ? 'page' : undefined"><Icono :nombre="l.icono" />{{ l.titulo }}</NuxtLink>
+		<MenuBarra v-if="abajo.resto.length" :activo="abajo.resto.some((l) => en(l.ruta))">
+			<template #titulo><Icono nombre="mas" />Más</template>
+			<NuxtLink v-for="l in abajo.resto" :key="l.ruta" :to="l.a" :aria-current="en(l.ruta) ? 'page' : undefined">{{ l.titulo }}</NuxtLink>
+		</MenuBarra>
+	</nav>
 </template>

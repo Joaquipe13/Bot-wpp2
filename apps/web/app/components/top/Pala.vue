@@ -37,9 +37,9 @@ function borrar(f: Pala['finales'][number]) {
 		<div v-for="t in top.jugados" :key="t">
 			<h2>{{ t }} <span v-if="top.enJuego.includes(t)" class="etiqueta pendiente">en juego</span></h2>
 			<div class="tabla"><table>
-				<thead><tr><th scope="col">#</th><th scope="col">Nombre</th><th scope="col" class="numero">Rindió</th><th scope="col" class="numero">6/7</th><th scope="col" class="numero">8/9</th><th scope="col" class="numero">10</th><th scope="col" class="numero">Puntos</th></tr></thead>
+				<thead><tr><th scope="col">#</th><th scope="col">Nombre</th><th scope="col" class="numero">Puntos</th><th scope="col" class="numero">Rindió</th><th scope="col" class="numero">6/7</th><th scope="col" class="numero">8/9</th><th scope="col" class="numero">10</th></tr></thead>
 				<tbody><tr v-for="f in pala.tablas[t]" :key="f.nombre" :class="{ primero: f.puesto === 1 && f.puntos > 0, yo: f.nombre === yo?.topero?.nombre }">
-					<td>{{ f.puesto }}</td><td>{{ f.nombre }}</td><td class="numero">{{ f.rendidos }}</td><td class="numero">{{ f.seisSiete }}</td><td class="numero">{{ f.ochoNueve }}</td><td class="numero">{{ f.diez }}</td><td class="numero"><strong>{{ f.puntos }}</strong></td>
+					<td>{{ f.puesto }}</td><td>{{ f.nombre }}</td><td class="numero"><strong>{{ f.puntos }}</strong></td><td class="numero">{{ f.rendidos }}</td><td class="numero">{{ f.seisSiete }}</td><td class="numero">{{ f.ochoNueve }}</td><td class="numero">{{ f.diez }}</td>
 				</tr></tbody>
 			</table></div>
 		</div>

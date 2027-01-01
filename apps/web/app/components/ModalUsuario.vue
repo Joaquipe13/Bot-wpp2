@@ -5,6 +5,7 @@ import type { CambiosUsuario, Estado, Rol, Topero } from '@top/core';
 interface Persona {
 	id: number;
 	nombre: string;
+	telefono: string | null;
 	roles: Rol[];
 	estado: Estado;
 	baneado: boolean;
@@ -59,6 +60,7 @@ async function guardar() {
 		:error="error" :ocupado="ocupado" :listo="datos.roles.length > 0" @guardar="guardar"
 	>
 		<div class="columna">
+			<p v-if="persona?.telefono" class="ayuda pegado">Teléfono: {{ persona.telefono }}</p>
 			<template v-if="puede('web:usuarios.editar')">
 				<label>Nombre <input v-model="datos.nombre" required maxlength="60" /></label>
 				<label>Topero

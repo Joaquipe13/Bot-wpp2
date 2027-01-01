@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { pipeline } from 'stream/promises';
 import { createGzip } from 'zlib';
+import { randomBytes } from 'crypto';
 import type { Biblioteca } from '../archivos/biblioteca';
 import type { Db } from '../base/db';
 import { fechaDe, sumarDias, type Fecha } from '../base/fechas';
@@ -34,7 +35,7 @@ export function listarBackups(datos: string): Backup[] {
 	if (!fs.existsSync(carpeta)) return [];
 	return fs
 		.readdirSync(carpeta)
-		.filter((nombre) => /\.db(\.gz)?$/.test(nombre) && !nombre.startsWith('.'))
+		.filter((nombre) => /^[^.]+\.db(\.gz)?$/.test(nombre))
 		.map((nombre) => {
 			const { size, mtimeMs } = fs.statSync(path.join(carpeta, nombre));
 			return { nombre, bytes: size, hecho: mtimeMs };
@@ -47,7 +48,9 @@ export const faltaBackup = (datos: string, ahora = new Date()): boolean =>
 
 /** Copia la base sin frenar a quien la esté usando. `cambiar` toca la copia antes de comprimirla. */
 async function copiarBase(db: Db, destino: string, cambiar?: (copia: Db) => void): Promise<void> {
-	const [cruda, comprimida] = [`${destino}.copiando`, `${destino}.comprimiendo`];
+	// Con algo propio en el nombre: el bot y la web pueden hacer una a la vez.
+	const cruda = `${destino}.${randomBytes(4).toString('hex')}`;
+	const comprimida = `${cruda}.gz`;
 	try {
 		await db.backup(cruda, { progress: () => 1000 });
 		if (cambiar) {

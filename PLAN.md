@@ -30,6 +30,8 @@ Se ve por mes, con los tops, los días especiales y las juntadas juntos. Tocando
 - Los propios se cargan con la captura del Sysacad, salvo para quien puede hacerlo sin ella. La ven su dueño y quien tenga permiso de ver las de todos.
 - Un torneo termina cuando empieza el cuatrimestre siguiente: hasta ahí cuentan los finales. Los campeones se calculan solos.
 - Los tops de 2024 a 2026 se importaron de los Excel. Sus datos están solo en la base.
+- **Toperos:** la historia de cada uno (títulos, tops ganados, puesto en cada torneo, finales, juntadas, faltas y mensajes) y la comparación entre dos, con quién quedó arriba las veces que entraron juntos. Lo que alguien no puede ver en su pantalla, acá tampoco. Al principio la ve solo el owner.
+- **`/resumen`** en el chat: el top, los finales, las juntadas y el chat de un mes, en un solo mensaje. Solo cuando alguien lo pide, para no sumar avisos. Al principio lo puede usar solo el owner.
 
 ## Roles y permisos (hecho)
 
@@ -61,6 +63,11 @@ El bot escribe dentro de límites y mide el riesgo de baneo. Las invitaciones va
 - Se puede cargar hasta las 20:00 del día siguiente. Quien no cargó, faltó a todas.
 - La pestaña Faltas muestra las de todos por persona, por materia y por día de la semana.
 - Falta la etapa 5 para que el top se arme solo. Mientras tanto se sigue cargando a mano.
+
+## Servidor (hecho)
+
+- El bot hace una copia de la base por día y guarda las de la última semana. En **Administrar → Servidor** se ven la memoria, el disco y las copias, y se puede hacer una en el momento. Al principio la ve solo el owner.
+- Todas están en el mismo servidor. Desde esa pantalla se puede prender que vaya también una por semana a Drive, sin las sesiones ni las API keys.
 
 ## Awards, FIM y Pokémon (hecho)
 

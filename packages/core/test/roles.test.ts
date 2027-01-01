@@ -17,8 +17,10 @@ test('permisos por defecto de cada rol', () => {
 	const faltan = PERMISOS.map((p) => p.clave).filter((p) => !puede(db, admin, p));
 	const eventos = PERMISOS.map((p) => p.clave).filter((p) => /^web:(awards|fim|pokemon|chat)\./.test(p));
 	assert.equal(eventos.length, 18);
-	// Los eventos y las estadísticas del chat arrancan solo para el owner.
-	assert.deepEqual(faltan, ['web:misfinales.sincaptura', ...eventos, 'web:usuarios.roles', 'chat:admin.usar']);
+	// Lo nuevo arranca solo para el owner, hasta que lo reparta.
+	assert.deepEqual(faltan, [
+		'web:misfinales.sincaptura', 'web:perfiles.ver', ...eventos, 'web:usuarios.roles', 'web:servidor.ver', 'web:servidor.copiar', 'chat:resumen.usar', 'chat:admin.usar',
+	]);
 	assert.ok(PERMISOS.every((p) => puede(db, owner, p.clave)));
 	assert.deepEqual(permisosWeb(db, miembro), [
 		'web:top.ver', 'web:misfinales.ver', 'web:misfinales.crear', 'web:misfinales.editar', 'web:misfinales.borrar', 'web:finales.ver', 'web:campeones.ver',

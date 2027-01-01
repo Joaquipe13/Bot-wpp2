@@ -1,6 +1,6 @@
 import {
-	calcularRiesgo, cicloACargar, clasesDelDia, diasSinCargar, estaVivo, fechaDe, leerEstado, listarSugerencias, listarUsuarios, motivoSinTop, pendientesDeEventos, proximasJuntadas, puede,
-	tablaDelTorneo, torneoActual, toperosConHorario, type PermisoWeb,
+	calcularRiesgo, cicloACargar, clasesDelDia, diasSinCargar, estaVivo, fechaDe, leerEstado, listarSugerencias, listarUsuarios, motivoSinTop, pendientesDeEventos, proximasJuntadas, puede, sumarDias,
+	tablaDelTorneo, topsEntre, torneoActual, toperosConHorario, type PermisoWeb,
 } from '@top/core';
 
 /** Lo que cada uno necesita ver al entrar. Lo que no puede ver viene en null. */
@@ -21,10 +21,18 @@ export default endpoint('sesion', (_event, { db, usuario }) => {
 			sinMarcar: puedo('web:asistencia.editar') ? diasSinCargar(db, yo!.id, new Date()) : [],
 		};
 	};
-	const puesto = () => {
+	/** Los primeros cinco y quien mira, con el último top que hubo. */
+	const top = () => {
 		const torneo = torneoActual(db, fecha);
-		const fila = torneo && tablaDelTorneo(db, torneo).find((f) => f.nombre === yo!.nombre);
-		return fila ? { torneo: `${torneo.nombre} ${torneo.anio}`, enJuego: !torneo.terminado, puesto: fila.puesto, puntos: fila.puntos } : null;
+		if (!torneo) return null;
+		const tabla = tablaDelTorneo(db, torneo);
+		return {
+			torneo: `${torneo.nombre} ${torneo.anio}`,
+			enJuego: !torneo.terminado,
+			hayPuntos: tabla.some((f) => f.puntos !== 0),
+			filas: tabla.filter((f, i) => i < 5 || f.nombre === yo?.nombre).map(({ puesto, nombre, puntos }) => ({ puesto, nombre, puntos })),
+			ultimo: topsEntre(db, sumarDias(fecha, -14), fecha).filter((t) => t.puestos.length).map((t) => ({ fecha: t.fecha, nombres: t.puestos.map((p) => p.nombre) })).at(-1) ?? null,
+		};
 	};
 	const whatsapp = () => {
 		const estado = leerEstado(db);
@@ -36,7 +44,7 @@ export default endpoint('sesion', (_event, { db, usuario }) => {
 	return {
 		fecha,
 		cursada: yo && puedo('web:horario.ver') ? cursada() : null,
-		puesto: yo && puedo('web:top.ver') ? puesto() : null,
+		top: puedo('web:top.ver') ? top() : null,
 		juntadas: puedo('web:juntadas.ver') ? proximasJuntadas(db, quienPide(db, usuario)).filter((j) => j.estado !== 'suspendida').slice(0, 3) : [],
 		eventos: pendientesDeEventos(db, usuario, fecha),
 		paraResolver: {

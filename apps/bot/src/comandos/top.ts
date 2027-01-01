@@ -1,5 +1,5 @@
 import {
-	buscarMaterias, ErrorDeNegocio, esFecha, FALTA_CAPTURA, fechaDe, guardarFinal, guardarTop, listarToperos, listarTorneos, MAXIMO_ADJUNTO, necesitaCaptura, tablaDelTorneo, torneoActual, ultimosTops,
+	buscarMaterias, ErrorDeNegocio, esFecha, FALTA_CAPTURA, fechaDe, fechaLegible, guardarFinal, guardarTop, listarToperos, listarTorneos, MAXIMO_ADJUNTO, necesitaCaptura, resumenDelMes, tablaDelTorneo, torneoActual, ultimosTops,
 	buscarToperoPorNombre, type Materia,
 } from '@top/core';
 import { db } from '../db';
@@ -26,6 +26,54 @@ function verTop(periodo?: string): string {
 	const filas = tablaDelTorneo(db, torneo);
 	if (!filas.length) return `📉 Todavía no hay tops en el ${titulo}.`;
 	return [`🔝 ${titulo}:`, ...filas.map((f) => `${f.puesto}. ${capitalizar(f.nombre)} (${f.puntos} pts)`)].join('\n');
+}
+
+const nombreDelMes = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const miles = (n: number) => n.toLocaleString('es-AR');
+const contar = (n: number, uno: string, varios: string) => `${miles(n)} ${n === 1 ? uno : varios}`;
+
+/** "2026-12", "12/2026" o "anterior". Sin nada, este mes. */
+function leerMes(texto: string | undefined, hoy: string): string {
+	if (!texto) return hoy.slice(0, 7);
+	if (texto === 'anterior' || texto === 'pasado') {
+		const [anio, mes] = hoy.split('-').map(Number) as [number, number];
+		return mes === 1 ? `${anio - 1}-12` : `${anio}-${String(mes - 1).padStart(2, '0')}`;
+	}
+	const partes = /^(\d{4})-(\d{1,2})$/.exec(texto) ?? /^(\d{1,2})\/(\d{4})$/.exec(texto);
+	if (!partes) throw new ErrorDeNegocio('No entendí el mes. Usá: /resumen, /resumen anterior o /resumen mm/aaaa');
+	const [a, b] = partes.slice(1) as [string, string];
+	return a.length === 4 ? `${a}-${b.padStart(2, '0')}` : `${b}-${a.padStart(2, '0')}`;
+}
+
+/** Lo que pasó en un mes, en un solo mensaje. */
+function verResumen(cual?: string): string {
+	const hoy = fechaDe(new Date());
+	const mes = leerMes(cual, hoy);
+	const { tops, top, finales, juntadas, chat } = resumenDelMes(db, mes, hoy);
+	const titulo = nombreDelMes.format(new Date(`${mes}-01T00:00:00Z`));
+	const partes: string[] = [];
+	if (top.length) {
+		const filas = top.slice(0, 5).map((f) => `${f.puesto}. ${capitalizar(f.nombre)} (${contar(f.puntos, 'punto', 'puntos')}${f.primero ? `, ${contar(f.primero, 'vez', 'veces')} primero` : ''})`);
+		partes.push([`🔝 *Top*: ${contar(tops, 'día', 'días')}`, ...filas].join('\n'));
+	}
+	if (finales.length) {
+		const filas = finales.map((f) => `${capitalizar(f.nombre)}: ${f.aprobados ? `aprobó ${f.aprobados} de ${f.rendidos}` : `rindió ${f.rendidos} y no aprobó`}`);
+		partes.push(['🎓 *Finales*', ...filas].join('\n'));
+	}
+	if (juntadas) partes.push(`🍻 *Juntadas*: ${juntadas}`);
+	if (chat) {
+		const dia = chat.mejorDia && `El día con más mensajes fue el ${fechaLegible(chat.mejorDia.fecha)}: ${miles(chat.mejorDia.n)}.`;
+		const dicho = [chat.palabra && `la palabra, «${chat.palabra}»`, chat.emoji && `el emoji, ${chat.emoji}`].filter(Boolean).join('; ');
+		partes.push(
+			[
+				`💬 *Chat*: ${contar(chat.mensajes, 'mensaje', 'mensajes')}, ${contar(chat.stickers, 'sticker', 'stickers')}, ${contar(chat.fotos, 'foto', 'fotos')} y ${contar(chat.audios, 'audio', 'audios')}`,
+				`Los que más hablaron: ${chat.hablan.map((h) => `${capitalizar(h.nombre)} (${miles(h.mensajes)})`).join(', ')}.`,
+				...(dicho ? [`Lo más usado: ${dicho}.`] : []),
+				...(dia ? [dia] : []),
+			].join('\n')
+		);
+	}
+	return partes.length ? [`📅 *Resumen de ${titulo}*`, ...partes].join('\n\n') : `📅 No hay nada guardado de ${titulo}.`;
 }
 
 export const esTopDelDia = (textoNormalizado: string): boolean => textoNormalizado.startsWith('top antipala del dia');
@@ -103,6 +151,12 @@ export const tops: Comando[] = [
 			if (!tops.length) throw new ErrorDeNegocio('Todavía no hay ningún top cargado.');
 			return tops.map((t) => `Top antipala del dia ${t.fecha}:\n${t.puestos.map((p, i) => `${i + 1} ${capitalizar(p.nombre)}`).join('\n')}`).join('\n\n');
 		},
+	},
+	{
+		nombre: 'resumen',
+		permisos: ['chat:resumen.usar'],
+		ayuda: '/resumen [mm/aaaa] — el top, los finales, las juntadas y el chat de un mes.\nSin nada: este mes. También /resumen anterior.',
+		ejecutar: ({ args }) => verResumen(args[0]),
 	},
 	{
 		nombre: 'final',

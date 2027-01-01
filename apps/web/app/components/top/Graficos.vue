@@ -19,8 +19,8 @@ const alternarTodos = () => (apagados.value = new Set(apagados.value.size ? [] :
 </script>
 
 <template>
-	<div class="linea" role="group" aria-label="Torneo">
-		<NuxtLink v-for="t in top.jugados" :key="t" class="boton discreto" :class="{ elegido: t === top.torneo }" :aria-current="t === top.torneo ? 'true' : undefined" :to="{ path: route.path, query: { ...route.query, torneo: t } }">{{ t }}</NuxtLink>
+	<div class="linea filtros" role="group" aria-label="Torneo">
+		<NuxtLink v-for="t in top.jugados" :key="t" :aria-current="t === top.torneo ? 'true' : undefined" :to="{ path: route.path, query: { ...route.query, torneo: t } }">{{ t }}</NuxtLink>
 	</div>
 	<template v-if="top.jugados.length">
 		<figure class="grafico">

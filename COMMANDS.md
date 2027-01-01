@@ -21,6 +21,7 @@ Para saber cómo se usa cualquier comando sin salir del chat, mandá **`/help [c
 | `/llegue [frase]` | — | Miembro | Registra que llegaste a la juntada |
 | `/topdiario` | — | Todos | Muestra los últimos 10 tops diarios |
 | `/top` | — | Todos | Muestra el ranking del Top Antipala |
+| `/resumen` | — | Owner, hasta que lo reparta | Muestra lo que pasó en un mes |
 | `/sugerencias` | — | Admin | Lista las sugerencias abiertas |
 | `/guardar` | `/g` | Admin | Guarda un audio, imagen o chiste nuevo |
 | `/editar` | `/e` | Admin | Renombra un audio o imagen ya guardado |
@@ -344,6 +345,24 @@ Ejemplos:
 /top
 /top 2026-1
 /top 2025-2
+```
+
+---
+
+## `/resumen [mm/aaaa]`
+
+El top, los finales, las juntadas y el chat de un mes, en un solo mensaje. El chat cuenta solo a los toperos.
+
+- **`/resumen`** → este mes.
+- **`/resumen anterior`** → el mes pasado.
+- **`/resumen mm/aaaa`** → uno puntual. También `aaaa-mm`.
+
+El bot no lo manda nunca por su cuenta.
+
+```
+/resumen
+/resumen anterior
+/resumen 11/2026
 ```
 
 ---

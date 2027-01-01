@@ -131,6 +131,22 @@ test('/final: el propio pide la captura del Sysacad y el de otro no', async () =
 	assert.equal(finalesDelAnio(db, Number(anio), hoy).filter((f) => f.nombre === 'Adita').length, 0);
 });
 
+test('/resumen: el mes en un solo mensaje, y solo para quien tiene permiso', async () => {
+	assert.match(await decir('901', '/resumen'), /No tenés permiso/);
+	db.prepare("INSERT INTO rol_permisos SELECT id, 'chat:resumen.usar' FROM roles WHERE clave = 'miembro'").run();
+	assert.match(await decir('901', '/resumen 2020-01'), /No hay nada guardado de enero de 2020/);
+	assert.match(await decir('901', '/resumen mayo'), /No entendí el mes/);
+	assert.match(await decir('901', '/resumen 13/2026'), /no existe/);
+	const { lastInsertRowid } = db.prepare("INSERT INTO top_diarios (date_top) VALUES ('2025-12-10')").run();
+	const topero = db.prepare("SELECT id FROM toperos WHERE name = 'Joaquin'").pluck().get();
+	db.prepare('INSERT INTO top_diario_toperos (top_diario_id, topero_id, posicion, points) VALUES (?, ?, 1, 3)').run(lastInsertRowid, topero);
+	const diciembre = await decir('901', '/resumen 12/2025');
+	assert.match(diciembre, /^📅 \*Resumen de diciembre de 2025\*\n\n🔝 \*Top\*: 1 día\n1\. Joaquin \(3 puntos, 1 vez primero\)$/);
+	assert.equal(await decir('901', '/resumen 2025-12'), diciembre);
+	db.prepare('DELETE FROM top_diarios WHERE id = ?').run(lastInsertRowid);
+	db.prepare("DELETE FROM rol_permisos WHERE permiso = 'chat:resumen.usar'").run();
+});
+
 test('avisos: van al grupo, una vez, y las reacciones cuentan', async () => {
 	guardarGrupos(db, [{ jid: GRUPO, nombre: 'Antipala', personas: 4 }]);
 	anotarEstado(db, 'conexion', { estado: 'conectada', desde: 0, motivo: null });

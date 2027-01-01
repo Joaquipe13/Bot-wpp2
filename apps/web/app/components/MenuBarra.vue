@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Un menú de la barra. Se cierra al elegir algo, al tocar afuera y con Esc. */
-defineProps<{ titulo: string; activo?: boolean }>();
+defineProps<{ titulo?: string; activo?: boolean }>();
 
 const menu = ref<HTMLDetailsElement>();
 const cerrar = () => menu.value?.removeAttribute('open');
@@ -22,7 +22,7 @@ onBeforeUnmount(() => {
 
 <template>
 	<details ref="menu" class="menu">
-		<summary :class="{ activo }">{{ titulo }}</summary>
+		<summary :class="{ activo }"><slot name="titulo">{{ titulo }}</slot></summary>
 		<div class="menu-opciones" @click="cerrar"><slot /></div>
 	</details>
 </template>

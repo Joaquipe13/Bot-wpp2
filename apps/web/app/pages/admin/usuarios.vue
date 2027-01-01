@@ -45,15 +45,15 @@ const crearTopero = () =>
 		<div class="tabla">
 			<table>
 				<thead>
-					<tr><th>Nombre</th><th>Teléfono</th><th>Roles</th><th>Topero</th><th>Estado</th><th><span class="oculto">Acciones</span></th></tr>
+					<tr><th>Nombre</th><th class="solo-ancho">Teléfono</th><th>Roles</th><th>Topero</th><th class="solo-ancho">Estado</th><th><span class="oculto">Acciones</span></th></tr>
 				</thead>
 				<tbody>
 					<tr v-for="u in filas" :key="u.id">
-						<td>{{ u.nombre }}<span v-if="u.id === yo?.id" class="ayuda"> (vos)</span></td>
-						<td>{{ u.telefono ?? '—' }}</td>
-						<td>{{ u.roles.map((r) => r.nombre).join(', ') }}</td>
+						<td>{{ u.nombre }}<span v-if="u.id === yo?.id" class="ayuda"> (vos)</span><span v-if="u.baneado || u.estado === 'inactivo'" class="solo-angosto etiqueta mal"><br />{{ u.baneado ? 'baneado' : u.estado }}</span></td>
+						<td class="solo-ancho">{{ u.telefono ?? '—' }}</td>
+						<td class="roles">{{ u.roles.map((r) => r.nombre).join(', ') }}</td>
 						<td>{{ u.topero?.nombre ?? '—' }}</td>
-						<td><span class="etiqueta" :class="u.baneado ? 'mal' : u.estado">{{ u.baneado ? 'baneado' : u.estado }}</span></td>
+						<td class="solo-ancho"><span class="etiqueta" :class="u.baneado ? 'mal' : u.estado">{{ u.baneado ? 'baneado' : u.estado }}</span></td>
 						<td class="acciones">
 							<button v-if="editable(u)" :class="{ discreto: !espera(u) }" :aria-label="`${espera(u) ? 'Aprobar' : 'Editar'} a ${u.nombre}`" @click="modal?.abrir(u)">{{ espera(u) ? 'Aprobar' : 'Editar' }}</button>
 						</td>

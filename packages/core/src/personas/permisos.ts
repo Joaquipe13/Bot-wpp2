@@ -74,6 +74,7 @@ export const CATALOGO = {
 			},
 		},
 		campeones: { titulo: 'Campeones', acciones: { ver: ver(TODOS) } },
+		perfiles: { titulo: 'Perfil de cada topero', en: 'top', acciones: { ver: ver(NADIE, 'Su historia en el top, y comparar dos. Lo demás aparece si también se puede ver en su pantalla') } },
 		horario: {
 			titulo: 'Horario propio',
 			acciones: { ver: ver(MIEMBROS), crear: crear(MIEMBROS), editar: editar(MIEMBROS, 'También dejar materias'), borrar: borrar(MIEMBROS) },
@@ -170,6 +171,7 @@ export const CATALOGO = {
 		chistes: { titulo: 'Chistes', en: 'archivos', acciones: { ver: ver(ADMINS), crear: crear(ADMINS), borrar: borrar(ADMINS) } },
 		whatsapp: { titulo: 'WhatsApp', acciones: { ver: ver(ADMINS, 'El riesgo de baneo y los avisos') } },
 		configuracion: { titulo: 'Configuración', acciones: { ver: ver(ADMINS), editar: editar(ADMINS) } },
+		servidor: { titulo: 'Servidor', acciones: { ver: ver(NADIE, 'Memoria, disco y copias de la base'), copiar: otra('Hacer copias', NADIE, 'En el momento, y elegir si van también a Drive') } },
 	},
 	/** /help, /login y /register no están: los puede usar cualquiera. */
 	chat: {
@@ -181,6 +183,7 @@ export const CATALOGO = {
 				cargar: { titulo: 'Cargar el top del día', para: ADMINS },
 			},
 		},
+		resumen: { titulo: '/resumen', acciones: { usar: { titulo: 'Ver el resumen de un mes', detalle: 'El top, los finales y las estadísticas del chat', para: NADIE } } },
 		final: { titulo: '/final', acciones: { usar: { titulo: 'Cargar finales', para: ADMINS } } },
 		pregunta: { titulo: '/[una pregunta]', acciones: { usar: { titulo: 'Preguntarle a la IA', para: MIEMBROS } } },
 		estadisticas: { titulo: '/[nombre de topero]', acciones: { usar: { titulo: 'Ver cuánto usa el bot', para: TODOS } } },

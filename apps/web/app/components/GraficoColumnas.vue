@@ -21,7 +21,7 @@ const corta = (fecha: string) => `${Number(fecha.slice(8))}/${Number(fecha.slice
 <template>
 	<figure class="grafico">
 		<figcaption>{{ titulo }}</figcaption>
-		<p class="ayuda lectura">{{ dia ? `${dia.titulo ?? fechaCorta(dia.fecha)}: ${dia.valor?.toLocaleString('es-AR') ?? 'sin datos'}` : 'Pasá por una columna para ver el número' }}</p>
+		<p class="ayuda lectura">{{ dia ? `${dia.titulo ?? fechaCorta(dia.fecha)}: ${dia.valor?.toLocaleString('es-AR') ?? 'sin datos'}` : 'Pasá por una columna, o tocala, para ver el número' }}</p>
 		<div class="columnas" @pointerleave="marcado = null">
 			<span v-for="c in cortes" :key="c.valor" class="corte" :style="{ bottom: alto(c.valor) }"><small>{{ c.titulo }}</small></span>
 			<div v-for="(d, i) in dias" :key="d.fecha" class="columna-dia" :class="{ marcado: marcado === i }" @pointerenter="marcado = i" @pointerdown="marcado = i">

@@ -24,7 +24,7 @@ const silencio = computed(() => {
 		<GraficoColumnas titulo="Mensajes por día de la semana" :dias="porDia" />
 		<figure class="grafico">
 			<figcaption>Cuándo se habla más</figcaption>
-			<p class="ayuda lectura">{{ marcada ? `${SEMANA[marcada.dia]} ${deHora(marcada.hora)}: ${enMiles(datos.grilla[marcada.dia]![marcada.hora]!)}` : 'Pasá por una casilla para ver el número' }}</p>
+			<p class="ayuda lectura">{{ marcada ? `${SEMANA[marcada.dia]} ${deHora(marcada.hora)}: ${enMiles(datos.grilla[marcada.dia]![marcada.hora]!)}` : 'Pasá por una casilla, o tocala, para ver el número' }}</p>
 			<table class="calor" @pointerleave="marcada = null">
 				<thead><tr><td /><th v-for="h in HORAS" :key="h" scope="col"><span :class="{ oculto: h % 3 }">{{ h }}</span></th></tr></thead>
 				<tbody><tr v-for="(fila, d) in datos.grilla" :key="d">
