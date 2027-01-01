@@ -60,6 +60,12 @@ export function genteDelChat(db: Db): Map<number, string> {
 	return new Map(filas.map((f) => [f.id, f.nombre]));
 }
 
+/** Por quién se puede filtrar: solo los toperos. */
+export function toperosDelChat(db: Db): Array<{ id: number; nombre: string }> {
+	const toperos = new Set(preparar(db, 'SELECT usuario_id FROM toperos WHERE usuario_id IS NOT NULL').pluck().all() as number[]);
+	return [...genteDelChat(db)].filter(([id]) => toperos.has(id)).map(([id, nombre]) => ({ id, nombre }));
+}
+
 export interface Actividad {
 	usuarioId: number;
 	mensajes: number;

@@ -44,7 +44,7 @@ const elegir = (dato: 'periodo' | 'de', e: Event) => navigateTo({ query: { ...ro
 					<label v-if="porPersona">De quién
 						<select :value="route.query.de ?? ''" @change="elegir('de', $event)">
 							<option value="">Todos</option>
-							<option v-for="g in data.gente" :key="g.id" :value="g.id">{{ g.nombre }}</option>
+							<option v-for="g in data.filtro" :key="g.id" :value="g.id">{{ g.nombre }}</option>
 						</select>
 					</label>
 					<span class="ayuda" role="status">{{ status === 'pending' ? 'Contando los mensajes…' : '' }}</span>

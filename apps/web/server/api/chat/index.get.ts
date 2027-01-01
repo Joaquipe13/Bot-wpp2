@@ -1,4 +1,4 @@
-import { archivosDelChat, completoDesde, genteDelChat, horariosDelChat, huecosDelChat, mesesDelChat, palabrasDelChat, podiosDelChat, rangoDe, resumenDelChat, ultimoGuardado, vinculosDelChat } from '@top/core';
+import { archivosDelChat, completoDesde, genteDelChat, horariosDelChat, huecosDelChat, mesesDelChat, palabrasDelChat, podiosDelChat, rangoDe, resumenDelChat, toperosDelChat, ultimoGuardado, vinculosDelChat } from '@top/core';
 import { z } from 'zod';
 
 const Pedido = z.object({
@@ -12,10 +12,10 @@ const Pedido = z.object({
 export default endpoint('web:chat.ver', (event, { db }) => {
 	const { seccion, periodo, de = null } = Pedido.parse(getQuery(event));
 	const rango = rangoDe(periodo);
-	const gente = [...genteDelChat(db)].map(([id, nombre]) => ({ id, nombre }));
+	const filtro = toperosDelChat(db);
 	// Con la gente en la clave, quien se registra aparece ya.
-	return recordarLento(`chat ${seccion} ${periodo} ${de} ${JSON.stringify(gente)}`, ultimoGuardado(db), () => {
-		const comun = { periodo, de, meses: mesesDelChat(db), gente, completoDesde: completoDesde(db), huecos: huecosDelChat(db) };
+	return recordarLento(`chat ${seccion} ${periodo} ${de} ${JSON.stringify([filtro, ...genteDelChat(db)])}`, ultimoGuardado(db), () => {
+		const comun = { periodo, de, meses: mesesDelChat(db), filtro, completoDesde: completoDesde(db), huecos: huecosDelChat(db) };
 		switch (seccion) {
 			case 'resumen':
 				return { ...comun, seccion, ...resumenDelChat(db, rango) };

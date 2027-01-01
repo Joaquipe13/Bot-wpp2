@@ -3,7 +3,7 @@ import { createHash } from 'crypto';
 import { test } from 'node:test';
 import {
 	abrirBase, archivosDelChat, asignarTopero, borrarMensaje, buscarEnElChat, buscarUsuario, cargarExportado, completoDesde, contarPalabras, crearEvento, crearTopero, crearUsuario, desarmar, duracion, editarMensaje,
-	guardarClase, guardarConfig, guardarGrupos, guardarMensaje, guardarReaccion, horariosDelChat, huecosDelChat, leerExportado, mesesDelChat, nombrarArchivo, palabrasDelChat, podiosDelChat, rangoDe, recontar, resumenDelChat,
+	guardarClase, guardarConfig, guardarGrupos, guardarMensaje, guardarReaccion, horariosDelChat, huecosDelChat, leerExportado, mesesDelChat, nombrarArchivo, palabrasDelChat, podiosDelChat, rangoDe, recontar, resumenDelChat, toperosDelChat,
 	vinculosDelChat, type Db, type MensajeNuevo,
 } from '../src';
 
@@ -195,6 +195,7 @@ test('resumen: totales, todos los registrados y la evolución sin huecos', () =>
 	decir('lid1', '2027-05-03T10:00', null, { tipo: 'audio', segundos: 30, archivo: { huella: huella('v'), nombre: null } });
 	const todo = resumenDelChat(db, rangoDe('siempre'));
 	assert.deepEqual(todo.personas.map((p) => [p.nombre, p.mensajes, p.porcentaje]), [['Ana', 2, 67], ['Beto', 1, 33], ['admin', 0, 0]]);
+	assert.deepEqual(toperosDelChat(db).map((g) => g.nombre), ['Ana', 'Beto'], 'para filtrar, solo los que tienen topero');
 	assert.deepEqual([todo.total.palabras, todo.total.audios, todo.total.segundos, todo.total.dias], [3, 1, 30, 3]);
 	assert.deepEqual(todo.evolucion, [{ cuando: '2027-03', n: 2 }, { cuando: '2027-04', n: 0 }, { cuando: '2027-05', n: 1 }]);
 	const marzo = resumenDelChat(db, rangoDe('2027-03'), new Date('2027-03-04T12:00:00'));
