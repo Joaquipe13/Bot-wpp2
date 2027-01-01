@@ -48,7 +48,8 @@ test('hay que tener copia de los primeros de cada período, y no de los demás',
 	mandar('una vez', 1, { mes: '2027-04' });
 	assert.equal(faltaCopia(db, huella('una vez')), id('una vez'), 'entre los primeros de abril');
 
-	// Lo que Beto mandó más no llega a los del grupo, pero se ve al filtrar por él.
+	// Lo que Beto mandó más no llega a los del grupo, pero se ve al filtrar por él, también en un año o un mes.
+	for (let i = 0; i < 16; i++) mandar(`beto${i}`, 4, { autor: 'beto', mes: '2026-05' });
 	mandar('de beto', 3, { autor: 'beto' });
 	assert.ok(faltan().includes(hex('de beto')[0]!));
 	// Y lo de alguien sin registrar va al final, para cuando se registre.
@@ -102,20 +103,27 @@ test('se ve solo lo que mandó alguien registrado', async () => {
 });
 
 test('las fotos se achican, los audios quedan como nota de voz y lo que no es no pasa', async () => {
-	const { foto, mp3 } = await conCarpetaTemporal(async (dir) => {
+	const { foto, mp3, quieto, animado } = await conCarpetaTemporal(async (dir) => {
 		const crear = async (nombre: string, args: string[]) => (await correr('ffmpeg', ['-v', 'error', '-f', 'lavfi', ...args, path.join(dir, nombre)]), fs.readFileSync(path.join(dir, nombre)));
-		return { foto: await crear('f.jpg', ['-i', 'testsrc=size=1200x1600', '-frames:v', '1']), mp3: await crear('a.mp3', ['-i', 'sine=duration=1']) };
+		return { foto: await crear('f.jpg', ['-i', 'testsrc=size=1200x1600', '-frames:v', '1']), mp3: await crear('a.mp3', ['-i', 'sine=duration=1']),
+			quieto: await crear('q.webp', ['-i', 'testsrc=size=512x512', '-frames:v', '1']), animado: await crear('m.webp', ['-i', 'testsrc=size=512x512:rate=20:duration=2', '-c:v', 'libwebp_anim']) };
 	});
 	const chica = await prepararCopia('foto', foto);
 	assert.deepEqual([chica.mimetype, chica.contenido.toString('latin1', 8, 12), chica.contenido.length < foto.length], ['image/webp', 'WEBP', true]);
-	const medidas = await conCarpetaTemporal(async (dir) => {
-		fs.writeFileSync(path.join(dir, 'x.webp'), chica.contenido);
-		return correr('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path.join(dir, 'x.webp')]);
-	});
-	assert.equal(medidas.trim(), '600,800');
+	const medidas = (webp: Buffer) =>
+		conCarpetaTemporal(async (dir) => {
+			fs.writeFileSync(path.join(dir, 'x.webp'), webp);
+			return (await correr('ffprobe', ['-v', 'error', '-count_frames', '-show_entries', 'stream=width,height,nb_read_frames', '-of', 'csv=p=0', path.join(dir, 'x.webp')])).trim();
+		});
+	assert.equal(await medidas(chica.contenido), '600,800,1');
+	assert.equal(await medidas((await prepararCopia('sticker', quieto)).contenido), '320,320,1');
+	assert.equal(await medidas((await prepararCopia('sticker', animado)).contenido), '224,224,20', 'sigue animado, con la mitad de los cuadros');
+	const unCuadro = Buffer.from(animado.subarray(0, animado.indexOf('ANMF', animado.indexOf('ANMF') + 4)));
+	unCuadro.writeUInt32LE(unCuadro.length - 8, 4);
+	assert.equal(await medidas((await prepararCopia('sticker', unCuadro)).contenido), '320,320,1', 'dice ser animado y tiene un solo cuadro');
 	const voz = await prepararCopia('audio', mp3);
 	assert.deepEqual([voz.mimetype, voz.contenido.toString('latin1', 0, 4)], ['audio/ogg', 'OggS']);
 	assert.equal((await prepararCopia('audio', voz.contenido)).contenido, voz.contenido, 'la nota de voz queda igual');
 	await assert.rejects(prepararCopia('sticker', Buffer.from('PK\x03\x04')), /no es una imagen/);
-	await assert.rejects(prepararCopia('sticker', webp(2_000_001).contenido), /Pesa mucho/);
+	await assert.rejects(prepararCopia('audio', Buffer.concat([Buffer.from('OggS'), Buffer.alloc(2_000_001)])), /Pesa mucho/);
 });

@@ -47,16 +47,24 @@ export const entrada = (formato: string, archivo: string) => [
 
 export const OPUS = ['-c:a', 'libopus', '-b:a', '48k', '-ac', '1', '-ar', '48000'];
 
-/** Para verla en la web: hasta 800 píxeles de lado, en webp. */
-export async function fotoChica(origen: Buffer): Promise<Buffer> {
+/** Un webp con movimiento lo dice en su cabecera, pero hay stickers que lo dicen y tienen un solo cuadro. */
+const diceSerAnimado = (b: Buffer) => b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 12, 16) === 'VP8X' && (b[20]! & 2) !== 0;
+export const esAnimado = (b: Buffer) => diceSerAnimado(b) && b.indexOf('ANMF') !== b.lastIndexOf('ANMF');
+
+/** En webp y con hasta `lado` píxeles, para verla en la web. La animada sigue animada, con menos cuadros. */
+export async function imagenChica(origen: Buffer, lado: number, calidad: number): Promise<Buffer> {
 	const { extension } = tipoDeImagen(origen);
+	const animado = esAnimado(origen);
+	const formato = diceSerAnimado(origen) ? 'webp_anim' : `${extension === 'jpg' ? 'jpeg' : extension}_pipe`;
+	const medida = `scale='min(${lado},iw)':'min(${lado},ih)':force_original_aspect_ratio=decrease`;
 	return enCola(() =>
 		conCarpetaTemporal(async (dir) => {
 			const [antes, despues] = [path.join(dir, 'origen'), path.join(dir, 'salida.webp')];
 			await fs.writeFile(antes, origen);
 			await correr('ffmpeg', [
-				...entrada(`${extension === 'jpg' ? 'jpeg' : extension}_pipe`, antes),
-				'-vf', "scale='min(800,iw)':'min(800,ih)':force_original_aspect_ratio=decrease", '-frames:v', '1', '-map_metadata', '-1', '-c:v', 'libwebp', '-quality', '75', '-y', despues,
+				...entrada(formato, antes),
+				...(animado ? ['-vf', `fps=10,${medida}`, '-c:v', 'libwebp_anim', '-loop', '0'] : ['-vf', medida, '-frames:v', '1', '-c:v', 'libwebp']),
+				'-map_metadata', '-1', '-quality', String(calidad), '-y', despues,
 			]);
 			return fs.readFile(despues);
 		})

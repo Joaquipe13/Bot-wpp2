@@ -1,9 +1,10 @@
 import './preparar';
-import { guardarGrupos } from '@top/core';
+import { conCarpetaTemporal, correr, guardarGrupos } from '@top/core';
 import { encryptedStream, type proto, type WAMessage } from '@whiskeysockets/baileys';
 import assert from 'assert/strict';
 import { createHash } from 'crypto';
 import fs from 'fs';
+import path from 'path';
 import { test } from 'node:test';
 import { db } from '../src/db';
 import { copiarSiEntra } from '../src/whatsapp/copias';
@@ -26,13 +27,16 @@ async function subir(contenido: Buffer, tipo: 'sticker' | 'audio') {
 }
 
 test('lo que entra entre los más mandados se baja una sola vez, y si falla el bot sigue', async (t) => {
-	const webp = Buffer.concat([Buffer.from('RIFF0000WEBP'), Buffer.alloc(5000, 7)]);
+	const webp = await conCarpetaTemporal(async (dir) => {
+		await correr('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=512x512', '-frames:v', '1', path.join(dir, 's.webp')]);
+		return fs.readFileSync(path.join(dir, 's.webp'));
+	});
 	const { cifrado, media } = await subir(webp, 'sticker');
 	const pedidos: string[] = [];
 	let anda = false;
 	t.mock.method(globalThis, 'fetch', async (url: string) => (pedidos.push(String(url)), new Response(anda ? new Uint8Array(cifrado) : null, { status: anda ? 200 : 404 })));
 	t.mock.method(console, 'error', () => {});
-	const copias = () => db.prepare('SELECT a.nombre, a.mimetype, a.contenido, a.subido_por FROM adjuntos a JOIN chat_archivos c ON c.adjunto_id = a.id').all();
+	const copias = () => db.prepare('SELECT a.nombre, a.mimetype, a.subido_por, length(a.contenido) > 100 AS algo FROM adjuntos a JOIN chat_archivos c ON c.adjunto_id = a.id').all();
 
 	mandar({ stickerMessage: media });
 	await esperarCola();
@@ -44,7 +48,7 @@ test('lo que entra entre los más mandados se baja una sola vez, y si falla el b
 	mandar({ stickerMessage: media });
 	await esperarCola();
 	const codigo = createHash('sha256').update(webp).digest('hex').slice(0, 6);
-	assert.deepEqual(copias(), [{ nombre: `sticker ${codigo}`, mimetype: 'image/webp', contenido: webp, subido_por: null }]);
+	assert.deepEqual(copias(), [{ nombre: `sticker ${codigo}`, mimetype: 'image/webp', subido_por: null, algo: 1 }]);
 	mandar({ stickerMessage: media });
 	await esperarCola();
 	assert.equal(pedidos.length, 2, 'ya estaba');

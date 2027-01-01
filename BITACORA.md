@@ -5,7 +5,8 @@ Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 ## 31 de diciembre de 2026: los más mandados se ven y se escuchan
 
 - **Qué cambió.** En **Chat → Fotos y stickers**, los 15 stickers, fotos y audios más mandados de cada período se muestran. Antes había solo un código.
-- **Cuáles se guardan.** Los que se ven en la pantalla: los primeros de siempre, de cada año y de cada mes, y los de cada persona. Al final, los de quien todavía no se registró. Del historial son unos 900 y ocupan cerca de 80 MB.
+- **Cuáles se guardan.** Los que se ven en la pantalla: los primeros de siempre, de cada año y de cada mes, en general y de cada persona. Al final, los de quien todavía no se registró. Del historial son unos 2.000.
+- **Cuánto pesan.** Con los stickers como llegan serían más de 200 MB, porque los animados pesan mucho. Achicados al tamaño en que se muestran, y con menos cuadros por segundo, todo ocupa unos 70 MB.
 - **El límite.** 100 MB entre todos. Si se pasa, se sueltan los de los últimos puestos, y nunca antes que los primeros de un período.
 - **De ahora en más.** El bot baja un archivo solo cuando, con ese mensaje, entró entre los primeros. Comprueba que sea el que dice la huella. Lo de ver una sola vez no se baja.
 - **Quién los ve.** Es un permiso aparte, que al principio tiene solo el owner. Quien puede ver las estadísticas y no tiene este ve la misma lista de antes, con el código de cada uno. En los dos casos, solo lo que mandó alguien registrado.
