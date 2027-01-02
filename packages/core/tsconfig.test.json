@@ -1,0 +1,1 @@
+{ "extends": "./tsconfig.json", "include": ["src", "test"], "compilerOptions": { "rootDir": ".", "outDir": "./node_modules/.cache/pruebas" } }

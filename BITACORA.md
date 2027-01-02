@@ -2,6 +2,12 @@
 
 Qué se revisó, qué se cambió y por qué. Lo más nuevo arriba.
 
+## 2 de enero de 2027: pruebas más rápidas
+
+Las de las reglas tardaban 36 segundos porque cada archivo de prueba volvía a compilar y revisar todo el código. Ahora se compila una sola vez y tardan 6.
+
+Además, `pnpm test` corre solo las que usan algo que cambió. Para saber que no se saltea ninguna que hacía falta, se registró qué funciones ejecuta de verdad cada prueba y se comparó con lo que el script cree que usa: no se escapó nada.
+
 ## 31 de diciembre de 2026: revisión de recursos, interfaz y funciones nuevas
 
 ### Recursos

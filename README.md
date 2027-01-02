@@ -39,6 +39,8 @@ pnpm dev:bot
 DB_PATH=/ruta/absoluta/data/data.db pnpm dev:web
 ```
 
+`pnpm test` corre solo las pruebas que usan algo que cambió desde la última vez que pasaron, y revisa los tipos del bot y de la web si hace falta. Con un nombre (`pnpm test juntadas`) corre esas, y `pnpm test:todo` corre todas: conviene antes de publicar. Una prueba nueva se agrega sola con llamarla `algo.test.ts` en la carpeta `test`. Cómo elige está explicado en `scripts/probar.js`. Se corren en la PC: la Action de GitHub solo actualiza el VPS.
+
 Para entrar a la web sin el bot, con la misma `DB_PATH`. Crea un usuario owner y muestra su contraseña:
 
 ```bash
