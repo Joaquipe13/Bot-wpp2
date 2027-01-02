@@ -1,9 +1,9 @@
 import assert from 'assert/strict';
 import { test } from 'node:test';
 import {
-	abrirBase, abrirPuerta, anotarEstado, armarAviso, buscarJuntada, borrarJuntada, cambiarEstadoJuntada, crearJuntada, crearUsuario, DURACION_PUERTA_MS,
-	editarJuntada, esperaDeAvisos, guardarGrupos, juntadaDelMensaje, leerReaccion, listarJuntadas, llegarConFrase, llegarConQr, marcarAviso, marcarLlegada,
-	pedirAviso, proximasJuntadas, proximoAviso, recuentoJuntadas, registrarWhatsapp, responderJuntada, type DatosJuntada, type Usuario,
+	abrirBase, abrirPuerta, anotarEstado, armarAviso, buscarJuntada, borrarJuntada, cambiarEstadoJuntada, crearJuntada, crearRol, crearUsuario, DURACION_PUERTA_MS,
+	editarJuntada, esperaDeAvisos, genteParaJuntadas, guardarGrupos, guardarPermisos, juntadaDelMensaje, leerReaccion, listarJuntadas, llegarConFrase, llegarConQr, marcarAviso, marcarLlegada,
+	pedirAviso, proximasJuntadas, proximoAviso, recuentoJuntadas, registrarWhatsapp, responderJuntada, type DatosJuntada, type Permiso, type Usuario,
 } from '../src';
 
 const MINUTO = 60_000;
@@ -56,6 +56,39 @@ test('privada: solo la ven los invitados, los organizadores y quien administra',
 	// Sacar a alguien se lleva su respuesta; los que quedan conservan la suya.
 	editarJuntada(db, como(ana), id, datos({ paraTodos: false, organizadores: [ana.id], invitados: [caro.id] }));
 	assert.deepEqual(buscarJuntada(db, como(ana), id).invitados.map((i) => [i.nombre, i.respuesta]), [['Ana', 'va'], ['Caro', null]]);
+});
+
+test('para organizar se elige a quien puede crear juntadas, y para invitar a quien las puede ver', () => {
+	const { db, ana, beto, caro, admin, como, datos, nueva } = preparar();
+	const permisos = (...suyos: Permiso[]) => {
+		const { id } = crearRol(db, admin, { nombre: `Rol ${suyos.length}` });
+		guardarPermisos(db, admin, id, suyos);
+		return id;
+	};
+	const poner = (usuario: Usuario, rol: number) => db.prepare('UPDATE usuario_roles SET rol_id = ? WHERE usuario_id = ?').run(rol, usuario.id);
+	poner(beto, permisos('web:juntadas.ver'));
+	// Por el chat puede todo, pero en la web nada: no aparece en ninguna de las dos listas.
+	poner(caro, permisos('chat:juntada.ver', 'chat:juntada.crear'));
+	const nombres = (lista: Array<{ nombre: string }>) => lista.map((p) => p.nombre);
+	const { organizan, invitables } = genteParaJuntadas(db);
+	assert.deepEqual([nombres(organizan), nombres(invitables)], [['Admin', 'Ana'], ['Admin', 'Ana', 'Beto']]);
+
+	assert.throws(() => nueva({ organizadores: [ana.id, beto.id] }), /permiso para crear/);
+	assert.throws(() => nueva({ paraTodos: false, invitados: [caro.id] }), /permiso para ver/);
+	// La que arma desde el chat la organiza igual, y editarla desde la web no la deja afuera.
+	const id = crearJuntada(db, caro, datos());
+	editarJuntada(db, como(admin), id, datos({ organizadores: [caro.id, ana.id], hora: '22:00' }));
+	assert.deepEqual(nombres(buscarJuntada(db, como(ana), id).organizadores).sort(), ['Ana', 'Caro']);
+	assert.throws(() => editarJuntada(db, como(admin), id, datos({ organizadores: [caro.id, beto.id] })), /permiso para crear/);
+
+	// A quien ya estaba invitado no se lo echa por perder el permiso, pero si se lo saca no vuelve.
+	const privada = nueva({ paraTodos: false, invitados: [beto.id] });
+	poner(beto, permisos());
+	assert.deepEqual(nombres(genteParaJuntadas(db).invitables), ['Admin', 'Ana']);
+	editarJuntada(db, como(ana), privada, datos({ paraTodos: false, organizadores: [ana.id], invitados: [beto.id], hora: '22:00' }));
+	assert.deepEqual(nombres(buscarJuntada(db, como(ana), privada).invitados), ['Ana', 'Beto']);
+	editarJuntada(db, como(ana), privada, datos({ paraTodos: false, organizadores: [ana.id] }));
+	assert.throws(() => editarJuntada(db, como(ana), privada, datos({ paraTodos: false, organizadores: [ana.id], invitados: [beto.id] })), /permiso para ver/);
 });
 
 test('respuestas: se cambian y se sacan hasta que termina', () => {

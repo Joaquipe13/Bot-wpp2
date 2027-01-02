@@ -3,7 +3,9 @@ import type { DatosJuntada } from '@top/core';
 
 const props = defineProps<{
 	inicial: DatosJuntada;
-	gente: Array<{ id: number; nombre: string }>;
+	/** A quiénes se puede elegir para cada cosa. */
+	organizan: Array<{ id: number; nombre: string }>;
+	invitables: Array<{ id: number; nombre: string }>;
 	/** Dónde se avisaría, o null si todavía no se sabe. */
 	grupo: string | null;
 	/** Qué se avisa al guardar. null: nada. */
@@ -36,9 +38,9 @@ watch(() => datos.value.paraTodos, (todos) => (quiereAvisar.value = todos));
 		<fieldset>
 			<legend>Quién organiza</legend>
 			<div class="pinceles">
-				<label v-for="g in gente" :key="g.id" class="pincel"><input v-model="datos.organizadores" type="checkbox" :value="g.id" />{{ g.nombre }}{{ g.id === yo?.id ? ' (vos)' : '' }}</label>
+				<label v-for="g in organizan" :key="g.id" class="pincel"><input v-model="datos.organizadores" type="checkbox" :value="g.id" />{{ g.nombre }}{{ g.id === yo?.id ? ' (vos)' : '' }}</label>
 			</div>
-			<p class="ayuda">Los que organizan la pueden cambiar, confirmar, suspender y abrir la puerta.</p>
+			<p class="ayuda">Aparecen los que tienen permiso para crear juntadas. La pueden cambiar, confirmar, suspender y abrir la puerta.</p>
 		</fieldset>
 
 		<fieldset>
@@ -49,9 +51,9 @@ watch(() => datos.value.paraTodos, (todos) => (quiereAvisar.value = todos));
 			</div>
 			<template v-if="!datos.paraTodos">
 				<div class="pinceles">
-					<label v-for="g in gente" :key="g.id" class="pincel"><input v-model="datos.invitados" type="checkbox" :value="g.id" />{{ g.nombre }}</label>
+					<label v-for="g in invitables" :key="g.id" class="pincel"><input v-model="datos.invitados" type="checkbox" :value="g.id" />{{ g.nombre }}</label>
 				</div>
-				<p class="ayuda">Los demás no la ven en la web.</p>
+				<p class="ayuda">Aparecen los que tienen permiso para ver juntadas. La ven solo los que elijas.</p>
 			</template>
 		</fieldset>
 

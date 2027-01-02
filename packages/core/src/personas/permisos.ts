@@ -93,8 +93,8 @@ export const CATALOGO = {
 		juntadas: {
 			titulo: 'Juntadas',
 			acciones: {
-				ver: ver(MIEMBROS),
-				crear: crear(MIEMBROS),
+				ver: ver(MIEMBROS, 'Y aparecer en la lista para invitar'),
+				crear: crear(MIEMBROS, 'Y aparecer en la lista para organizar'),
 				editar: editar(MIEMBROS, 'Las que organiza. También confirmar, suspender y abrir la puerta'),
 				borrar: borrar(MIEMBROS, 'Las que organiza'),
 				responder: otra('Decir si va y registrar que llegó', MIEMBROS),
@@ -298,6 +298,16 @@ function algunoTiene(db: Db, roles: ConRoles['roles'], permiso: Permiso): boolea
 export function puede(db: Db, usuario: ConRoles, permiso: Permiso): boolean {
 	return usuario.estado === 'activo' && algunoTiene(db, usuario.roles, permiso);
 }
+
+/** Los usuarios activos que lo tienen. */
+export const quienesPueden = (db: Db, permiso: Permiso): number[] =>
+	db
+		.prepare(
+			`SELECT DISTINCT ur.usuario_id FROM usuario_roles ur JOIN usuarios u ON u.id = ur.usuario_id JOIN roles r ON r.id = ur.rol_id
+			WHERE u.estado = 'activo' AND (r.clave = 'owner' OR EXISTS (SELECT 1 FROM rol_permisos p WHERE p.rol_id = r.id AND p.permiso = ?))`
+		)
+		.pluck()
+		.all(permiso) as number[];
 
 /** Al bot le puede escribir cualquiera: quien no tiene usuario, o espera aprobación, cuenta como invitado. */
 export function puedeEnChat(db: Db, usuario: ConRoles | null, permiso: PermisoChat): boolean {

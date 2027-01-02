@@ -39,7 +39,7 @@ El owner crea roles y elige qué puede hacer cada uno en cada pantalla de la web
 
 ## Juntadas (hecho)
 
-- Con día, hora, lugar y uno o varios organizadores. Para todos o para algunos.
+- Con día, hora, lugar y uno o varios organizadores. Para todos o para algunos. Para organizar se elige entre los que pueden crear juntadas en la web, y para invitar, entre los que las pueden ver.
 - Cada uno dice si va reaccionando a la invitación, por comando o en la web. Quien organiza la confirma o la suspende.
 - La asistencia se registra en la puerta, con un QR o una frase que cambian cada tres minutos.
 - El historial cuenta a cuántas fue cada uno, por año o en total. Solo valen las que tienen al menos una llegada registrada.

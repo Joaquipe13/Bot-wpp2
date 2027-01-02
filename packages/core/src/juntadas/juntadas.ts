@@ -3,6 +3,7 @@ import { HORA } from '../base/config';
 import { auditar, type Db } from '../base/db';
 import { ErrorDeNegocio } from '../base/errores';
 import { exigirFecha, fechaDe, sumarDias, type Fecha } from '../base/fechas';
+import { quienesPueden, type PermisoWeb } from '../personas/permisos';
 import type { Usuario } from '../personas/usuarios';
 
 /**
@@ -74,8 +75,24 @@ const momentoDe = (fecha: Fecha, hora: string): number => new Date(`${fecha}T${h
 /** Quiénes pueden ir a una juntada de todos: los activos que ya pusieron su nombre. */
 const GENTE = "SELECT id, nombre FROM usuarios WHERE estado = 'activo' AND nombre <> COALESCE(jid, '') AND baneado_hasta IS NULL";
 
-export const listarGente = (db: Db): Array<{ id: number; nombre: string }> =>
-	db.prepare(`${GENTE} ORDER BY nombre COLLATE NOCASE`).all() as Array<{ id: number; nombre: string }>;
+/** Lo que tiene que poder hacer alguien en la web para que lo elijan. */
+const PARA_ORGANIZAR: PermisoWeb = 'web:juntadas.crear';
+const PARA_INVITAR: PermisoWeb = 'web:juntadas.ver';
+
+interface Persona {
+	id: number;
+	nombre: string;
+}
+
+/** A quiénes se puede elegir al armar una. */
+export function genteParaJuntadas(db: Db): { organizan: Persona[]; invitables: Persona[] } {
+	const gente = db.prepare(`${GENTE} ORDER BY nombre COLLATE NOCASE`).all() as Persona[];
+	const con = (permiso: PermisoWeb) => {
+		const pueden = new Set(quienesPueden(db, permiso));
+		return gente.filter((g) => pueden.has(g.id));
+	};
+	return { organizan: con(PARA_ORGANIZAR), invitables: con(PARA_INVITAR) };
+}
 
 const SELECT = `
 	SELECT j.*, m.respuesta AS mia, m.llego_en AS mi_llegada, m.usuario_id IS NOT NULL AS estoy,
@@ -153,7 +170,8 @@ export function exigirOrganizador(db: Db, quien: QuienPide, id: number, ahora = 
 	return juntada;
 }
 
-function limpiar(db: Db, datos: DatosJuntada): DatosJuntada {
+/** `estaban`: los que ya eran parte. Se quedan aunque no tengan el permiso, así cambiar la hora no echa a nadie. */
+function limpiar(db: Db, datos: DatosJuntada, estaban: Pick<DatosJuntada, 'organizadores' | 'invitados'>): DatosJuntada {
 	exigirFecha(datos.fecha);
 	if (!HORA.test(datos.hora)) throw new ErrorDeNegocio('La hora no es válida.');
 	const titulo = datos.titulo.trim().replace(/\s+/g, ' ');
@@ -167,6 +185,12 @@ function limpiar(db: Db, datos: DatosJuntada): DatosJuntada {
 	if (!organizadores.length) throw new ErrorDeNegocio('Tiene que organizarla al menos una persona.');
 	const existe = db.prepare("SELECT 1 FROM usuarios WHERE id = ? AND estado = 'activo'");
 	if ([...organizadores, ...invitados].some((id) => !existe.get(id))) throw new ErrorDeNegocio('Una de las personas ya no es un usuario activo.');
+	const falta = (ids: number[], permiso: PermisoWeb, ya: number[]) => {
+		const pueden = new Set([...quienesPueden(db, permiso), ...ya]);
+		return ids.some((id) => !pueden.has(id));
+	};
+	if (falta(organizadores, PARA_ORGANIZAR, estaban.organizadores)) throw new ErrorDeNegocio('Solo puede organizar quien tiene permiso para crear juntadas.');
+	if (falta(invitados, PARA_INVITAR, estaban.invitados)) throw new ErrorDeNegocio('Solo se puede invitar a quien tiene permiso para ver las juntadas.');
 	return { titulo, lugar, detalle, organizadores, invitados, fecha: datos.fecha, hora: datos.hora, paraTodos: datos.paraTodos };
 }
 
@@ -188,7 +212,9 @@ function ponerGente(db: Db, id: number, { paraTodos, organizadores, invitados }:
 /** Quien la crea organiza, junto con los que haya elegido, y ya cuenta como que va. */
 export function crearJuntada(db: Db, actor: Usuario, datos: DatosJuntada): number {
 	return db.transaction(() => {
-		const limpios = limpiar(db, { ...datos, organizadores: datos.organizadores.length ? datos.organizadores : [actor.id] });
+		const organizadores = datos.organizadores.length ? datos.organizadores : [actor.id];
+		// Quien la crea puede tener el permiso solo en el chat.
+		const limpios = limpiar(db, { ...datos, organizadores }, { organizadores: [actor.id], invitados: [] });
 		const { titulo, fecha, hora, lugar, detalle, paraTodos } = limpios;
 		const { lastInsertRowid } = db
 			.prepare('INSERT INTO juntadas (titulo, fecha, hora, lugar, detalle, para_todos, secreto, creada_por) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
@@ -203,8 +229,9 @@ export function crearJuntada(db: Db, actor: Usuario, datos: DatosJuntada): numbe
 
 export function editarJuntada(db: Db, quien: QuienPide, id: number, datos: DatosJuntada): void {
 	db.transaction(() => {
-		exigirOrganizador(db, quien, id);
-		const limpios = limpiar(db, datos);
+		const antes = exigirOrganizador(db, quien, id);
+		const invitados = db.prepare('SELECT usuario_id FROM juntada_invitados WHERE juntada_id = ?').pluck().all(id) as number[];
+		const limpios = limpiar(db, datos, { organizadores: antes.organizadores.map((o) => o.id), invitados });
 		const { titulo, fecha, hora, lugar, detalle, paraTodos } = limpios;
 		db.prepare('UPDATE juntadas SET titulo = ?, fecha = ?, hora = ?, lugar = ?, detalle = ?, para_todos = ? WHERE id = ?').run(
 			titulo,
